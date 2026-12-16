@@ -1,0 +1,1924 @@
+{
+ "week": "2026-12-08",
+ "label": "Dec 8–14, 2026",
+ "checked": "December 8-11, 2026",
+ "source": "https://d24qbtp4vooyzi.cloudfront.net/api/media/file/NCR%20LF%20Price%20Monitoring%208-14%20December%202026.pdf?prefix=dev%2Fmedia",
+ "listing": "https://doe.gov.ph/data-and-prices/liquid-fuels/retail-pump-prices/ncr-pump-prices",
+ "fetched": "2026-12-16T16:55:31Z",
+ "products": [
+  "RON 100",
+  "RON 97",
+  "RON 95",
+  "RON 91",
+  "Diesel",
+  "Diesel Plus",
+  "Kerosene"
+ ],
+ "brands": [
+  "Petron",
+  "Shell",
+  "Caltex",
+  "Phoenix",
+  "Unioil",
+  "Seaoil",
+  "PTT",
+  "Total",
+  "Flying V",
+  "Independent"
+ ],
+ "cities": {
+  "makati": {
+   "name": "Makati",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       78.0,
+       78.5
+      ]
+     },
+     "common": null,
+     "range": [
+      78.0,
+      78.5
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       78.1,
+       81.4
+      ],
+      "Seaoil": [
+       69.0,
+       69.0
+      ]
+     },
+     "common": null,
+     "range": [
+      69.0,
+      81.4
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       68.0,
+       68.5
+      ],
+      "Shell": [
+       68.1,
+       75.9
+      ],
+      "Caltex": [
+       68.0,
+       74.4
+      ],
+      "Phoenix": [
+       72.5,
+       72.5
+      ],
+      "Unioil": [
+       70.7,
+       71.1
+      ],
+      "Independent": [
+       69.8,
+       69.8
+      ]
+     },
+     "common": 68.1,
+     "range": [
+      68.0,
+      75.9
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       67.0,
+       67.5
+      ],
+      "Shell": [
+       67.1,
+       70.5
+      ],
+      "Caltex": [
+       66.6,
+       68.9
+      ],
+      "Phoenix": [
+       71.5,
+       71.5
+      ],
+      "Unioil": [
+       67.4,
+       67.8
+      ],
+      "Seaoil": [
+       67.5,
+       67.5
+      ],
+      "Independent": [
+       68.8,
+       68.8
+      ]
+     },
+     "common": 67.5,
+     "range": [
+      66.6,
+      71.5
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       83.5,
+       83.7
+      ],
+      "Shell": [
+       83.7,
+       85.1
+      ],
+      "Caltex": [
+       83.0,
+       84.6
+      ],
+      "Phoenix": [
+       84.6,
+       84.6
+      ],
+      "Unioil": [
+       83.7,
+       83.9
+      ],
+      "Seaoil": [
+       83.5,
+       83.5
+      ],
+      "Independent": [
+       82.7,
+       82.7
+      ]
+     },
+     "common": 83.7,
+     "range": [
+      82.7,
+      85.1
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       86.5,
+       86.7
+      ],
+      "Shell": [
+       86.7,
+       90.0
+      ],
+      "Caltex": [
+       86.9,
+       87.55
+      ]
+     },
+     "common": 86.7,
+     "range": [
+      86.5,
+      90.0
+     ]
+    },
+    "Kerosene": {
+     "brands": {},
+     "common": null,
+     "range": null
+    }
+   }
+  },
+  "paranaque": {
+   "name": "Parañaque",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       79.0,
+       79.6
+      ]
+     },
+     "common": null,
+     "range": [
+      79.0,
+      79.6
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       81.4,
+       82.5
+      ],
+      "Seaoil": [
+       69.6,
+       69.9
+      ]
+     },
+     "common": null,
+     "range": [
+      69.6,
+      82.5
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       69.0,
+       69.6
+      ],
+      "Shell": [
+       75.8,
+       78.3
+      ],
+      "Caltex": [
+       74.1,
+       75.6
+      ],
+      "Unioil": [
+       72.2,
+       72.7
+      ],
+      "Independent": [
+       69.39,
+       71.7
+      ]
+     },
+     "common": 69.6,
+     "range": [
+      69.0,
+      78.3
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       68.0,
+       68.6
+      ],
+      "Shell": [
+       70.4,
+       72.9
+      ],
+      "Caltex": [
+       70.3,
+       72.35
+      ],
+      "Unioil": [
+       68.9,
+       69.4
+      ],
+      "Seaoil": [
+       68.6,
+       68.9
+      ],
+      "Independent": [
+       68.39,
+       68.5
+      ]
+     },
+     "common": 68.6,
+     "range": [
+      68.0,
+      72.9
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       83.0,
+       83.7
+      ],
+      "Shell": [
+       84.2,
+       85.6
+      ],
+      "Caltex": [
+       84.8,
+       86.8
+      ],
+      "Unioil": [
+       83.5,
+       85.0
+      ],
+      "Seaoil": [
+       81.3,
+       83.1
+      ],
+      "Independent": [
+       83.29,
+       84.1
+      ]
+     },
+     "common": 83.0,
+     "range": [
+      81.3,
+      86.8
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       86.0,
+       86.7
+      ],
+      "Shell": [
+       89.1,
+       90.5
+      ],
+      "Caltex": [
+       88.8,
+       89.8
+      ]
+     },
+     "common": 86.0,
+     "range": [
+      86.0,
+      90.5
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Independent": [
+       121.4,
+       121.4
+      ]
+     },
+     "common": null,
+     "range": [
+      121.4,
+      121.4
+     ]
+    }
+   }
+  },
+  "caloocan": {
+   "name": "Caloocan",
+   "rows": {
+    "RON 100": {
+     "brands": {},
+     "common": null,
+     "range": null
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       81.5,
+       82.4
+      ],
+      "Seaoil": [
+       68.7,
+       70.5
+      ]
+     },
+     "common": null,
+     "range": [
+      68.7,
+      82.4
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       66.1,
+       72.2
+      ],
+      "Shell": [
+       76.3,
+       76.3
+      ],
+      "Caltex": [
+       78.2,
+       78.2
+      ],
+      "Unioil": [
+       70.2,
+       73.2
+      ],
+      "Independent": [
+       60.6,
+       71.1
+      ]
+     },
+     "common": 76.3,
+     "range": [
+      60.6,
+      78.2
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       65.1,
+       71.2
+      ],
+      "Shell": [
+       70.2,
+       70.4
+      ],
+      "Caltex": [
+       70.6,
+       70.6
+      ],
+      "Unioil": [
+       67.5,
+       69.9
+      ],
+      "Seaoil": [
+       67.7,
+       69.5
+      ],
+      "Independent": [
+       60.1,
+       70.1
+      ]
+     },
+     "common": 65.1,
+     "range": [
+      60.1,
+      71.2
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       81.2,
+       84.0
+      ],
+      "Shell": [
+       84.25,
+       85.3
+      ],
+      "Caltex": [
+       85.3,
+       85.3
+      ],
+      "Unioil": [
+       80.6,
+       84.8
+      ],
+      "Seaoil": [
+       79.2,
+       84.2
+      ],
+      "Independent": [
+       79.0,
+       83.2
+      ]
+     },
+     "common": 85.3,
+     "range": [
+      79.0,
+      85.3
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       86.2,
+       86.2
+      ],
+      "Shell": [
+       88.9,
+       89.1
+      ],
+      "Caltex": [
+       89.1,
+       89.1
+      ]
+     },
+     "common": 89.1,
+     "range": [
+      86.2,
+      89.1
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Petron": [
+       107.0,
+       108.7
+      ]
+     },
+     "common": null,
+     "range": [
+      107.0,
+      108.7
+     ]
+    }
+   }
+  },
+  "quezon-city": {
+   "name": "Quezon City",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       77.3,
+       77.9
+      ]
+     },
+     "common": null,
+     "range": [
+      77.3,
+      77.9
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       77.6,
+       79.4
+      ],
+      "Unioil": [
+       83.9,
+       83.9
+      ],
+      "Seaoil": [
+       64.25,
+       67.9
+      ]
+     },
+     "common": null,
+     "range": [
+      64.25,
+      83.9
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       66.1,
+       67.9
+      ],
+      "Shell": [
+       71.1,
+       72.4
+      ],
+      "Caltex": [
+       73.1,
+       76.2
+      ],
+      "Phoenix": [
+       69.2,
+       69.3
+      ],
+      "Unioil": [
+       68.7,
+       69.8
+      ],
+      "Independent": [
+       60.6,
+       65.1
+      ]
+     },
+     "common": null,
+     "range": [
+      60.6,
+      76.2
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       65.1,
+       66.9
+      ],
+      "Shell": [
+       66.5,
+       68.8
+      ],
+      "Caltex": [
+       69.8,
+       72.4
+      ],
+      "Phoenix": [
+       68.2,
+       68.3
+      ],
+      "Unioil": [
+       65.4,
+       66.5
+      ],
+      "Seaoil": [
+       63.25,
+       66.9
+      ],
+      "Independent": [
+       60.1,
+       63.6
+      ]
+     },
+     "common": 66.9,
+     "range": [
+      60.1,
+      72.4
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       79.5,
+       82.8
+      ],
+      "Shell": [
+       81.7,
+       84.4
+      ],
+      "Caltex": [
+       84.6,
+       84.7
+      ],
+      "Phoenix": [
+       81.8,
+       84.7
+      ],
+      "Unioil": [
+       81.7,
+       83.9
+      ],
+      "Seaoil": [
+       80.64,
+       82.8
+      ],
+      "Independent": [
+       77.0,
+       79.5
+      ]
+     },
+     "common": 79.5,
+     "range": [
+      77.0,
+      84.7
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       82.5,
+       85.8
+      ],
+      "Shell": [
+       87.7,
+       88.3
+      ]
+     },
+     "common": null,
+     "range": [
+      82.5,
+      88.3
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Petron": [
+       108.2,
+       109.5
+      ]
+     },
+     "common": null,
+     "range": [
+      108.2,
+      109.5
+     ]
+    }
+   }
+  },
+  "taguig": {
+   "name": "Taguig",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       78.5,
+       79.5
+      ]
+     },
+     "common": null,
+     "range": [
+      78.5,
+      79.5
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       78.3,
+       81.6
+      ]
+     },
+     "common": 81.3,
+     "range": [
+      78.3,
+      81.6
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       68.5,
+       69.5
+      ],
+      "Shell": [
+       74.2,
+       76.5
+      ],
+      "Caltex": [
+       67.9,
+       80.2
+      ],
+      "Independent": [
+       66.4,
+       72.79
+      ]
+     },
+     "common": 75.7,
+     "range": [
+      66.4,
+      80.2
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       67.5,
+       68.5
+      ],
+      "Shell": [
+       68.3,
+       70.6
+      ],
+      "Caltex": [
+       66.9,
+       73.7
+      ],
+      "Seaoil": [
+       66.4,
+       66.4
+      ],
+      "Independent": [
+       65.4,
+       71.89
+      ]
+     },
+     "common": 69.8,
+     "range": [
+      65.4,
+      73.7
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       81.4,
+       83.2
+      ],
+      "Shell": [
+       84.0,
+       84.6
+      ],
+      "Caltex": [
+       81.9,
+       85.72
+      ],
+      "Seaoil": [
+       80.95,
+       80.95
+      ],
+      "Independent": [
+       83.18,
+       87.19
+      ]
+     },
+     "common": 84.6,
+     "range": [
+      80.95,
+      87.19
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       84.4,
+       86.2
+      ],
+      "Shell": [
+       80.5,
+       90.5
+      ],
+      "Caltex": [
+       87.6,
+       87.6
+      ]
+     },
+     "common": null,
+     "range": [
+      80.5,
+      90.5
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Caltex": [
+       119.0,
+       130.59
+      ]
+     },
+     "common": null,
+     "range": [
+      119.0,
+      130.59
+     ]
+    }
+   }
+  },
+  "manila": {
+   "name": "Manila",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       77.5,
+       78.0
+      ]
+     },
+     "common": null,
+     "range": [
+      77.5,
+      78.0
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       84.9,
+       87.5
+      ],
+      "Seaoil": [
+       66.49,
+       68.7
+      ]
+     },
+     "common": 87.5,
+     "range": [
+      66.49,
+      87.5
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       67.5,
+       68.1
+      ],
+      "Shell": [
+       76.5,
+       78.0
+      ],
+      "Caltex": [
+       74.3,
+       76.6
+      ],
+      "Total": [
+       69.35,
+       69.35
+      ],
+      "Unioil": [
+       71.9,
+       72.5
+      ],
+      "Independent": [
+       64.24,
+       68.2
+      ]
+     },
+     "common": 68.0,
+     "range": [
+      64.24,
+      78.0
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       66.5,
+       67.1
+      ],
+      "Shell": [
+       71.1,
+       72.6
+      ],
+      "Caltex": [
+       70.9,
+       71.2
+      ],
+      "Total": [
+       68.35,
+       68.35
+      ],
+      "Unioil": [
+       68.4,
+       69.2
+      ],
+      "Seaoil": [
+       65.49,
+       67.7
+      ],
+      "Independent": [
+       63.24,
+       67.7
+      ]
+     },
+     "common": 67.0,
+     "range": [
+      63.24,
+      72.6
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       82.8,
+       84.5
+      ],
+      "Shell": [
+       84.5,
+       85.8
+      ],
+      "Caltex": [
+       84.29,
+       85.9
+      ],
+      "Total": [
+       80.95,
+       80.95
+      ],
+      "Unioil": [
+       82.2,
+       84.0
+      ],
+      "Seaoil": [
+       80.91,
+       83.9
+      ],
+      "Independent": [
+       79.2,
+       82.6
+      ]
+     },
+     "common": 84.5,
+     "range": [
+      79.2,
+      85.9
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       85.8,
+       87.0
+      ],
+      "Shell": [
+       89.4,
+       90.8
+      ],
+      "Total": [
+       82.95,
+       82.95
+      ]
+     },
+     "common": 86.5,
+     "range": [
+      82.95,
+      90.8
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Petron": [
+       107.5,
+       108.0
+      ],
+      "Independent": [
+       100.4,
+       100.4
+      ]
+     },
+     "common": null,
+     "range": [
+      100.4,
+      108.0
+     ]
+    }
+   }
+  },
+  "pasig": {
+   "name": "Pasig",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       77.9,
+       78.7
+      ]
+     },
+     "common": null,
+     "range": [
+      77.9,
+      78.7
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       78.5,
+       81.3
+      ],
+      "Seaoil": [
+       67.4,
+       69.0
+      ]
+     },
+     "common": null,
+     "range": [
+      67.4,
+      81.3
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       67.8,
+       68.7
+      ],
+      "Shell": [
+       74.3,
+       76.3
+      ],
+      "Caltex": [
+       72.45,
+       77.56
+      ],
+      "Phoenix": [
+       67.8,
+       69.9
+      ],
+      "Unioil": [
+       70.1,
+       72.2
+      ],
+      "Independent": [
+       65.3,
+       68.7
+      ]
+     },
+     "common": 68.7,
+     "range": [
+      65.3,
+      77.56
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       66.8,
+       67.7
+      ],
+      "Shell": [
+       68.4,
+       70.4
+      ],
+      "Caltex": [
+       67.45,
+       71.86
+      ],
+      "Phoenix": [
+       66.8,
+       68.9
+      ],
+      "Unioil": [
+       66.8,
+       67.7
+      ],
+      "Seaoil": [
+       66.0,
+       66.4
+      ],
+      "Independent": [
+       64.3,
+       67.7
+      ]
+     },
+     "common": 67.7,
+     "range": [
+      64.3,
+      71.86
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       81.4,
+       83.0
+      ],
+      "Shell": [
+       83.8,
+       84.3
+      ],
+      "Caltex": [
+       83.7,
+       86.2
+      ],
+      "Phoenix": [
+       82.9,
+       83.0
+      ],
+      "Unioil": [
+       82.4,
+       83.3
+      ],
+      "Seaoil": [
+       80.65,
+       82.6
+      ],
+      "Independent": [
+       81.3,
+       82.7
+      ]
+     },
+     "common": 82.7,
+     "range": [
+      80.65,
+      86.2
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       84.4,
+       86.0
+      ],
+      "Shell": [
+       88.8,
+       90.2
+      ]
+     },
+     "common": null,
+     "range": [
+      84.4,
+      90.2
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Petron": [
+       108.1,
+       108.1
+      ]
+     },
+     "common": null,
+     "range": [
+      108.1,
+      108.1
+     ]
+    }
+   }
+  },
+  "marikina": {
+   "name": "Marikina",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       77.4,
+       77.4
+      ]
+     },
+     "common": null,
+     "range": [
+      77.4,
+      77.4
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       84.4,
+       84.4
+      ]
+     },
+     "common": null,
+     "range": [
+      84.4,
+      84.4
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       67.1,
+       67.1
+      ],
+      "Shell": [
+       75.8,
+       75.8
+      ],
+      "Unioil": [
+       70.2,
+       70.2
+      ],
+      "Independent": [
+       63.1,
+       63.1
+      ]
+     },
+     "common": 75.8,
+     "range": [
+      63.1,
+      75.8
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       66.1,
+       66.1
+      ],
+      "Shell": [
+       69.4,
+       69.9
+      ],
+      "Unioil": [
+       66.9,
+       66.9
+      ],
+      "Seaoil": [
+       66.4,
+       66.4
+      ],
+      "Independent": [
+       62.1,
+       62.1
+      ]
+     },
+     "common": 66.9,
+     "range": [
+      62.1,
+      69.9
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       82.2,
+       82.2
+      ],
+      "Shell": [
+       84.5,
+       84.7
+      ],
+      "Unioil": [
+       82.7,
+       82.9
+      ],
+      "Seaoil": [
+       80.95,
+       80.95
+      ],
+      "Independent": [
+       78.9,
+       79.6
+      ]
+     },
+     "common": null,
+     "range": [
+      78.9,
+      84.7
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       85.2,
+       85.2
+      ],
+      "Shell": [
+       87.7,
+       87.7
+      ]
+     },
+     "common": 87.7,
+     "range": [
+      85.2,
+      87.7
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Petron": [
+       105.2,
+       105.2
+      ]
+     },
+     "common": null,
+     "range": [
+      105.2,
+      105.2
+     ]
+    }
+   }
+  },
+  "valenzuela": {
+   "name": "Valenzuela",
+   "rows": {
+    "RON 100": {
+     "brands": {},
+     "common": null,
+     "range": null
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       82.6,
+       82.6
+      ]
+     },
+     "common": null,
+     "range": [
+      82.6,
+      82.6
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Shell": [
+       75.3,
+       75.3
+      ],
+      "Phoenix": [
+       72.5,
+       72.5
+      ],
+      "Unioil": [
+       70.3,
+       72.3
+      ]
+     },
+     "common": null,
+     "range": [
+      70.3,
+      75.3
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Shell": [
+       70.4,
+       70.4
+      ],
+      "Phoenix": [
+       71.5,
+       71.5
+      ],
+      "Unioil": [
+       67.0,
+       68.8
+      ]
+     },
+     "common": null,
+     "range": [
+      67.0,
+      71.5
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Shell": [
+       84.8,
+       84.8
+      ],
+      "Phoenix": [
+       85.0,
+       85.0
+      ],
+      "Unioil": [
+       82.0,
+       84.2
+      ]
+     },
+     "common": null,
+     "range": [
+      82.0,
+      85.0
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Shell": [
+       88.4,
+       88.4
+      ]
+     },
+     "common": null,
+     "range": [
+      88.4,
+      88.4
+     ]
+    },
+    "Kerosene": {
+     "brands": {},
+     "common": null,
+     "range": null
+    }
+   }
+  },
+  "navotas": {
+   "name": "Navotas",
+   "rows": {
+    "RON 100": {
+     "brands": {},
+     "common": null,
+     "range": null
+    },
+    "RON 97": {
+     "brands": {},
+     "common": null,
+     "range": null
+    },
+    "RON 95": {
+     "brands": {
+      "Caltex": [
+       77.2,
+       77.2
+      ]
+     },
+     "common": null,
+     "range": [
+      77.2,
+      77.2
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Caltex": [
+       71.7,
+       71.7
+      ]
+     },
+     "common": null,
+     "range": [
+      71.7,
+      71.7
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Caltex": [
+       84.0,
+       84.0
+      ]
+     },
+     "common": null,
+     "range": [
+      84.0,
+      84.0
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {},
+     "common": null,
+     "range": null
+    },
+    "Kerosene": {
+     "brands": {},
+     "common": null,
+     "range": null
+    }
+   }
+  },
+  "pasay": {
+   "name": "Pasay",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       77.4,
+       80.4
+      ]
+     },
+     "common": null,
+     "range": [
+      77.4,
+      80.4
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       81.9,
+       82.4
+      ]
+     },
+     "common": null,
+     "range": [
+      81.9,
+      82.4
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       66.7,
+       70.4
+      ],
+      "Shell": [
+       76.0,
+       77.1
+      ],
+      "Caltex": [
+       75.4,
+       80.9
+      ],
+      "Total": [
+       72.03,
+       72.03
+      ],
+      "Unioil": [
+       69.5,
+       71.1
+      ],
+      "PTT": [
+       67.4,
+       69.4
+      ],
+      "Independent": [
+       63.86,
+       63.86
+      ]
+     },
+     "common": null,
+     "range": [
+      63.86,
+      80.9
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       65.7,
+       69.4
+      ],
+      "Shell": [
+       70.6,
+       71.6
+      ],
+      "Caltex": [
+       72.1,
+       73.1
+      ],
+      "Total": [
+       71.03,
+       71.03
+      ],
+      "Unioil": [
+       66.0,
+       67.8
+      ],
+      "PTT": [
+       66.4,
+       69.4
+      ],
+      "Independent": [
+       62.5,
+       62.5
+      ]
+     },
+     "common": 69.4,
+     "range": [
+      62.5,
+      73.1
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       80.8,
+       83.7
+      ],
+      "Shell": [
+       83.9,
+       85.4
+      ],
+      "Caltex": [
+       85.81,
+       87.2
+      ],
+      "Total": [
+       84.74,
+       84.74
+      ],
+      "Unioil": [
+       83.7,
+       84.2
+      ],
+      "PTT": [
+       81.0,
+       83.7
+      ],
+      "Independent": [
+       78.3,
+       78.3
+      ]
+     },
+     "common": 83.7,
+     "range": [
+      78.3,
+      87.2
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       86.7,
+       86.7
+      ],
+      "Shell": [
+       89.1,
+       90.4
+      ],
+      "Caltex": [
+       89.29,
+       89.29
+      ],
+      "Total": [
+       84.94,
+       84.94
+      ],
+      "PTT": [
+       83.7,
+       83.7
+      ]
+     },
+     "common": 87.7,
+     "range": [
+      83.7,
+      90.4
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Petron": [
+       108.7,
+       108.7
+      ],
+      "Caltex": [
+       128.9,
+       128.9
+      ]
+     },
+     "common": null,
+     "range": [
+      108.7,
+      128.9
+     ]
+    }
+   }
+  },
+  "muntinlupa": {
+   "name": "Muntinlupa",
+   "rows": {
+    "RON 100": {
+     "brands": {
+      "Petron": [
+       78.8,
+       80.3
+      ]
+     },
+     "common": null,
+     "range": [
+      78.8,
+      80.3
+     ]
+    },
+    "RON 97": {
+     "brands": {
+      "Shell": [
+       81.4,
+       84.4
+      ],
+      "Seaoil": [
+       67.9,
+       74.34
+      ]
+     },
+     "common": null,
+     "range": [
+      67.9,
+      84.4
+     ]
+    },
+    "RON 95": {
+     "brands": {
+      "Petron": [
+       67.9,
+       70.3
+      ],
+      "Shell": [
+       75.3,
+       81.1
+      ],
+      "Caltex": [
+       67.9,
+       74.4
+      ],
+      "Phoenix": [
+       74.3,
+       78.49
+      ],
+      "Unioil": [
+       73.4,
+       73.6
+      ],
+      "Independent": [
+       69.39,
+       69.39
+      ]
+     },
+     "common": 67.9,
+     "range": [
+      67.9,
+      81.1
+     ]
+    },
+    "RON 91": {
+     "brands": {
+      "Petron": [
+       66.9,
+       69.3
+      ],
+      "Shell": [
+       70.4,
+       72.8
+      ],
+      "Caltex": [
+       66.9,
+       70.45
+      ],
+      "Phoenix": [
+       73.3,
+       76.5
+      ],
+      "Unioil": [
+       70.1,
+       70.1
+      ],
+      "Seaoil": [
+       66.9,
+       73.42
+      ],
+      "Independent": [
+       68.39,
+       68.39
+      ]
+     },
+     "common": 66.9,
+     "range": [
+      66.9,
+      76.5
+     ]
+    },
+    "Diesel": {
+     "brands": {
+      "Petron": [
+       83.9,
+       84.3
+      ],
+      "Shell": [
+       84.1,
+       85.3
+      ],
+      "Caltex": [
+       81.9,
+       86.65
+      ],
+      "Phoenix": [
+       83.7,
+       84.3
+      ],
+      "Unioil": [
+       84.2,
+       84.2
+      ],
+      "Seaoil": [
+       83.4,
+       84.45
+      ],
+      "Independent": [
+       83.29,
+       83.29
+      ]
+     },
+     "common": 83.9,
+     "range": [
+      81.9,
+      86.65
+     ]
+    },
+    "Diesel Plus": {
+     "brands": {
+      "Petron": [
+       86.9,
+       87.3
+      ],
+      "Shell": [
+       89.1,
+       89.1
+      ]
+     },
+     "common": 89.1,
+     "range": [
+      86.9,
+      89.1
+     ]
+    },
+    "Kerosene": {
+     "brands": {
+      "Caltex": [
+       119.0,
+       119.0
+      ],
+      "Seaoil": [
+       116.86,
+       116.86
+      ]
+     },
+     "common": null,
+     "range": [
+      116.86,
+      119.0
+     ]
+    }
+   }
+  }
+ },
+ "ncr": {
+  "RON 97/100": {
+   "range": [
+    64.25,
+    87.5
+   ],
+   "common": 78.5
+  },
+  "RON 95": {
+   "range": [
+    60.6,
+    81.1
+   ],
+   "common": 76.3
+  },
+  "RON 91": {
+   "range": [
+    60.1,
+    76.5
+   ],
+   "common": 66.9
+  },
+  "Diesel": {
+   "range": [
+    77.0,
+    87.2
+   ],
+   "common": 83.7
+  },
+  "Diesel Plus": {
+   "range": [
+    80.5,
+    90.8
+   ],
+   "common": 89.1
+  },
+  "Kerosene": {
+   "range": [
+    100.4,
+    130.59
+   ],
+   "common": 108.7
+  }
+ },
+ "ncr_products": [
+  "RON 97/100",
+  "RON 95",
+  "RON 91",
+  "Diesel",
+  "Diesel Plus",
+  "Kerosene"
+ ],
+ "credit": "Department of Energy, Oil Industry Management Bureau (NCR LF Price Monitoring)"
+}

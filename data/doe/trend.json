@@ -1,0 +1,62 @@
+{
+ "products": [
+  "RON 97/100",
+  "RON 100",
+  "RON 97",
+  "RON 95",
+  "RON 91",
+  "Diesel",
+  "Diesel Plus",
+  "Kerosene"
+ ],
+ "weeks": [
+  {
+   "week": "2026-12-08",
+   "label": "Dec 8–14, 2026",
+   "ncr": {
+    "RON 97/100": {
+     "common": 78.5,
+     "range": [
+      64.25,
+      87.5
+     ]
+    },
+    "RON 95": {
+     "common": 76.3,
+     "range": [
+      60.6,
+      81.1
+     ]
+    },
+    "RON 91": {
+     "common": 66.9,
+     "range": [
+      60.1,
+      76.5
+     ]
+    },
+    "Diesel": {
+     "common": 83.7,
+     "range": [
+      77.0,
+      87.2
+     ]
+    },
+    "Diesel Plus": {
+     "common": 89.1,
+     "range": [
+      80.5,
+      90.8
+     ]
+    },
+    "Kerosene": {
+     "common": 108.7,
+     "range": [
+      100.4,
+      130.59
+     ]
+    }
+   }
+  }
+ ]
+}
