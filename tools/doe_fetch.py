@@ -50,6 +50,7 @@ REQUIRED_CITY = 'paranaque'   # the launch city must always be in the file
 MIN_CITIES = 8
 
 PRODUCTS = ['RON 100', 'RON 97', 'RON 95', 'RON 91', 'Diesel', 'Diesel Plus', 'Kerosene']
+NCR_PRODUCTS = ['RON 97/100', 'RON 100', 'RON 97', 'RON 95', 'RON 91', 'Diesel', 'Diesel Plus', 'Kerosene']
 BRANDS = ['Petron', 'Shell', 'Caltex', 'Phoenix', 'Unioil', 'Seaoil', 'PTT', 'Total', 'Flying V', 'Independent']
 LOW, HIGH = 30.0, 160.0          # any price outside this is a parse error, not a price
 MONTHS = {m: i + 1 for i, m in enumerate(['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'])}
@@ -91,6 +92,8 @@ def product_of(text):
     t = re.sub(r'\s+', ' ', t).strip()
     if not t:
         return None
+    if re.match(r'^(?:gasoline )?\(?ron ?97 ?/ ?(?:ron ?)?100\)?$', t):
+        return 'RON 97/100'
     m = re.match(r'^(?:gasoline )?\(?ron ?(100|97|95|91)\)?$', t)
     if m:
         return 'RON ' + m.group(1)
@@ -229,125 +232,189 @@ def newest_link():
 # ---------------------------------------------------------------- parsing the PDF
 
 def parse_pdf(data):
+    """Read the DOE file by where each word sits on the page.
+    DOE's table has no lines between products, so pdfplumber's table finder stacks a whole city into one cell.
+    Instead: find the header line (brand names), use each header word's position as a column, then read every
+    product line and give each number to the nearest column."""
     import pdfplumber
-    cities, ncr, texts, state = {}, {}, [], {'city': None, 'cols': None}
+    cities, ncr, texts = {}, {}, []
+    st = {'cols': None, 'area': False, 'prod_x': None, 'label_end': None, 'block': None, 'pending': None, 'summary': False}
     with pdfplumber.open(io.BytesIO(data)) as pdf:
-        for page in pdf.pages:
-            text = page.extract_text() or ''
-            texts.append(text)
-            parse_page(page, cities, ncr, state)
-    full = '\n'.join(texts)
-    return cities, ncr, full
+        for n, page in enumerate(pdf.pages, 1):
+            texts.append(page.extract_text() or '')
+            prev = None
+            for line in page_lines(page):
+                read_line(line, n, st, cities, ncr, prev)
+                prev = line
+    close_block(st, cities)
+    return cities, ncr, '\n'.join(texts)
 
 
-def heading_city_above(page, top):
-    """A city name printed as a heading just above a table (when the table has no AREA column)."""
-    words = page.extract_words(keep_blank_chars=True, use_text_flow=True) or []
-    lines = {}
+def page_lines(page, tol=3.0):
+    words = page.extract_words(x_tolerance=1.5, y_tolerance=2, keep_blank_chars=False)
+    words.sort(key=lambda w: (round(w['top']), w['x0']))
+    lines = []
     for w in words:
-        if w['bottom'] <= top + 1:
-            lines.setdefault(round(w['top']), []).append(w['text'])
-    for y in sorted(lines, reverse=True):
-        c = city_in(' '.join(lines[y]))
-        if c:
-            return c
-        if top - y > 120:
-            break
-    return None
+        mid = (w['top'] + w['bottom']) / 2
+        if lines and abs(lines[-1]['mid'] - mid) <= tol:
+            lines[-1]['words'].append(w)
+        else:
+            lines.append({'mid': mid, 'words': [w]})
+    for ln in lines:
+        ln['words'].sort(key=lambda w: w['x0'])
+        ln['text'] = ' '.join(w['text'] for w in ln['words'])
+    return lines
 
 
-def parse_page(page, cities, ncr, state):
-    tables = page.find_tables()
-    for tb in tables:
-        rows = tb.extract()
-        if not rows:
+HEAD_WORDS = {'petron': 'Petron', 'shell': 'Shell', 'caltex': 'Caltex', 'phoenix': 'Phoenix', 'total': 'Total', 'totalenergies': 'Total',
+              'flying': 'Flying V', 'unioil': 'Unioil', 'seaoil': 'Seaoil', 'ptt': 'PTT', 'independent': 'Independent',
+              'independents': 'Independent', 'others': 'Independent', 'overall': 'range', 'common': 'common'}
+IS_NUM = re.compile(r'^\d{2,3}(?:[.,]\d{1,2})?$')
+
+
+def header_cols(line):
+    """Column centers from a header line, or None when the line is not a brand header."""
+    cols, ws = [], line['words']
+    for i, w in enumerate(ws):
+        k = norm(w['text']).strip('.:')
+        name = HEAD_WORDS.get(k)
+        if not name:
             continue
-        # a table that runs over a page break keeps the city (and columns) it had before the break
-        cols = state['cols']  # column index -> ('brand', name) | ('common',) | ('range',) | ('area',) | ('product',)
-        city = heading_city_above(page, tb.bbox[1]) or state['city']
-        is_summary = state.get('summary', False)
-        for raw in rows:
-            cells = [(c or '').strip() for c in raw]
-            joined = norm(' '.join(cells))
-            # a header row (full brand header, or the NCR summary's PRODUCT | OVERALL RANGE | COMMON PRICE)
-            if 'product' in joined or 'overall' in joined or 'common' in joined:
-                full = map_header(cells)
-                if full:
-                    cols, is_summary = full, False
-                    continue
-                if 'overall' in joined and 'common' in joined and not any(product_of(c) for c in cells):
-                    cols, is_summary = map_header(cells, summary=True), True
-                    continue
-            if cols is None:
-                c = city_in(' '.join(cells)) if len([x for x in cells if x]) == 1 else None
-                if c:
-                    city = c
-                continue
-            nonempty = [c for c in cells if c]
-            if len(nonempty) == 1 and city_in(nonempty[0]) and not product_of(nonempty[0]):
-                city = city_in(nonempty[0]); continue
-            if re.search(r'\b(ncr|summary|metro manila|overall)\b', joined) and len(nonempty) == 1:
-                city = '_ncr'; continue
-            prod = None
-            for i, kind in cols.items():
-                if kind[0] == 'area' and cells[i]:
-                    c = city_of(cells[i]) or city_in(cells[i])
-                    if c:
-                        city = c
-                    elif re.search(r'\b(ncr|metro manila|overall|summary)\b', norm(cells[i])):
-                        city = '_ncr'
-                if kind[0] == 'product':
-                    prod = product_of(cells[i])
-            if not prod:
-                # the product may sit in the first cell when there is no PRODUCT header in the row
-                prod = product_of(cells[0]) if cells else None
-            if not prod:
-                continue
-            row = {'brands': {}, 'common': None, 'range': None}
-            for i, kind in cols.items():
-                if i >= len(cells):
-                    continue
-                if kind[0] == 'brand':
-                    r = cell_range(cells[i])
-                    if r:
-                        row['brands'][kind[1]] = r
-                elif kind[0] == 'common':
-                    row['common'] = cell_price(cells[i])
-                elif kind[0] == 'range':
-                    row['range'] = cell_range(cells[i])
-            if not row['brands'] and row['common'] is None and row['range'] is None:
-                continue
-            target = '_ncr' if (is_summary or city == '_ncr') else city
-            if target == '_ncr':
-                ncr[prod] = {'range': row['range'], 'common': row['common']}
-            elif target:
-                if prod in cities.get(target, {}):
-                    raise ValueError('%s appears twice for %s (page %d): a city heading was probably missed' % (prod, target, page.page_number))
-                cities.setdefault(target, {})[prod] = row
-            else:
-                raise ValueError('found prices for %s but no city name near them (page %d)' % (prod, page.page_number))
-        state.update(city=city, cols=cols, summary=is_summary)
+        x0, x1 = w['x0'], w['x1']
+        if name == 'Flying V' and i + 1 < len(ws) and norm(ws[i + 1]['text']) == 'v':
+            x1 = ws[i + 1]['x1']
+        if name == 'range' and i + 1 < len(ws) and norm(ws[i + 1]['text']) == 'range':
+            x1 = ws[i + 1]['x1']
+        if name == 'common' and i + 1 < len(ws) and norm(ws[i + 1]['text']) == 'price':
+            x1 = ws[i + 1]['x1']
+        cols.append([name, (x0 + x1) / 2])
+    brands = [c for c in cols if c[0] not in ('range', 'common')]
+    return cols if len(brands) >= 3 else None
 
 
-def map_header(cells, summary=False):
-    cols = {}
-    for i, c in enumerate(cells):
-        t = norm(c)
-        b = brand_of(c)
-        if b:
-            cols[i] = ('brand', b)
-        elif 'common' in t:
-            cols[i] = ('common',)
-        elif 'range' in t or 'overall' in t:
-            cols[i] = ('range',)
-        elif t in ('area', 'city', 'city/municipality', 'municipality'):
-            cols[i] = ('area',)
-        elif 'product' in t:
-            cols[i] = ('product',)
-    brands = sum(1 for v in cols.values() if v[0] == 'brand')
-    if summary:
-        return cols if any(v[0] == 'range' for v in cols.values()) else None
-    return cols if brands >= 3 else None
+def read_line(line, page_no, st, cities, ncr, prev=None):
+    low = norm(line['text'])
+    # NCR summary ("Prevailing retail prices ... NCR"): its own small table, after the city tables
+    if st['cols'] is None and not header_cols(line):
+        pass  # page title lines above the first table
+    elif 'prevailing' in low or (st['summary'] is False and low.startswith('product') and 'common' in low and 'overall' in low and not header_cols(line)):
+        close_block(st, cities)
+        st['summary'] = True
+        return
+    hc = header_cols(line)
+    if st['summary'] and not hc and not st['area'] and city_of(line['text']) and not any(IS_NUM.match(w['text']) for w in line['words']):
+        st['summary'] = False   # a new city heading after a summary block
+    if hc:
+        st['summary'] = False
+        words = {norm(w['text']): w for w in line['words']}
+        if not any(c[0] == 'common' for c in hc) and prev is not None:
+            for w in prev['words']:   # "COMMON" printed on the line above the header
+                if norm(w['text']) == 'common' and w['x0'] > hc[-1][1] - 80:
+                    hc.append(['common', (w['x0'] + w['x1']) / 2])
+        st['cols'] = hc
+        st['area'] = 'area' in words
+        first_brand_x0 = min(w['x0'] for w in line['words'] if HEAD_WORDS.get(norm(w['text']).strip('.:')))
+        st['label_end'] = first_brand_x0 - 4
+        st['prod_x'] = words['product']['x0'] - 6 if 'product' in words else None
+        return
+    if st['summary']:
+        read_summary_line(line, ncr)
+        return
+    # "COMMON" printed above the header line, "PRICE" below it: catch a lone column word near the header
+    if st['cols'] and not any(c[0] == 'common' for c in st['cols']) and low in ('common', 'common price'):
+        w = line['words'][0]
+        st['cols'].append(['common', (w['x0'] + line['words'][-1]['x1']) / 2])
+        return
+    if not any(IS_NUM.match(w['text']) for w in line['words']) and city_of(line['text']) and not (st['cols'] and st['area']):
+        # a line with only a city name, in a file without an AREA column: the heading of the next table
+        close_block(st, cities)
+        st['pending'] = city_of(line['text'])
+        return
+    if not st['cols']:
+        return
+    label = [w for w in line['words'] if w['x1'] <= st['label_end'] + 2]
+    rest = [w for w in line['words'] if w['x1'] > st['label_end'] + 2]
+    if st['area'] and st['prod_x'] is not None:
+        area_w = [w for w in label if w['x1'] < st['prod_x'] + 4]
+        prod_w = [w for w in label if w['x1'] >= st['prod_x'] + 4]
+    else:
+        area_w, prod_w = [], label
+    product = product_of(' '.join(w['text'] for w in prod_w))
+    if not product and prod_w and not rest:
+        # a line with only a city name: in files without an AREA column it is the heading of the next table
+        ck = city_of(' '.join(w['text'] for w in label)) or city_in(' '.join(w['text'] for w in label))
+        if ck and not st['area']:
+            close_block(st, cities)
+            st['pending'] = ck
+            return
+        if st['area'] and st['block'] is not None:
+            st['block']['area'].extend(w['text'] for w in label)
+        return
+    if area_w and st['block'] is not None and not product:
+        st['block']['area'].extend(w['text'] for w in area_w)
+        return
+    if not product:
+        return
+    b = st['block']
+    if b is None or product in b['rows'] or (product == 'RON 100' and b['rows']):
+        close_block(st, cities)
+        b = st['block'] = {'rows': {}, 'area': [], 'city': st['pending'], 'page': page_no}
+        st['pending'] = None
+    b['area'].extend(w['text'] for w in area_w)
+    b['rows'][product] = place_numbers(rest, st['cols'])
+
+
+def place_numbers(words, cols):
+    got = {}
+    for w in words:
+        t = w['text'].replace(',', '.').replace('₱', '')
+        if not IS_NUM.match(t):
+            continue
+        x = (w['x0'] + w['x1']) / 2
+        name = min(cols, key=lambda c: abs(c[1] - x))[0]
+        got.setdefault(name, []).append(float(t))
+    row = {'brands': {}, 'common': None, 'range': None}
+    for name, nums in got.items():
+        if len(nums) > 2:
+            raise ValueError('%d numbers fell under %s: %r' % (len(nums), name, nums))
+        r = [nums[0], nums[-1]]
+        if name == 'common':
+            row['common'] = nums[0] if len(nums) == 1 else None
+            if len(nums) != 1:
+                raise ValueError('two numbers fell under Common price: %r' % nums)
+        elif name == 'range':
+            row['range'] = r
+        else:
+            row['brands'][name] = r
+    return row
+
+
+def close_block(st, cities):
+    b = st.get('block')
+    st['block'] = None
+    if not b or not b['rows']:
+        return
+    ck = b['city'] or city_of(' '.join(b['area'])) or city_in(' '.join(b['area']))
+    if not ck:
+        raise ValueError('found prices for %s but no city name with them (page %d, words %r)' % (', '.join(b['rows']), b['page'], b['area']))
+    if ck in cities:
+        raise ValueError('%s appears twice (page %d)' % (ck, b['page']))
+    cities[ck] = b['rows']
+
+
+def read_summary_line(line, ncr):
+    words = line['words']
+    nums = [float(w['text'].replace(',', '.')) for w in words if IS_NUM.match(w['text'].replace(',', '.'))]
+    label = ' '.join(w['text'] for w in words if not IS_NUM.match(w['text'].replace(',', '.')) and w['text'] not in ('-', '#N/A', '–'))
+    p = product_of(label)
+    if not p or not nums:
+        return
+    if len(nums) >= 3:
+        ncr[p] = {'range': [nums[0], nums[1]], 'common': nums[2]}
+    elif len(nums) == 2:
+        ncr[p] = {'range': [nums[0], nums[1]], 'common': None}
+    else:
+        ncr[p] = {'range': None, 'common': nums[0]}
 
 
 def monitoring_dates(text):
@@ -363,6 +430,8 @@ def summarize_ncr(cities, ncr):
     for p in PRODUCTS:
         if p in ncr and ncr[p].get('range'):
             continue
+        if p in ('RON 97', 'RON 100') and 'RON 97/100' in ncr:
+            continue  # DOE's own summary counts these two together
         lows = [b[0] for c in cities.values() if p in c for b in c[p]['brands'].values()]
         highs = [b[1] for c in cities.values() if p in c for b in c[p]['brands'].values()]
         commons = [c[p]['common'] for c in cities.values() if p in c and c[p]['common']]
@@ -416,7 +485,8 @@ def build_record(cities, ncr, week, url, text):
         'products': PRODUCTS,
         'brands': BRANDS,
         'cities': {k: {'name': names[k], 'rows': {p: cities[k][p] for p in PRODUCTS if p in cities[k]}} for k in sorted(cities, key=lambda k: order[k])},
-        'ncr': {p: ncr[p] for p in PRODUCTS if p in ncr},
+        'ncr': {p: ncr[p] for p in NCR_PRODUCTS if p in ncr},
+        'ncr_products': [p for p in NCR_PRODUCTS if p in ncr],
         'credit': 'Department of Energy, Oil Industry Management Bureau (NCR LF Price Monitoring)',
     }
 
@@ -433,7 +503,7 @@ def save(rec, data_dir=DATA):
     if weeks[0]['week'] == rec['week']:
         open(os.path.join(data_dir, 'latest.json'), 'w', encoding='utf-8').write(js(rec))
     # trend: NCR common price and range per product, oldest first
-    trend = {'products': PRODUCTS, 'weeks': []}
+    trend = {'products': NCR_PRODUCTS, 'weeks': []}
     for w in reversed(weeks):
         r = json.load(open(os.path.join(data_dir, w['file']), encoding='utf-8'))
         trend['weeks'].append({'week': r['week'], 'label': r['label'], 'ncr': {p: {'common': v.get('common'), 'range': v.get('range')} for p, v in r['ncr'].items()}})
