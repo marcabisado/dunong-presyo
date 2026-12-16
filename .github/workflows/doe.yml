@@ -36,6 +36,19 @@ jobs:
           name: doe-debug
           path: /tmp/doe-debug
           retention-days: 14
+      - name: Keep the same files on the doe-debug branch
+        if: failure()
+        run: |
+          [ -d /tmp/doe-debug ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan doe-debug
+          git rm -rq --cached . || true
+          rm -rf ./*  .github .gitignore 2>/dev/null || true
+          cp -r /tmp/doe-debug/. .
+          git add -A
+          git commit -qm "DOE file that failed the checks, $(date -u +%F)"
+          git push -f origin doe-debug
       - name: Commit the new week
         run: |
           if git status --porcelain data/doe | grep -q .; then

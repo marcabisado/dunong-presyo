@@ -1,0 +1,453 @@
+/* Dunong Presyo — station price reports. Cloudflare Worker + D1 (+ R2 for optional photos and backups).
+   Made by Dunong (https://dunong.org). Free to use and share; keep the visible "Made by Dunong" credit.
+
+   Anyone can report a station's price with no account. A report counts fully once it is backed:
+   a second phone reports the same price, someone taps "Tama ito", a photo of the price board, a trusted
+   reporter code, or the moderator. Prices far from last week's DOE range wait as "Hinihintay ang kumpirmasyon".
+
+   Bindings:  DB (D1 "presyo"), IMG (R2 "presyo-photos", optional), BACKUP (R2 "presyo-backup", optional)
+   Secrets:   MOD_KEY (moderator page), BACKUP_KEY (backups), TURNSTILE_SECRET (optional), SALT (optional; scrambles addresses)
+   Variables: SITE (default https://presyo.dunong.org), HOLD_MARGIN (pesos outside the DOE range before a hold; default 3)
+   Cron:      0 19 * * *  (3 AM Manila) → backup, deletes photos older than 30 days, clears old limit counters.
+
+   Routes
+     GET  /api/health
+     GET  /api/board?city=paranaque          stations with each fuel's latest report (cached 60 s)
+     POST /api/reports                       {station, fuel, price, nick?, code?, token?}  → {id, status, confirmed?}
+     POST /api/reports/:id/confirm           {token?}         "Tama ito": same price, from another phone
+     POST /api/reports/:id/flag              {reason, token?} "Mali ang presyo"; 3 phones hide it until the moderator looks
+     PUT  /api/reports/:id/photo             JPEG bytes, from the same phone within 30 minutes of the report
+     POST /api/stations/suggest              {city, name, brand, street, note, token?}
+     GET  /img/:key                          a report photo
+   Every write sends the phone's random id in the X-Device header (kept on the phone; the Worker stores only a scrambled form).
+   Moderator (Authorization: Bearer MOD_KEY)
+     GET  /api/mod                           held and flagged reports, new stations, reporter codes, bans, totals
+     POST /api/mod/report/:id                {action: approve|hide|delete|ban|unflag}
+     POST /api/mod/station/:id               {action: approve|hide|delete|edit, name?, brand?, street?, lat?, lng?}
+     POST /api/mod/stations/import           {city, stations: [{id, name, brand, street, lat, lng}]}
+     POST /api/mod/codes                     {name, city}     → {code}
+     POST /api/mod/codes/:code               {active: 0|1}
+     POST /api/mod/unban/:dev
+   Backups (Authorization: Bearer BACKUP_KEY): GET /api/backup, POST /api/backup/run
+*/
+
+const DEFAULT_SITE = 'https://presyo.dunong.org';
+const ORIGINS = ['https://presyo.dunong.org', 'http://localhost:8788', 'http://127.0.0.1:8788'];
+const FUELS = ['RON 100', 'RON 97', 'RON 95', 'RON 91', 'Diesel', 'Diesel Plus', 'Kerosene'];
+const DOE_BRANDS = ['Petron', 'Shell', 'Caltex', 'Phoenix', 'Unioil', 'Seaoil', 'PTT', 'Total', 'Flying V'];
+const CITIES = ['makati', 'paranaque', 'caloocan', 'quezon-city', 'taguig', 'manila', 'pasig', 'marikina', 'valenzuela', 'navotas', 'pasay', 'muntinlupa', 'mandaluyong', 'san-juan', 'las-pinas', 'malabon', 'pateros'];
+const H = 3600e3, DAY = 24 * H;
+const MIN_PRICE = 30, MAX_PRICE = 200;
+const SAME_PRICE_WINDOW = 2 * H, PER_STATION_FUEL = 3 * H, BOARD_DAYS = 14;
+const PER_DEVICE_DAY = 15, PER_IP_DAY = 40, SUGGEST_PER_IP_DAY = 5, FLAGS_TO_HIDE = 3;
+const MAX_IMG = 700000, PHOTO_WINDOW = 30 * 60e3, PHOTO_KEEP = 30 * DAY, BOARD_TTL = 60;
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS stations (id TEXT PRIMARY KEY, city TEXT NOT NULL, name TEXT NOT NULL, brand TEXT, street TEXT, lat REAL, lng REAL,
+     status TEXT DEFAULT 'active', source TEXT, note TEXT, created INTEGER, updated INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS stations_city ON stations (city, status)`,
+  `CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, station TEXT NOT NULL, city TEXT NOT NULL, fuel TEXT NOT NULL, price REAL NOT NULL,
+     nick TEXT, code TEXT, dev TEXT, ipd TEXT, status TEXT DEFAULT 'ok', why TEXT, confirms INTEGER DEFAULT 0, flags INTEGER DEFAULT 0,
+     photo TEXT, created INTEGER, last_confirm INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS reports_board ON reports (city, created)`,
+  `CREATE INDEX IF NOT EXISTS reports_sf ON reports (station, fuel, created)`,
+  `CREATE INDEX IF NOT EXISTS reports_dev ON reports (dev, created)`,
+  `CREATE INDEX IF NOT EXISTS reports_status ON reports (status)`,
+  `CREATE TABLE IF NOT EXISTS confirms (report INTEGER NOT NULL, dev TEXT NOT NULL, ipd TEXT, created INTEGER, PRIMARY KEY (report, dev))`,
+  `CREATE INDEX IF NOT EXISTS confirms_dev ON confirms (dev, created)`,
+  `CREATE TABLE IF NOT EXISTS flags (report INTEGER NOT NULL, dev TEXT NOT NULL, reason TEXT, created INTEGER, PRIMARY KEY (report, dev))`,
+  `CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, name TEXT, city TEXT, active INTEGER DEFAULT 1, n INTEGER DEFAULT 0, created INTEGER, last_used INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS bans (dev TEXT PRIMARY KEY, why TEXT, created INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER, PRIMARY KEY (key, day, kind))`,
+];
+let schemaReady = false;
+async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.batch(SCHEMA.map(q => db.prepare(q)));
+  schemaReady = true;
+}
+
+/* ---------------- helpers ---------------- */
+function cors(req) {
+  const o = req.headers.get('Origin') || '';
+  return { 'Access-Control-Allow-Origin': ORIGINS.includes(o) ? o : ORIGINS[0], 'Access-Control-Allow-Methods': 'GET,POST,PUT,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Device', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+}
+const json = (req, data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(req), ...extra } });
+const fail = (req, error, status = 400) => json(req, { error }, status);
+async function sha(s) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function rand(n = 18) { const a = new Uint8Array(n); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+const str = (v, max = 200) => (v == null ? '' : String(v)).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const ipOf = req => req.headers.get('CF-Connecting-IP') || '0';
+const today = () => new Date().toISOString().slice(0, 10);
+const site = env => (env.SITE || DEFAULT_SITE).replace(/\/$/, '');
+async function readJSON(req) { try { return await req.json(); } catch (e) { return null; } }
+const salt = env => env.SALT || env.MOD_KEY || 'presyo';
+
+/* The phone's random id and the internet address are never stored as they are.
+   dev: hash of the phone's id (stable, so limits and bans work); ipd: hash of the address with today's date (changes daily). */
+async function who(req, env) {
+  const raw = str(req.headers.get('X-Device'), 64).replace(/[^a-f0-9]/gi, '');
+  const ipd = (await sha('ip:' + salt(env) + ':' + today() + ':' + ipOf(req))).slice(0, 24);
+  const dev = raw.length >= 16 ? (await sha('dev:' + salt(env) + ':' + raw)).slice(0, 24) : 'ip-' + ipd;
+  return { dev, ipd };
+}
+
+async function rateHit(db, key, kind, limit) {
+  const r = await db.prepare('INSERT INTO rate (key, day, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT (key, day, kind) DO UPDATE SET n = n + 1 RETURNING n').bind(key, today(), kind).first();
+  return (r && r.n) > limit;
+}
+async function turnstile(env, req, token) {
+  if (!env.TURNSTILE_SECRET) return true;
+  if (!token) return false;
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ipOf(req) }) });
+    return !!(await r.json()).success;
+  } catch (e) { return false; }
+}
+function authed(req, secret) {
+  if (!secret) return false;
+  const h = req.headers.get('Authorization') || '';
+  const t = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (t.length !== secret.length) return false;
+  let d = 0; for (let i = 0; i < t.length; i++) d |= t.charCodeAt(i) ^ secret.charCodeAt(i);
+  return d === 0;
+}
+
+/* Last week's DOE range from the site's own data file (cached for an hour). */
+let doeCache = null, doeAt = 0;
+async function doe(env) {
+  if (doeCache && Date.now() - doeAt < H) return doeCache;
+  try {
+    const r = await fetch(site(env) + '/data/doe/latest.json', { cf: { cacheTtl: 3600 } });
+    if (r.ok) { doeCache = await r.json(); doeAt = Date.now(); }
+  } catch (e) {}
+  return doeCache;
+}
+function doeRange(d, city, brand, fuel) {
+  if (!d) return null;
+  const row = d.cities && d.cities[city] && d.cities[city].rows && d.cities[city].rows[fuel];
+  const b = DOE_BRANDS.includes(brand) ? brand : 'Independent';
+  if (row && row.brands && row.brands[b]) return { range: row.brands[b], what: b + ' sa ' + d.cities[city].name };
+  if (row && row.range) return { range: row.range, what: 'lahat ng brand sa ' + d.cities[city].name };
+  const n = d.ncr && d.ncr[fuel];
+  if (n && n.range) return { range: n.range, what: 'buong Metro Manila' };
+  return null;
+}
+
+async function purgeBoard(req, city) {
+  try { await caches.default.delete(new Request(new URL('/api/board?city=' + city, req.url).toString())); } catch (e) {}
+}
+
+/* ---------------- public ---------------- */
+async function board(req, env, url, ctx) {
+  const city = str(url.searchParams.get('city'), 30);
+  if (!CITIES.includes(city)) return fail(req, 'Hindi kilala ang lungsod.');
+  const cacheKey = new Request(new URL('/api/board?city=' + city, req.url).toString());
+  const hit = await caches.default.match(cacheKey);
+  if (hit) { const r = new Response(hit.body, hit); Object.entries(cors(req)).forEach(([k, v]) => r.headers.set(k, v)); return r; }
+  const st = await env.DB.prepare("SELECT id, name, brand, street, lat, lng FROM stations WHERE city = ? AND status = 'active' ORDER BY name").bind(city).all();
+  const since = Date.now() - BOARD_DAYS * DAY;
+  /* newest visible report per station and fuel */
+  const rp = await env.DB.prepare(`SELECT r.id, r.station, r.fuel, r.price, r.nick, r.code, r.status, r.confirms, r.photo, r.created, r.last_confirm
+     FROM reports r JOIN (SELECT station, fuel, MAX(created) AS mc FROM reports WHERE city = ? AND created > ? AND status IN ('ok','held') GROUP BY station, fuel) m
+     ON r.station = m.station AND r.fuel = m.fuel AND r.created = m.mc WHERE r.city = ? AND r.status IN ('ok','held')`).bind(city, since, city).all();
+  const by = {};
+  for (const r of rp.results) {
+    (by[r.station] = by[r.station] || {})[r.fuel] = { id: r.id, price: r.price, at: Math.max(r.created, r.last_confirm || 0), first: r.created, confirms: r.confirms,
+      held: r.status === 'held', trusted: !!r.code, photo: r.photo || null, nick: r.nick || '' };
+  }
+  const data = { city, updated: Date.now(), stations: st.results.map(s => ({ ...s, p: by[s.id] || {} })) };
+  const res = json(req, data, 200, { 'Cache-Control': 'public, max-age=' + BOARD_TTL });
+  ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + BOARD_TTL } })));
+  return res;
+}
+
+async function limits(env, w, kind) {
+  const db = env.DB;
+  if (await db.prepare('SELECT 1 FROM bans WHERE dev = ? OR dev = ?').bind(w.dev, w.ipd).first()) return 'Hindi na makapag-report mula sa phone na ito.';
+  if (await rateHit(db, w.ipd, kind + '-ip', PER_IP_DAY)) return 'Marami nang report mula sa internet connection na ito ngayong araw. Bukas ulit.';
+  if (await rateHit(db, w.dev, kind + '-dev', PER_DEVICE_DAY)) return 'Hanggang ' + PER_DEVICE_DAY + ' report lang bawat phone kada araw. Salamat sa tulong!';
+  return '';
+}
+async function recentSame(env, w, station, fuel) {
+  const since = Date.now() - PER_STATION_FUEL;
+  const a = await env.DB.prepare('SELECT 1 FROM reports WHERE dev = ? AND station = ? AND fuel = ? AND created > ?').bind(w.dev, station, fuel, since).first();
+  if (a) return true;
+  return !!(await env.DB.prepare('SELECT 1 FROM confirms c JOIN reports r ON r.id = c.report WHERE c.dev = ? AND r.station = ? AND r.fuel = ? AND c.created > ?').bind(w.dev, station, fuel, since).first());
+}
+
+async function addConfirm(env, r, w) {
+  const now = Date.now();
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO confirms (report, dev, ipd, created) VALUES (?, ?, ?, ?)').bind(r.id, w.dev, w.ipd, now).run();
+  if (!ins.meta.changes) return false;
+  /* a held report is backed by a second phone, unless the moderator hid it */
+  await env.DB.prepare("UPDATE reports SET confirms = confirms + 1, last_confirm = ?, status = CASE WHEN status = 'held' THEN 'ok' ELSE status END, why = CASE WHEN status = 'held' THEN 'kinumpirma' ELSE why END WHERE id = ?").bind(now, r.id).run();
+  return true;
+}
+
+async function report(req, env) {
+  const b = await readJSON(req);
+  if (!b) return fail(req, 'Walang laman ang report.');
+  const station = str(b.station, 60), fuel = str(b.fuel, 20), price = Math.round(Number(b.price) * 100) / 100;
+  if (!FUELS.includes(fuel)) return fail(req, 'Piliin ang klase ng gas.');
+  if (!(price >= MIN_PRICE && price <= MAX_PRICE)) return fail(req, 'Ang presyo ay dapat nasa ₱' + MIN_PRICE + ' hanggang ₱' + MAX_PRICE + ' kada litro.');
+  const st = await env.DB.prepare("SELECT id, city, brand, name FROM stations WHERE id = ? AND status = 'active'").bind(station).first();
+  if (!st) return fail(req, 'Hindi makita ang station.');
+  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  const w = await who(req, env);
+  const lim = await limits(env, w, 'rep'); if (lim) return fail(req, lim, 429);
+  if (await recentSame(env, w, st.id, fuel)) return fail(req, 'Naka-report ka na sa station na ito para sa ' + fuel + ' sa nakaraang 3 oras. Salamat!', 429);
+  const now = Date.now();
+  /* the same price from another phone within 2 hours is a confirmation, not a new report */
+  const same = await env.DB.prepare("SELECT id, dev FROM reports WHERE station = ? AND fuel = ? AND price = ? AND created > ? AND status IN ('ok','held') ORDER BY created DESC LIMIT 1").bind(st.id, fuel, price, now - SAME_PRICE_WINDOW).first();
+  if (same && same.dev !== w.dev) {
+    await addConfirm(env, same, w);
+    await purgeBoard(req, st.city);
+    return json(req, { id: same.id, status: 'ok', confirmed: true });
+  }
+  let code = '';
+  if (b.code) {
+    const c = await env.DB.prepare('SELECT code FROM codes WHERE code = ? AND active = 1').bind(str(b.code, 40)).first();
+    if (c) { code = c.code; await env.DB.prepare('UPDATE codes SET n = n + 1, last_used = ? WHERE code = ?').bind(now, code).run(); }
+  }
+  let status = 'ok', why = code ? 'reporter' : '';
+  if (!code) {
+    const d = doeRange(await doe(env), st.city, st.brand, fuel);
+    const margin = Number(env.HOLD_MARGIN || 3);
+    if (d && (price < d.range[0] - margin || price > d.range[1] + margin)) { status = 'held'; why = 'Malayo sa DOE range (' + d.range[0] + '–' + d.range[1] + ', ' + d.what + ')'; }
+  }
+  const r = await env.DB.prepare('INSERT INTO reports (station, city, fuel, price, nick, code, dev, ipd, status, why, created) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
+    .bind(st.id, st.city, fuel, price, str(b.nick, 30), code, w.dev, w.ipd, status, why, now).first();
+  await purgeBoard(req, st.city);
+  return json(req, { id: r.id, status, trusted: !!code });
+}
+
+async function confirm(req, env, id) {
+  const b = (await readJSON(req)) || {};
+  const r = await env.DB.prepare("SELECT id, station, city, fuel, dev, status FROM reports WHERE id = ? AND status IN ('ok','held')").bind(id).first();
+  if (!r) return fail(req, 'Hindi makita ang report.', 404);
+  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  const w = await who(req, env);
+  if (r.dev === w.dev) return fail(req, 'Ikaw ang nag-report nito, kaya ibang phone ang kailangang kumumpirma.');
+  const lim = await limits(env, w, 'rep'); if (lim) return fail(req, lim, 429);
+  if (await recentSame(env, w, r.station, r.fuel)) return fail(req, 'Nakapag-report o kumpirma ka na rito sa nakaraang 3 oras. Salamat!', 429);
+  await addConfirm(env, r, w);
+  await purgeBoard(req, r.city);
+  return json(req, { ok: true });
+}
+
+async function flag(req, env, id) {
+  const b = (await readJSON(req)) || {};
+  const r = await env.DB.prepare("SELECT id, city, dev FROM reports WHERE id = ? AND status IN ('ok','held')").bind(id).first();
+  if (!r) return fail(req, 'Hindi makita ang report.', 404);
+  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  const w = await who(req, env);
+  if (await rateHit(env.DB, w.ipd, 'flag-ip', PER_IP_DAY)) return fail(req, 'Marami nang flag mula sa connection na ito ngayong araw.', 429);
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO flags (report, dev, reason, created) VALUES (?, ?, ?, ?)').bind(id, w.dev, str(b.reason, 200), Date.now()).run();
+  if (ins.meta.changes) {
+    await env.DB.prepare("UPDATE reports SET flags = flags + 1, status = CASE WHEN flags + 1 >= ? THEN 'hidden' ELSE status END, why = CASE WHEN flags + 1 >= ? THEN 'flagged' ELSE why END WHERE id = ?").bind(FLAGS_TO_HIDE, FLAGS_TO_HIDE, id).run();
+    await purgeBoard(req, r.city);
+  }
+  return json(req, { ok: true });
+}
+
+async function photo(req, env, id) {
+  if (!env.IMG) return fail(req, 'Hindi pa bukas ang pag-upload ng larawan.', 503);
+  const w = await who(req, env);
+  const r = await env.DB.prepare('SELECT id, city, dev, created, photo, status FROM reports WHERE id = ?').bind(id).first();
+  if (!r || r.dev !== w.dev) return fail(req, 'Ang nag-report lang ang puwedeng maglagay ng larawan.', 403);
+  if (Date.now() - r.created > PHOTO_WINDOW) return fail(req, 'Lumampas na ang 30 minuto para sa larawan.');
+  if (r.photo) return fail(req, 'May larawan na ang report na ito.');
+  const buf = await req.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > MAX_IMG) return fail(req, 'Masyadong malaki ang larawan.');
+  const u = new Uint8Array(buf);
+  if (!(u[0] === 0xFF && u[1] === 0xD8)) return fail(req, 'JPEG lang ang tinatanggap.');
+  const key = 'r/' + id + '-' + rand(9) + '.jpg';
+  await env.IMG.put(key, buf, { httpMetadata: { contentType: 'image/jpeg', cacheControl: 'public, max-age=86400' } });
+  /* a photo of the price board backs a held report; the moderator still sees it */
+  await env.DB.prepare("UPDATE reports SET photo = ?, status = CASE WHEN status = 'held' THEN 'ok' ELSE status END, why = CASE WHEN status = 'held' THEN 'may larawan' ELSE why END WHERE id = ?").bind(key, id).run();
+  await purgeBoard(req, r.city);
+  return json(req, { ok: true, photo: key });
+}
+
+async function suggest(req, env) {
+  const b = await readJSON(req);
+  if (!b) return fail(req, 'Walang laman.');
+  const city = str(b.city, 30), name = str(b.name, 80), street = str(b.street, 120), brand = str(b.brand, 30), note = str(b.note, 300);
+  if (!CITIES.includes(city)) return fail(req, 'Hindi kilala ang lungsod.');
+  if (name.length < 3 || street.length < 3) return fail(req, 'Ilagay ang pangalan at kalye ng station.');
+  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  const w = await who(req, env);
+  if (await rateHit(env.DB, w.ipd, 'suggest', SUGGEST_PER_IP_DAY)) return fail(req, 'Marami nang mungkahi mula sa connection na ito ngayong araw.', 429);
+  const now = Date.now();
+  await env.DB.prepare("INSERT INTO stations (id, city, name, brand, street, status, source, note, created, updated) VALUES (?,?,?,?,?,'pending','user',?,?,?)")
+    .bind('u-' + rand(8), city, name, brand || 'Independent', street, note, now, now).run();
+  return json(req, { ok: true });
+}
+
+/* ---------------- moderator ---------------- */
+async function modList(req, env) {
+  const db = env.DB, d = await doe(env);
+  const held = (await db.prepare(`SELECT r.*, s.name AS sname, s.brand, s.street FROM reports r JOIN stations s ON s.id = r.station WHERE r.status = 'held' ORDER BY r.created DESC LIMIT 200`).all()).results;
+  const flagged = (await db.prepare(`SELECT r.*, s.name AS sname, s.brand, s.street, (SELECT GROUP_CONCAT(reason, ' | ') FROM flags f WHERE f.report = r.id) AS reasons
+     FROM reports r JOIN stations s ON s.id = r.station WHERE r.flags > 0 AND r.status != 'deleted' ORDER BY r.status = 'hidden' DESC, r.created DESC LIMIT 200`).all()).results;
+  const pending = (await db.prepare("SELECT * FROM stations WHERE status = 'pending' ORDER BY created DESC LIMIT 200").all()).results;
+  const codes = (await db.prepare('SELECT * FROM codes ORDER BY created DESC').all()).results;
+  const bans = (await db.prepare('SELECT * FROM bans ORDER BY created DESC LIMIT 200').all()).results;
+  const photos = (await db.prepare(`SELECT r.id, r.price, r.fuel, r.photo, r.created, s.name AS sname FROM reports r JOIN stations s ON s.id = r.station WHERE r.photo IS NOT NULL AND r.created > ? ORDER BY r.created DESC LIMIT 60`).bind(Date.now() - 7 * DAY).all()).results;
+  const week = Date.now() - 7 * DAY;
+  const cities = (await db.prepare(`SELECT s.city, COUNT(DISTINCT s.id) AS stations,
+     (SELECT COUNT(DISTINCT r.station) FROM reports r WHERE r.city = s.city AND r.created > ? AND r.status = 'ok') AS fresh,
+     (SELECT COUNT(*) FROM reports r WHERE r.city = s.city AND r.created > ?) AS reports
+     FROM stations s WHERE s.status = 'active' GROUP BY s.city`).bind(week, week).all()).results;
+  for (const r of held) r.doe = doeRange(d, r.city, r.brand, r.fuel);
+  return json(req, { held, flagged, pending, codes, bans, photos, cities, doeWeek: d && d.label });
+}
+
+async function modReport(req, env, id) {
+  const b = (await readJSON(req)) || {};
+  const r = await env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(id).first();
+  if (!r) return fail(req, 'Wala na ang report.', 404);
+  const a = b.action;
+  if (a === 'approve') await env.DB.prepare("UPDATE reports SET status = 'ok', why = 'moderator' WHERE id = ?").bind(id).run();
+  else if (a === 'hide') await env.DB.prepare("UPDATE reports SET status = 'hidden', why = 'moderator' WHERE id = ?").bind(id).run();
+  else if (a === 'unflag') { await env.DB.prepare('DELETE FROM flags WHERE report = ?').bind(id).run(); await env.DB.prepare("UPDATE reports SET flags = 0, status = CASE WHEN status = 'hidden' THEN 'ok' ELSE status END WHERE id = ?").bind(id).run(); }
+  else if (a === 'delete' || a === 'ban') {
+    if (r.photo && env.IMG) await env.IMG.delete(r.photo);
+    await env.DB.prepare("UPDATE reports SET status = 'deleted', photo = NULL WHERE id = ?").bind(id).run();
+    if (a === 'ban' && r.dev) {
+      await env.DB.prepare('INSERT OR REPLACE INTO bans (dev, why, created) VALUES (?, ?, ?)').bind(r.dev, str(b.why || 'report ' + id, 200), Date.now()).run();
+      /* that phone's other recent reports go too */
+      await env.DB.prepare("UPDATE reports SET status = 'hidden', why = 'banned' WHERE dev = ? AND created > ? AND status IN ('ok','held')").bind(r.dev, Date.now() - 30 * DAY).run();
+    }
+  } else return fail(req, 'Hindi kilalang action.');
+  await purgeBoard(req, r.city);
+  return json(req, { ok: true });
+}
+
+function num(v) { const n = Number(v); return isFinite(n) && v !== '' && v != null ? n : null; }
+
+async function modStation(req, env, id) {
+  const b = (await readJSON(req)) || {};
+  const s = await env.DB.prepare('SELECT * FROM stations WHERE id = ?').bind(id).first();
+  if (!s) return fail(req, 'Wala ang station.', 404);
+  const now = Date.now(), a = b.action;
+  if (a === 'approve') await env.DB.prepare("UPDATE stations SET status = 'active', updated = ? WHERE id = ?").bind(now, id).run();
+  else if (a === 'hide') await env.DB.prepare("UPDATE stations SET status = 'hidden', updated = ? WHERE id = ?").bind(now, id).run();
+  else if (a === 'delete') await env.DB.prepare('DELETE FROM stations WHERE id = ?').bind(id).run();
+  else if (a === 'edit') {
+    await env.DB.prepare('UPDATE stations SET name = ?, brand = ?, street = ?, lat = ?, lng = ?, updated = ? WHERE id = ?')
+      .bind(str(b.name, 80) || s.name, str(b.brand, 30) || s.brand, str(b.street, 120), num(b.lat) ?? s.lat, num(b.lng) ?? s.lng, now, id).run();
+  } else return fail(req, 'Hindi kilalang action.');
+  await purgeBoard(req, s.city);
+  return json(req, { ok: true });
+}
+
+async function modImport(req, env) {
+  const b = (await readJSON(req)) || {};
+  const city = str(b.city, 30);
+  if (!CITIES.includes(city) || !Array.isArray(b.stations)) return fail(req, 'Kailangan ang city at stations.');
+  const now = Date.now();
+  let added = 0;
+  for (const s of b.stations.slice(0, 600)) {
+    const id = str(s.id, 60);
+    if (!/^[a-z0-9-]{3,60}$/.test(id) || !str(s.name)) continue;
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO stations (id, city, name, brand, street, lat, lng, status, source, created, updated) VALUES (?,?,?,?,?,?,?,'active',?,?,?)")
+      .bind(id, city, str(s.name, 80), str(s.brand, 30) || 'Independent', str(s.street, 120), num(s.lat), num(s.lng), str(s.source, 10) || 'osm', now, now).run();
+    added += r.meta.changes;
+  }
+  await purgeBoard(req, city);
+  return json(req, { ok: true, added });
+}
+
+async function modCode(req, env, code) {
+  const b = (await readJSON(req)) || {};
+  if (code) {
+    await env.DB.prepare('UPDATE codes SET active = ? WHERE code = ?').bind(b.active ? 1 : 0, code).run();
+    return json(req, { ok: true });
+  }
+  const name = str(b.name, 60), city = str(b.city, 30) || 'paranaque';
+  if (!name) return fail(req, 'Ilagay ang pangalan ng reporter.');
+  const c = rand(9);
+  await env.DB.prepare('INSERT INTO codes (code, name, city, active, created) VALUES (?, ?, ?, 1, ?)').bind(c, name, city, Date.now()).run();
+  return json(req, { ok: true, code: c, link: site(env) + '/?r=' + c });
+}
+
+/* ---------------- backups and cleanup ---------------- */
+const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans'];
+async function backup(env) {
+  if (!env.BACKUP) return { ok: false, error: 'no BACKUP bucket' };
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13);  /* YYYYMMDDTHHMM */
+  const prefix = 'backups/' + stamp.slice(0, 8) + '/' + stamp.slice(9) + '/';
+  const counts = {};
+  for (const t of TABLES) {
+    const rows = (await env.DB.prepare('SELECT * FROM ' + t).all()).results;
+    counts[t] = rows.length;
+    await env.BACKUP.put(prefix + t + '.jsonl', rows.map(r => JSON.stringify(r)).join('\n'));
+  }
+  /* keep the last 35 runs */
+  const list = await env.BACKUP.list({ prefix: 'backups/' });
+  const runs = [...new Set(list.objects.map(o => o.key.split('/').slice(0, 3).join('/')))].sort();
+  for (const run of runs.slice(0, Math.max(0, runs.length - 35))) for (const o of list.objects.filter(o => o.key.startsWith(run + '/'))) await env.BACKUP.delete(o.key);
+  return { ok: true, prefix, counts };
+}
+async function cleanup(env) {
+  const old = await env.DB.prepare('SELECT id, photo FROM reports WHERE photo IS NOT NULL AND created < ?').bind(Date.now() - PHOTO_KEEP).all();
+  for (const r of old.results) { if (env.IMG) await env.IMG.delete(r.photo); await env.DB.prepare('UPDATE reports SET photo = NULL WHERE id = ?').bind(r.id).run(); }
+  const d3 = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
+  await env.DB.prepare('DELETE FROM rate WHERE day < ?').bind(d3).run();
+  return old.results.length;
+}
+
+/* ---------------- router ---------------- */
+export default {
+  async fetch(req, env, ctx) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    const url = new URL(req.url), p = url.pathname, m = req.method;
+    try {
+      if (p === '/api/health') return json(req, { ok: true });
+      if (p.startsWith('/img/') && m === 'GET') {
+        if (!env.IMG) return new Response('Not found', { status: 404 });
+        const o = await env.IMG.get(decodeURIComponent(p.slice(5)));
+        if (!o) return new Response('Not found', { status: 404 });
+        return new Response(o.body, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400', ...cors(req) } });
+      }
+      await ensureSchema(env.DB);
+      if (p === '/api/board' && m === 'GET') return board(req, env, url, ctx);
+      if (p === '/api/reports' && m === 'POST') return report(req, env);
+      let r;
+      if ((r = /^\/api\/reports\/(\d+)\/(confirm|flag|photo)$/.exec(p))) {
+        const id = Number(r[1]);
+        if (r[2] === 'confirm' && m === 'POST') return confirm(req, env, id);
+        if (r[2] === 'flag' && m === 'POST') return flag(req, env, id);
+        if (r[2] === 'photo' && m === 'PUT') return photo(req, env, id);
+      }
+      if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
+      if (p.startsWith('/api/mod')) {
+        if (!authed(req, env.MOD_KEY)) return fail(req, 'Mali ang moderator key.', 401);
+        if (p === '/api/mod' && m === 'GET') return modList(req, env);
+        if ((r = /^\/api\/mod\/report\/(\d+)$/.exec(p)) && m === 'POST') return modReport(req, env, Number(r[1]));
+        if (p === '/api/mod/stations/import' && m === 'POST') return modImport(req, env);
+        if ((r = /^\/api\/mod\/station\/([a-z0-9_-]+)$/i.exec(p)) && m === 'POST') return modStation(req, env, r[1]);
+        if (p === '/api/mod/codes' && m === 'POST') return modCode(req, env, '');
+        if ((r = /^\/api\/mod\/codes\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'POST') return modCode(req, env, r[1]);
+        if ((r = /^\/api\/mod\/unban\/([a-z0-9-]+)$/.exec(p)) && m === 'POST') { await env.DB.prepare('DELETE FROM bans WHERE dev = ?').bind(r[1]).run(); return json(req, { ok: true }); }
+      }
+      if (p.startsWith('/api/backup')) {
+        if (!authed(req, env.BACKUP_KEY)) return fail(req, 'Unauthorized', 401);
+        if (p === '/api/backup/run' && m === 'POST') return json(req, await backup(env));
+        if (p === '/api/backup' && m === 'GET') { const l = env.BACKUP ? await env.BACKUP.list({ prefix: 'backups/' }) : { objects: [] }; return json(req, { files: l.objects.map(o => ({ key: o.key, size: o.size })) }); }
+      }
+      return fail(req, 'Not found', 404);
+    } catch (e) {
+      console.error(e && e.stack || e);
+      return fail(req, 'May error sa server. Subukan ulit mamaya.', 500);
+    }
+  },
+  async scheduled(event, env, ctx) {
+    await ensureSchema(env.DB);
+    ctx.waitUntil((async () => { await cleanup(env); await backup(env); })());
+  },
+};
