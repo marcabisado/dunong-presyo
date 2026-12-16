@@ -1,0 +1,75 @@
+# Presyo API (Dunong Presyo): Cloudflare Worker + D1 + R2
+
+The driver price reports, confirmations, "Mali ang presyo" flags, station suggestions and the moderator tools live in one small Worker with a D1 database and two R2 buckets. The DOE price ranges do not need the Worker: a GitHub Action saves them into `data/doe/` every week and the page reads them directly.
+
+Setup in the Cloudflare dashboard (same account as dunong.org, songs-api and damayan-api), about 20 minutes. Do the steps in order.
+
+## 1. Database and buckets
+
+1. **D1:** Storage & Databases › D1 SQL Database › Create › name `presyo`. Tables are made on the first request; no SQL to run.
+2. **R2 for price board photos:** R2 Object Storage › Create bucket › `presyo-photos`. Keep it private (the Worker serves images at `/img/…`).
+3. **R2 for backups:** Create bucket › `presyo-backup`.
+
+## 2. The Worker
+
+1. Workers & Pages › Create › Worker › name `presyo-api` › Deploy the hello-world, then **Edit code** › paste the whole of `worker.js` › Deploy.
+2. **Bindings** (Settings › Bindings › Add):
+   - D1 database, variable `DB`, database `presyo`
+   - R2 bucket, variable `IMG`, bucket `presyo-photos`
+   - R2 bucket, variable `BACKUP`, bucket `presyo-backup`
+3. **Variables and secrets** (Settings › Variables and Secrets):
+   - Secret `MOD_KEY`: a long random string. It opens presyo.dunong.org/mod/. Keep it on your own devices only.
+   - Secret `BACKUP_KEY`: a long random string, for listing or running backups by curl.
+   - Secret `SALT`: a long random string. It is mixed into the phone and address fingerprints, so the database never holds a real IP address.
+   - Secret `TURNSTILE_SECRET`: from step 5 (optional, but do it before sharing the link widely).
+   - Variable `SITE` = `https://presyo.dunong.org`
+   - Variable `HOLD_MARGIN` = `3` (pesos outside the DOE brand range before a report waits for a confirmation)
+4. **Cron trigger** (Settings › Triggers › Cron Triggers): `0 19 * * *` (3 AM Manila). Each night it copies the database to `presyo-backup`, deletes photos older than 30 days and clears old rate-limit rows.
+5. **Custom domain** (Settings › Domains & Routes › Add › Custom domain): `presyo-api.dunong.org`. Wait until it shows Active.
+6. Check: https://presyo-api.dunong.org/api/health should answer `{"ok":true}`.
+
+## 3. The website (GitHub Pages) and DNS
+
+1. Repo `marcabisado/dunong-presyo` › Settings › Pages › Source: Deploy from branch `main`, folder `/ (root)`. Custom domain: `presyo.dunong.org` (the `CNAME` file already says this). Leave **Enforce HTTPS** unchecked; Cloudflare gives the certificate.
+2. Cloudflare › dunong.org › DNS › Add record: **CNAME** `presyo` → `marcabisado.github.io`, **Proxied ON**. SSL/TLS mode stays **Full** (not strict), as for the other Dunong sites.
+3. Open https://presyo.dunong.org/. The DOE table shows right away; the station list is empty until step 4.
+
+## 4. Load the station list
+
+Open https://presyo.dunong.org/mod/, enter `MOD_KEY`, and press **I-load ang stations** under "Listahan ng stations". It loads the 85 Parañaque stations from OpenStreetMap (`data/stations/paranaque.json`). It is safe to press again; stations already loaded are skipped. Drivers can suggest missing stations, and they show up on the moderator page for approval.
+
+## 5. Turnstile (bot check, free)
+
+1. Cloudflare › Turnstile › Add widget: name `Presyo`, hostname `presyo.dunong.org`, mode **Managed**. Copy the site key and the secret key.
+2. Secret key → Worker secret `TURNSTILE_SECRET`.
+3. Site key → `assets/config.js` (`turnstile: '…'`), then push.
+
+Until both are set, reports work without the bot check.
+
+## How a report is checked
+
+| Check | What happens |
+|---|---|
+| Same phone, same station and fuel within 3 hours | refused ("kaka-report mo lang") |
+| More than 15 reports a day from one phone, or 200 from one internet address | refused for the day (mobile carriers share addresses, so the address limit is loose) |
+| Price more than ₱3 outside that brand's DOE range for the city | saved as **Hinihintay ang kumpirmasyon**, not ranked, until another phone confirms the same price or a price board photo is added |
+| Another phone reports the same price within 2 hours | counted as a confirmation |
+| 3 "Mali ang presyo" flags | report hidden until the moderator looks |
+| Reporter link from the moderator page | that phone's reports skip the hold (for trusted drivers, TODA officers, station staff) |
+| Report from before the latest Tuesday price change, or older than 7 days | shown with a "Bago ang price change" or "Luma na" badge and not ranked |
+
+Photos are JPEG only, up to 700 KB, made smaller on the phone (which also drops the location data), and can only be added by the same phone within 30 minutes.
+
+## Backups
+
+- Nightly into `presyo-backup/backups/YYYYMMDD/HHMM/`, one JSONL file per table; the last 35 runs are kept.
+- Run one now: `curl -X POST -H "Authorization: Bearer BACKUP_KEY" https://presyo-api.dunong.org/api/backup/run`
+- List: `curl -H "Authorization: Bearer BACKUP_KEY" https://presyo-api.dunong.org/api/backup`
+
+## Free plan limits (December 2026)
+
+Workers: 100,000 requests a day. D1: 5 million row reads and 100,000 row writes a day. The station board is cached for 60 seconds, so a few thousand visitors a day stay well inside this.
+
+## Local testing
+
+`npx wrangler dev --local --var SITE:http://127.0.0.1:8788` in this folder, with a `.dev.vars` file holding test values for `MOD_KEY`, `BACKUP_KEY` and `SALT`, and the site served on port 8788. Then `python3 tests/api_test.py` and `python3 tests/browser_test.py`. The GitHub workflow `test.yml` does exactly this on every push and keeps the screenshots on the `test-shots` branch.
