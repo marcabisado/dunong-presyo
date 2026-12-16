@@ -1,0 +1,857 @@
+{
+ "city": "paranaque",
+ "name": "Parañaque",
+ "credit": "© OpenStreetMap contributors (ODbL)",
+ "stations": [
+  {
+   "id": "osm-w296859238",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "Angelina Canaynay Avenue",
+   "lat": 14.47361,
+   "lng": 120.99915,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-n11964722397",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "C-5 Road Extension",
+   "lat": 14.495275,
+   "lng": 120.998331,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w581632596",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "Doña Soledad Avenue",
+   "lat": 14.483553,
+   "lng": 121.03307,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w295984092",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.47052,
+   "lng": 121.009186,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w393854702",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.45615,
+   "lng": 121.035901,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1457046922",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "J. W. Diokno Boulevard",
+   "lat": 14.527608,
+   "lng": 120.985337,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w712598543",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "Jose W. Diokno Boulevard",
+   "lat": 14.529811,
+   "lng": 120.984373,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w241126846",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "President Diosdado Macapagal Boulevard",
+   "lat": 14.521476,
+   "lng": 120.990359,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1271784595",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "President's Avenue",
+   "lat": 14.448287,
+   "lng": 121.029172,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w240103578",
+   "name": "Caltex",
+   "brand": "Caltex",
+   "street": "Quirino Avenue",
+   "lat": 14.493382,
+   "lng": 120.988515,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w400069638",
+   "name": "Cleanfuel",
+   "brand": "Cleanfuel",
+   "street": "",
+   "lat": 14.488227,
+   "lng": 121.023097,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1271222200",
+   "name": "Cleanfuel",
+   "brand": "Cleanfuel",
+   "street": "C-5 Road Extension",
+   "lat": 14.491746,
+   "lng": 120.996101,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w276920622",
+   "name": "Cleanfuel",
+   "brand": "Cleanfuel",
+   "street": "Ninoy Aquino Avenue",
+   "lat": 14.490352,
+   "lng": 120.992073,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w772156510",
+   "name": "Cleanfuel",
+   "brand": "Cleanfuel",
+   "street": "Ninoy Aquino Avenue",
+   "lat": 14.490335,
+   "lng": 120.992278,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w240100135",
+   "name": "Flying V",
+   "brand": "Flying V",
+   "street": "Quirino Avenue",
+   "lat": 14.510616,
+   "lng": 120.995169,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w772046504",
+   "name": "Aramco",
+   "brand": "Independent",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.459058,
+   "lng": 121.031621,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1316971288",
+   "name": "Aramco",
+   "brand": "Independent",
+   "street": "West Service Road",
+   "lat": 14.479081,
+   "lng": 121.044698,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1112417624",
+   "name": "City Oil",
+   "brand": "Independent",
+   "street": "Angelina Canaynay Avenue",
+   "lat": 14.474263,
+   "lng": 121.000523,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1590448461",
+   "name": "EcoOil",
+   "brand": "Independent",
+   "street": "West Service Road",
+   "lat": 14.465794,
+   "lng": 121.044786,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w991517363",
+   "name": "FlexFuel",
+   "brand": "Independent",
+   "street": "",
+   "lat": 14.496859,
+   "lng": 121.013308,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1061886007",
+   "name": "Fuel Express",
+   "brand": "Independent",
+   "street": "San Antonio Avenue",
+   "lat": 14.468948,
+   "lng": 121.021378,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w442723232",
+   "name": "Gas station",
+   "brand": "Independent",
+   "street": "",
+   "lat": 14.482595,
+   "lng": 121.045497,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w693464613",
+   "name": "Gas station",
+   "brand": "Independent",
+   "street": "",
+   "lat": 14.496756,
+   "lng": 120.993013,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w774111899",
+   "name": "Gazz",
+   "brand": "Independent",
+   "street": "E. Rodriguez Avenue",
+   "lat": 14.492876,
+   "lng": 121.01456,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-n13564117485",
+   "name": "Global Oil",
+   "brand": "Independent",
+   "street": "",
+   "lat": 14.480177,
+   "lng": 120.997598,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w311345012",
+   "name": "Go Advance",
+   "brand": "Independent",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.463988,
+   "lng": 121.020749,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w82890553",
+   "name": "Petro Gazz",
+   "brand": "Independent",
+   "street": "West Service Road",
+   "lat": 14.470209,
+   "lng": 121.044838,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w475529704",
+   "name": "USA 88",
+   "brand": "Independent",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.456225,
+   "lng": 121.037442,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w506207975",
+   "name": "USA 88",
+   "brand": "Independent",
+   "street": "West Service Road",
+   "lat": 14.490338,
+   "lng": 121.043414,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1443985692",
+   "name": "Zevron",
+   "brand": "Independent",
+   "street": "West Service Road",
+   "lat": 14.469822,
+   "lng": 121.044832,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w773903431",
+   "name": "Jetti",
+   "brand": "Jetti",
+   "street": "E. Rodriguez Avenue",
+   "lat": 14.497933,
+   "lng": 121.012747,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w564747308",
+   "name": "PTT",
+   "brand": "PTT",
+   "street": "",
+   "lat": 14.49688,
+   "lng": 121.002008,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w553662875",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "",
+   "lat": 14.462148,
+   "lng": 121.024597,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1072429284",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "",
+   "lat": 14.466249,
+   "lng": 121.045577,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-r19908833",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "",
+   "lat": 14.496752,
+   "lng": 120.992971,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1274853503",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "C-5 Road Extension",
+   "lat": 14.48796,
+   "lng": 120.999817,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w311353319",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Doña Soledad Avenue",
+   "lat": 14.485497,
+   "lng": 121.02826,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w329585825",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.472138,
+   "lng": 121.006449,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w329801441",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.482705,
+   "lng": 120.995236,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w393880805",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.457294,
+   "lng": 121.034719,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w288448665",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "East Service Road",
+   "lat": 14.502402,
+   "lng": 121.038104,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1272220045",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "N. Lopez Avenue",
+   "lat": 14.467977,
+   "lng": 121.010941,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w435413158",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "President Diosdado Macapagal Boulevard",
+   "lat": 14.53034,
+   "lng": 120.990103,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w240103579",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Quirino Avenue",
+   "lat": 14.492424,
+   "lng": 120.987585,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w308751059",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Quirino Avenue",
+   "lat": 14.522542,
+   "lng": 120.996615,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w265568146",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Roxas Boulevard",
+   "lat": 14.523437,
+   "lng": 120.994052,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w554773149",
+   "name": "Petron",
+   "brand": "Petron",
+   "street": "Sun Valley Drive - SAF",
+   "lat": 14.495375,
+   "lng": 121.040673,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-n7207588431",
+   "name": "Petron Gasul",
+   "brand": "Petron",
+   "street": "",
+   "lat": 14.472063,
+   "lng": 121.006608,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-n7227200901",
+   "name": "Petron Gasul",
+   "brand": "Petron",
+   "street": "",
+   "lat": 14.485665,
+   "lng": 121.02823,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-n11932300020",
+   "name": "Petron Gasul",
+   "brand": "Petron",
+   "street": "Narra Street",
+   "lat": 14.502306,
+   "lng": 121.038282,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1271734817",
+   "name": "Phoenix",
+   "brand": "Phoenix",
+   "street": "",
+   "lat": 14.46811,
+   "lng": 121.045574,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1102665251",
+   "name": "Phoenix",
+   "brand": "Phoenix",
+   "street": "Doña Soledad Avenue",
+   "lat": 14.490646,
+   "lng": 121.01738,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w271142005",
+   "name": "Phoenix",
+   "brand": "Phoenix",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.455807,
+   "lng": 121.039113,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w876484379",
+   "name": "Phoenix",
+   "brand": "Phoenix",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.481557,
+   "lng": 120.996083,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1243256447",
+   "name": "Phoenix",
+   "brand": "Phoenix",
+   "street": "Multinational Avenue",
+   "lat": 14.498622,
+   "lng": 120.99764,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w774902599",
+   "name": "Phoenix",
+   "brand": "Phoenix",
+   "street": "Ninoy Aquino Avenue",
+   "lat": 14.491824,
+   "lng": 120.991455,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-n12169189463",
+   "name": "Seaoil",
+   "brand": "Seaoil",
+   "street": "",
+   "lat": 14.477892,
+   "lng": 121.045563,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w597853748",
+   "name": "Seaoil",
+   "brand": "Seaoil",
+   "street": "",
+   "lat": 14.504632,
+   "lng": 121.035746,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w311349264",
+   "name": "Seaoil",
+   "brand": "Seaoil",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.466847,
+   "lng": 121.01473,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w598991234",
+   "name": "Seaoil",
+   "brand": "Seaoil",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.455147,
+   "lng": 121.041649,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w395684647",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "",
+   "lat": 14.501456,
+   "lng": 121.038635,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1098502810",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "C-5 Road Extension",
+   "lat": 14.502417,
+   "lng": 121.012896,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w581632598",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Doña Soledad Avenue",
+   "lat": 14.484048,
+   "lng": 121.032883,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w670736543",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Doña Soledad Avenue",
+   "lat": 14.487361,
+   "lng": 121.024908,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w774622872",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Doña Soledad Avenue",
+   "lat": 14.485014,
+   "lng": 121.040428,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w288398053",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.455729,
+   "lng": 121.037056,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w475564928",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.457514,
+   "lng": 121.034365,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w772046518",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.467466,
+   "lng": 121.013376,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w772156547",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.482303,
+   "lng": 120.995408,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1061886014",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.46202,
+   "lng": 121.026079,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w693666556",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Ninoy Aquino Avenue",
+   "lat": 14.48781,
+   "lng": 120.991696,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w290348554",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "President Diosdado Macapagal Boulevard",
+   "lat": 14.522975,
+   "lng": 120.991014,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w499448934",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "President Diosdado Macapagal Boulevard",
+   "lat": 14.530286,
+   "lng": 120.989311,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w140618297",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "Quirino Avenue",
+   "lat": 14.525848,
+   "lng": 120.996862,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w554773148",
+   "name": "Shell",
+   "brand": "Shell",
+   "street": "West Service Road",
+   "lat": 14.496733,
+   "lng": 121.040063,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w572088796",
+   "name": "Total",
+   "brand": "Total",
+   "street": "",
+   "lat": 14.523244,
+   "lng": 120.99708,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w772066328",
+   "name": "Total",
+   "brand": "Total",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.476681,
+   "lng": 120.999969,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1061886013",
+   "name": "Total",
+   "brand": "Total",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.462258,
+   "lng": 121.025421,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w240100681",
+   "name": "Total",
+   "brand": "Total",
+   "street": "NAIA Road",
+   "lat": 14.517075,
+   "lng": 120.994838,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w85692794",
+   "name": "Cleanfuel Auto LPG",
+   "brand": "Unioil",
+   "street": "Roxas Boulevard",
+   "lat": 14.526256,
+   "lng": 120.994171,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w320911625",
+   "name": "UniOil",
+   "brand": "Unioil",
+   "street": "Dr. A. Santos Avenue",
+   "lat": 14.481591,
+   "lng": 120.996738,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w85692797",
+   "name": "UniOil",
+   "brand": "Unioil",
+   "street": "Roxas Boulevard",
+   "lat": 14.527189,
+   "lng": 120.99407,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w598184336",
+   "name": "Unioil",
+   "brand": "Unioil",
+   "street": "",
+   "lat": 14.477393,
+   "lng": 121.045552,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w1102680183",
+   "name": "Unioil",
+   "brand": "Unioil",
+   "street": "",
+   "lat": 14.49576,
+   "lng": 121.040402,
+   "city": "paranaque",
+   "source": "osm"
+  },
+  {
+   "id": "osm-w271145973",
+   "name": "Unioil",
+   "brand": "Unioil",
+   "street": "Ninoy Aquino Avenue",
+   "lat": 14.500519,
+   "lng": 120.996889,
+   "city": "paranaque",
+   "source": "osm"
+  }
+ ]
+}
