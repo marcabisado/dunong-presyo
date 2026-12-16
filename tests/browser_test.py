@@ -23,6 +23,13 @@ def check(name, cond, detail=''):
     if not cond: fails.append(name)
 
 
+def local_only(ctx):
+    """Answer requests to other hosts (analytics beacon, fonts) with an empty reply, so the test needs no internet."""
+    ctx.route(lambda u: not u.startswith(('http://127.0.0.1', 'http://localhost', 'data:', 'blob:')),
+              lambda r: r.fulfill(status=204, body=''))
+    ctx.route('**/assets/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=CONFIG))
+
+
 def watch(page, label):
     page.on('pageerror', lambda e: errors.append('%s: %s' % (label, e)))
     page.on('console', lambda m: m.type == 'error' and 'favicon' not in m.text and errors.append('%s console: %s' % (label, m.text)))
@@ -32,12 +39,12 @@ with sync_playwright() as pw:
     br = pw.chromium.launch()
     for name, vp in (('phone', {'width': 390, 'height': 844}), ('desktop', {'width': 1280, 'height': 900})):
         ctx = br.new_context(viewport=vp, locale='fil-PH', timezone_id='Asia/Manila')
-        ctx.route('**/assets/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=CONFIG))
+        local_only(ctx)
         pg = ctx.new_page(); watch(pg, 'home-' + name)
         pg.goto(SITE + '/', wait_until='networkidle')
         rows = pg.locator('#doe tbody tr').count()
         check(name + ': DOE table has brand rows', rows >= 4, rows)
-        check(name + ': DOE source line shown', 'DOE' in pg.locator('#doe-src').inner_text())
+        check(name + ': DOE source line shown', 'Department of Energy' in pg.locator('#doe-src').inner_text())
         pg.wait_for_selector('#board li', timeout=15000)
         check(name + ': station board filled', pg.locator('#board li').count() >= 1)
         check(name + ': report button shown', pg.locator('#btn-report').is_visible())
@@ -77,7 +84,7 @@ with sync_playwright() as pw:
         ctx.close()
 
     ctx = br.new_context(viewport={'width': 390, 'height': 844})
-    ctx.route('**/assets/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=CONFIG))
+    local_only(ctx)
     pg = ctx.new_page(); watch(pg, 'pages')
     pg.goto(SITE + '/guides/', wait_until='networkidle')
     links = pg.eval_on_selector_all('main a[href*="/guides/"]', 'as => [...new Set(as.map(a => a.getAttribute("href")))]')
