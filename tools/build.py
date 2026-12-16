@@ -3,7 +3,7 @@
 - Builds the guides at /guides/<slug>/ and /guides/index.html from tools/guides.py
 - Draws the weekly NCR trend chart (from data/doe/trend.json) into the trend guide
 - Inserts the shared Dunong bar, family footer, analytics beacon and guide list into the app pages (re-run safe)
-- Writes 404.html and sitemap.xml
+- Writes 404.html, and sitemap.xml unless HIDE_FROM_SEARCH is on
 The DOE workflow runs this after each new week, so the trend guide stays current.
 """
 import os, re, sys, html, json, datetime
@@ -12,6 +12,10 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from guides import GUIDES
 
 SITE = 'https://presyo.dunong.org'
+# True while the site is live but not announced: every page gets noindex and there is no sitemap.
+# Set to False (and run this script) when you want Google to list Presyo.
+HIDE_FROM_SEARCH = True
+HIDE_TAG = '<meta name="robots" content="noindex,nofollow" data-hide>'
 DBAR = open(os.path.join(ROOT, 'tools/snippets/dbar.html'), encoding='utf-8').read().strip()
 DFAM = open(os.path.join(ROOT, 'tools/snippets/dfam.html'), encoding='utf-8').read().strip()
 BEACON = """<!--lan--><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "77a8cf904a3b4189ab30166551de8e02"}'></script><!--/lan-->"""
@@ -246,9 +250,29 @@ def main():
         t = open(full, encoding='utf-8').read()
         open(full, 'w', encoding='utf-8').write(insert_shared(t, path.replace('index.html', '')))
     write('/404.html', not_found())
+    hide_from_search()
+    if HIDE_FROM_SEARCH:
+        if os.path.exists(os.path.join(ROOT, 'sitemap.xml')): os.remove(os.path.join(ROOT, 'sitemap.xml'))
+        write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /mod/\n')
+        print('built %d guides, index, 404 (hidden from search: noindex, no sitemap)' % len(GUIDES))
+        return
     write('/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, u, d) for u, d in urls) + '</urlset>\n')
     write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /mod/\nSitemap: %s/sitemap.xml\n' % SITE)
     print('built %d guides, index, 404, sitemap (%d urls)' % (len(GUIDES), len(urls)))
+
+
+def hide_from_search():
+    """Add or remove the noindex tag on every page, so one switch hides or shows the whole site."""
+    for d, dirs, files in os.walk(ROOT):
+        dirs[:] = [x for x in dirs if not x.startswith('.') and x not in ('tools', 'tests', 'worker', 'data', 'node_modules')]
+        for f in files:
+            if not f.endswith('.html'): continue
+            full = os.path.join(d, f)
+            t = open(full, encoding='utf-8').read()
+            new = t.replace(HIDE_TAG, '')
+            if HIDE_FROM_SEARCH and 'name="robots"' not in new:
+                new = re.sub(r'(<meta charset="utf-8">)', r'\1' + HIDE_TAG, new, count=1)
+            if new != t: open(full, 'w', encoding='utf-8').write(new)
 
 
 if __name__ == '__main__':
