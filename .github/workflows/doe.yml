@@ -1,0 +1,49 @@
+name: DOE weekly prices
+
+# Monday to Thursday at 9 AM Manila (01:00 UTC). Stops by itself once the week's file is saved.
+on:
+  schedule:
+    - cron: '0 1 * * 1-4'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Parse the newest file again even if it is already saved'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: doe-prices
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install tools
+        run: pip install pdfplumber==0.11.* playwright
+      - name: Read the newest DOE file
+        run: python3 tools/doe_fetch.py --debug /tmp/doe-debug ${{ inputs.force && '--force' || '' }}
+      - name: Save the PDF and its tables when the checks fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doe-debug
+          path: /tmp/doe-debug
+          retention-days: 14
+      - name: Commit the new week
+        run: |
+          if git status --porcelain data/doe | grep -q .; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/doe
+            git commit -m "DOE prices: $(python3 -c "import json;print(json.load(open('data/doe/latest.json'))['label'])")"
+            git push
+          else
+            echo "No new week."
+          fi

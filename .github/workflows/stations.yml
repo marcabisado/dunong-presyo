@@ -1,0 +1,38 @@
+name: Station list from OpenStreetMap
+
+# Run by hand when a city is added. It writes data/stations/<city>.json for the moderator to check
+# and import (moderator page › Stations › Import). © OpenStreetMap contributors, ODbL.
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: 'City key, e.g. paranaque'
+        default: 'paranaque'
+
+permissions:
+  contents: write
+
+jobs:
+  stations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ask OpenStreetMap for the fuel stations
+        env:
+          CITY: ${{ inputs.city }}
+        run: python3 tools/osm_stations.py "$CITY"
+      - name: Commit
+        env:
+          CITY: ${{ inputs.city }}
+        run: |
+          if git status --porcelain data/stations | grep -q .; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/stations
+            git commit -m "Station list for $CITY from OpenStreetMap"
+            git push
+          fi
