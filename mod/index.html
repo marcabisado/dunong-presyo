@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
+<html lang="fil">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moderator · Dunong Presyo</title><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/presyo.css">
+<style>.it{padding:12px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}.it .actions{margin-top:6px}.it img{max-width:220px;border-radius:8px;display:block;margin-top:6px}.kv{color:var(--soft);font-size:14px}</style>
+</head>
+<body>
+<header class="hero"><div class="hero-in"><small>Dunong Presyo</small><h1>Moderator</h1><p>Mga report na hinihintay, flagged, bagong stations at reporter codes.</p></div></header>
+<main class="wrap">
+ <form class="card" id="login"><label class="f"><span>Moderator key</span><input class="in" id="key" type="password" autocomplete="current-password"></label><div class="actions"><button class="btn">Buksan</button></div><p class="err" id="lerr"></p></form>
+ <div id="app" hidden>
+  <p class="kv" id="summary"></p>
+  <h2 class="sh">Hinihintay ang kumpirmasyon</h2><div class="card" id="held"></div>
+  <h2 class="sh">May "Mali ang presyo"</h2><div class="card" id="flagged"></div>
+  <h2 class="sh">Mungkahing stations</h2><div class="card" id="pending"></div>
+  <h2 class="sh">Larawan nitong 7 araw</h2><div class="card" id="photos"></div>
+  <h2 class="sh">Reporter codes</h2><div class="card"><form id="newcode" class="row"><input class="in grow" id="cname" placeholder="Pangalan ng reporter (hal. Mang Ben, jeep Baclaran)" maxlength="60"><button class="btn">Gumawa ng link</button></form><p class="ok" id="newlink"></p><div id="codes"></div></div>
+  <h2 class="sh">Naka-ban na phones</h2><div class="card" id="bans"></div>
+  <h2 class="sh">Listahan ng stations</h2><div class="card"><p>I-load ang listahan mula sa OpenStreetMap file ng site (data/stations/&lt;city&gt;.json). Ligtas ulitin: hindi nadodoble ang nasa listahan na.</p><div class="row"><select class="in" id="impcity"><option value="paranaque">Parañaque</option></select><button class="btn" id="imp" type="button">I-load ang stations</button></div><p class="ok" id="impres"></p></div>
+ </div>
+</main>
+<script src="/assets/config.js"></script>
+<script src="/assets/presyo.js"></script>
+<script>
+(function () {
+  var P = window.Py, $ = function (id) { return document.getElementById(id); }, key = sessionStorage.getItem('presyo.mod') || '';
+  function api(path, body) { return P.call('/api/mod' + path, { key: key, body: body }); }
+  function when(ms) { return new Date(ms).toLocaleString('fil-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function rep(r, extra) {
+    return '<div class="it"><b>' + P.esc(r.sname) + '</b> <span class="kv">' + P.esc([r.brand, r.street].filter(Boolean).join(' · ')) + '</span><br>' +
+      P.esc(P.fuelName(r.fuel)) + ' <b>' + P.peso(r.price) + '</b> <span class="kv">· ' + when(r.created) + ' · ' + (r.nick ? P.esc(r.nick) + ' · ' : '') + 'phone ' + P.esc(String(r.dev || '').slice(0, 6)) + ' · ' + r.confirms + ' kumpirma · ' + r.flags + ' flag · ' + P.esc(r.status) + (r.why ? ' (' + P.esc(r.why) + ')' : '') + '</span>' +
+      (extra || '') + (r.photo ? '<a href="' + P.esc(P.img(r.photo)) + '" target="_blank" rel="noopener"><img src="' + P.esc(P.img(r.photo)) + '" alt="Larawan ng price board"></a>' : '') +
+      '<div class="actions"><button class="btn sm" data-r="' + r.id + '" data-a="approve">Tama, ipakita</button><button class="btn sm line" data-r="' + r.id + '" data-a="unflag">Alisin ang flags</button><button class="btn sm line" data-r="' + r.id + '" data-a="hide">Itago</button><button class="btn sm red" data-r="' + r.id + '" data-a="delete">Burahin</button><button class="btn sm red" data-r="' + r.id + '" data-a="ban">Burahin at i-ban ang phone</button></div></div>';
+  }
+  function load() {
+    api('').then(function (d) {
+      $('login').hidden = true; $('app').hidden = false;
+      $('summary').textContent = 'DOE week: ' + (d.doeWeek || 'wala') + ' · ' + d.cities.map(function (c) { return c.city + ': ' + c.stations + ' stations, ' + c.fresh + ' may report ngayong linggo, ' + c.reports + ' reports'; }).join(' · ');
+      $('held').innerHTML = d.held.map(function (r) { return rep(r, r.doe ? '<br><span class="kv">DOE: ' + P.range(r.doe.range) + ' (' + P.esc(r.doe.what) + ')</span>' : ''); }).join('') || '<p class="muted">Wala.</p>';
+      $('flagged').innerHTML = d.flagged.map(function (r) { return rep(r, r.reasons ? '<br><span class="kv">Sabi: ' + P.esc(r.reasons) + '</span>' : ''); }).join('') || '<p class="muted">Wala.</p>';
+      $('pending').innerHTML = d.pending.map(function (s) {
+        return '<div class="it"><b>' + P.esc(s.name) + '</b> <span class="kv">' + P.esc([s.brand, s.street, s.city].join(' · ')) + (s.note ? ' · ' + P.esc(s.note) : '') + ' · ' + when(s.created) + '</span><div class="row" style="margin-top:6px"><input class="in" data-lat="' + P.esc(s.id) + '" placeholder="lat (opsyonal)" size="10"><input class="in" data-lng="' + P.esc(s.id) + '" placeholder="lng" size="10"></div><div class="actions"><button class="btn sm" data-s="' + P.esc(s.id) + '" data-a="approve">Idagdag</button><button class="btn sm red" data-s="' + P.esc(s.id) + '" data-a="delete">Burahin</button></div></div>';
+      }).join('') || '<p class="muted">Wala.</p>';
+      $('photos').innerHTML = d.photos.map(function (r) { return '<div class="it">' + P.esc(r.sname) + ' · ' + P.esc(r.fuel) + ' ' + P.peso(r.price) + ' · ' + when(r.created) + '<a href="' + P.esc(P.img(r.photo)) + '" target="_blank" rel="noopener"><img src="' + P.esc(P.img(r.photo)) + '" alt=""></a><div class="actions"><button class="btn sm red" data-r="' + r.id + '" data-a="delete">Burahin</button></div></div>'; }).join('') || '<p class="muted">Wala.</p>';
+      $('codes').innerHTML = d.codes.map(function (c) { return '<div class="it"><b>' + P.esc(c.name) + '</b> <span class="kv">' + P.esc(c.city) + ' · ' + c.n + ' reports · ' + (c.active ? 'aktibo' : 'naka-off') + '</span><br><code>' + P.esc(location.origin + '/?r=' + c.code) + '</code><div class="actions"><button class="btn sm line" data-c="' + P.esc(c.code) + '" data-on="' + (c.active ? 0 : 1) + '">' + (c.active ? 'I-off' : 'I-on') + '</button></div></div>'; }).join('');
+      $('bans').innerHTML = d.bans.map(function (b) { return '<div class="it">phone ' + P.esc(b.dev.slice(0, 6)) + ' · ' + P.esc(b.why || '') + ' · ' + when(b.created) + ' <button class="btn sm line" data-u="' + P.esc(b.dev) + '">Alisin ang ban</button></div>'; }).join('') || '<p class="muted">Wala.</p>';
+    }).catch(function (e) { $('login').hidden = false; $('app').hidden = true; $('lerr').textContent = e.message; });
+  }
+  $('login').addEventListener('submit', function (e) { e.preventDefault(); key = $('key').value.trim(); sessionStorage.setItem('presyo.mod', key); load(); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.getAttribute('data-a'), p = null;
+    if (b.hasAttribute('data-r')) { if ((a === 'delete' || a === 'ban') && !confirm(a === 'ban' ? 'Burahin ang report at i-ban ang phone na ito?' : 'Burahin ang report?')) return; p = api('/report/' + b.getAttribute('data-r'), { action: a }); }
+    else if (b.hasAttribute('data-s')) { var id = b.getAttribute('data-s'), la = document.querySelector('[data-lat="' + id + '"]'), lo = document.querySelector('[data-lng="' + id + '"]');
+      p = (a === 'approve' && la && la.value ? api('/station/' + id, { action: 'edit', lat: la.value, lng: lo.value }) : Promise.resolve()).then(function () { return api('/station/' + id, { action: a }); }); }
+    else if (b.hasAttribute('data-c')) p = api('/codes/' + b.getAttribute('data-c'), { active: Number(b.getAttribute('data-on')) });
+    else if (b.hasAttribute('data-u')) p = api('/unban/' + b.getAttribute('data-u'), {});
+    if (p) { b.disabled = true; p.then(load).catch(function (e2) { P.toast(e2.message, 4000); b.disabled = false; }); }
+  });
+  $('newcode').addEventListener('submit', function (e) { e.preventDefault(); api('/codes', { name: $('cname').value.trim(), city: 'paranaque' }).then(function (j) { $('newlink').textContent = 'Ibigay ang link na ito sa reporter: ' + j.link; $('cname').value = ''; load(); }).catch(function (e2) { P.toast(e2.message); }); });
+  $('imp').addEventListener('click', function () {
+    var c = $('impcity').value;
+    P.json('/data/stations/' + c + '.json').then(function (d) { return api('/stations/import', { city: c, stations: d.stations }); })
+      .then(function (j) { $('impres').textContent = j.added + ' bagong stations ang naidagdag.'; load(); }).catch(function (e) { P.toast(e.message, 4000); });
+  });
+  if (key) load();
+})();
+</script>
+</body>
+</html>

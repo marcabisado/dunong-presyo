@@ -36,10 +36,11 @@ const ORIGINS = ['https://presyo.dunong.org', 'http://localhost:8788', 'http://1
 const FUELS = ['RON 100', 'RON 97', 'RON 95', 'RON 91', 'Diesel', 'Diesel Plus', 'Kerosene'];
 const DOE_BRANDS = ['Petron', 'Shell', 'Caltex', 'Phoenix', 'Unioil', 'Seaoil', 'PTT', 'Total', 'Flying V'];
 const CITIES = ['makati', 'paranaque', 'caloocan', 'quezon-city', 'taguig', 'manila', 'pasig', 'marikina', 'valenzuela', 'navotas', 'pasay', 'muntinlupa', 'mandaluyong', 'san-juan', 'las-pinas', 'malabon', 'pateros'];
+/* Mobile carriers put many phones behind one address, so the address limit is loose; the phone limit and Turnstile do the real work. */
 const H = 3600e3, DAY = 24 * H;
 const MIN_PRICE = 30, MAX_PRICE = 200;
 const SAME_PRICE_WINDOW = 2 * H, PER_STATION_FUEL = 3 * H, BOARD_DAYS = 14;
-const PER_DEVICE_DAY = 15, PER_IP_DAY = 40, SUGGEST_PER_IP_DAY = 5, FLAGS_TO_HIDE = 3;
+const PER_DEVICE_DAY = 15, PER_IP_DAY = 200, SUGGEST_PER_IP_DAY = 10, FLAGS_TO_HIDE = 3;
 const MAX_IMG = 700000, PHOTO_WINDOW = 30 * 60e3, PHOTO_KEEP = 30 * DAY, BOARD_TTL = 60;
 
 const SCHEMA = [

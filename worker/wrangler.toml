@@ -1,0 +1,25 @@
+# Presyo Worker. Used for local testing (npx wrangler dev) or if you prefer deploying from a terminal.
+# In the Cloudflare dashboard you can instead paste worker.js and add the bindings by hand (see README.md).
+name = "presyo-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "presyo"
+database_id = "REPLACE-WITH-YOUR-D1-ID"
+
+[[r2_buckets]]
+binding = "IMG"
+bucket_name = "presyo-photos"
+
+[[r2_buckets]]
+binding = "BACKUP"
+bucket_name = "presyo-backup"
+
+[triggers]
+crons = ["0 19 * * *"]
+
+[vars]
+SITE = "https://presyo.dunong.org"
+HOLD_MARGIN = "3"

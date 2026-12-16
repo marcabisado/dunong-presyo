@@ -15,7 +15,9 @@
     opt = opt || {};
     var h = { 'Accept': 'application/json' };
     if (opt.body && !(opt.body instanceof Blob)) { h['Content-Type'] = 'application/json'; opt.body = JSON.stringify(opt.body); }
+    if (opt.body instanceof Blob) h['Content-Type'] = opt.body.type || 'image/jpeg';
     if (opt.key) h['Authorization'] = 'Bearer ' + opt.key;
+    else if (opt.body) h['X-Device'] = P.device();
     return fetch(P.api + path, { method: opt.method || (opt.body ? 'POST' : 'GET'), headers: h, body: opt.body }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || ('Error ' + r.status)); e.status = r.status; throw e; } return j; });
     }).catch(function (e) { if (e instanceof TypeError) throw new Error('Walang koneksyon sa server. Tingnan ang internet at subukan ulit.'); throw e; });
