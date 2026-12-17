@@ -88,6 +88,8 @@ with sync_playwright() as pw:
             pg.wait_for_selector('#rp-list [data-pick]')
             pg.locator('#rp-list [data-pick]').last.click()
             check('station picked', pg.locator('#rp-chosen').is_visible())
+            opts = pg.locator('#rp-fuel option').all_inner_texts()
+            check('report form lists the brand fuel names', any('V-Power Diesel' in o for o in opts) and any('Iba pa' in g for g in pg.locator('#rp-fuel optgroup').evaluate_all('gs => gs.map(g => g.label)')), opts)
             pg.select_option('#rp-fuel', 'Diesel')
             pg.fill('#rp-price', '83.10')
             pg.fill('#rp-nick', 'Test')
@@ -98,6 +100,50 @@ with sync_playwright() as pw:
             check('report sent from the page', t.startswith('Salamat'), t)
             pg.wait_for_timeout(1500)
             pg.screenshot(path='%s/after-report.png' % OUT, full_page=True)
+            # brand fuel names, the leaderboard and the price board pictures
+            check('fuel names line names the brands', 'Diesel Max (Petron)' in pg.locator('#fuel-names').inner_text(), pg.locator('#fuel-names').inner_text())
+            pg.wait_for_selector('#leader:not([hidden]) #lb li', timeout=10000)
+            lb = pg.locator('#lb').inner_text()
+            check('leaderboard ranks fresh prices with brand fuel names', pg.locator('#lb li').count() >= 1 and ('Diesel Max' in lb or 'FuelSave Diesel' in lb), lb)
+            check('leaderboard offers barangays', pg.locator('#lb-area option').count() >= 5, pg.locator('#lb-area option').count())
+            check('cheapest per barangay table filled', pg.locator('#lb-tbl tbody tr').count() >= 1)
+            pg.locator('#leader').screenshot(path='%s/leaderboard.png' % OUT)
+            area = pg.locator('#lb-area option').nth(1).get_attribute('value')
+            pg.select_option('#lb-area', area); pg.wait_for_timeout(200)
+            check('leaderboard follows the barangay', area in pg.locator('#h-lb-place').inner_text())
+            pg.select_option('#lb-area', '')
+
+            def save_img(name):
+                pg.wait_for_function("document.getElementById('pb-img').src.startsWith('data:image/png')", timeout=10000)
+                size = pg.evaluate("[document.getElementById('pb-img').naturalWidth, document.getElementById('pb-img').naturalHeight]")
+                data = pg.evaluate("document.getElementById('pb-img').src.split(',')[1]")
+                import base64
+                open('%s/%s' % (OUT, name), 'wb').write(base64.b64decode(data))
+                return size
+            pg.locator('#lb [data-pb]').first.click()
+            pg.wait_for_selector('#dlg-board[open]')
+            size = save_img('price-board.png')
+            check('price board picture is 1080 x 1350', size == [1080, 1350], size)
+            with pg.expect_download() as dl:
+                pg.click('#pb-dl')
+            check('price board downloads as a PNG', dl.value.suggested_filename.endswith('.png') and dl.value.suggested_filename.startswith('krudo-'), dl.value.suggested_filename)
+            check('Facebook link carries the station link', 'facebook.com/sharer' in pg.get_attribute('#pb-fb', 'href') and '%3Fs%3D' in pg.get_attribute('#pb-fb', 'href'))
+            pg.screenshot(path='%s/price-board-dialog.png' % OUT)
+            pg.keyboard.press('Escape')
+            pg.click('#lb-share'); pg.wait_for_selector('#dlg-board[open]')
+            check('leaderboard picture made', save_img('leaderboard-picture.png') == [1080, 1350])
+            pg.keyboard.press('Escape')
+            # a shared station link opens that station's board
+            sid = pg.locator('#lb [data-pb]').first.get_attribute('data-pb')
+            pg.goto(SITE + '/krudo/?s=' + sid, wait_until='networkidle')
+            pg.wait_for_selector('#dlg-board[open]', timeout=15000)
+            check('shared station link opens its price board', pg.locator('#dlg-board[open]').count() == 1)
+            pg.keyboard.press('Escape')
+            # a board for a station with no report yet still draws, from the map
+            none = pg.locator('#board2 [data-pb]').first
+            if none.count():
+                none.click(); pg.wait_for_selector('#dlg-board[open]')
+                save_img('price-board-empty.png'); pg.keyboard.press('Escape')
             # empty submit shows a plain error
             pg.click('#btn-report'); pg.wait_for_selector('#dlg-report[open]')
             pg.click('#rp-go')
