@@ -133,7 +133,7 @@
         var tw = st ? tag(x, st, 100, sy, st === 'Tantiya' ? '#9cc6f5' : st === 'Luma na' ? '#c9d2dc' : '#f3c37a') + 10 : 0;
         txt(x, [sub, r ? when(r.at) : 'Wala pang report'].filter(Boolean).join(' · '), 100 + tw, sy, textW - tw, 26, 18, '500', SOFT);
       });
-      footer(x, 'Presyo mula sa report ng drivers sa Krudo. Puwedeng nagbago na; tingnan ang price board sa station.');
+      footer(x, 'Mula sa report ng drivers sa Krudo. Puwedeng nagbago na ang presyo sa station.');
       return c;
     });
   }
@@ -159,7 +159,7 @@
         txt(x, 'Na-report ' + when(it.r.at), 180, y + rowH * 0.36 + 72, tw, 24, 18, '500', SOFT);
       });
       if (!rows.length) txt(x, 'Wala pang bagong report ngayong linggo.', W / 2, top + 200, W - 200, 40, 26, '600', SOFT, 'center');
-      footer(x, 'Mula sa report ng drivers ngayong linggo. Hindi kasama ang luma, tantiya at hindi pa kumpirmado.');
+      footer(x, 'Report ngayong linggo lang. Walang luma, tantiya o hindi pa kumpirmado.');
       return c;
     });
   }
