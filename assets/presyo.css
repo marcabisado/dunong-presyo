@@ -154,3 +154,15 @@ footer.foot a{color:var(--acd);text-decoration:none;font-weight:600}
 .stsearch button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-top:1px solid var(--line);background:var(--card);cursor:pointer}
 .stsearch button:first-child{border-top:0}
 .stsearch button[aria-pressed="true"]{background:var(--band);font-weight:700}
+
+/* Krudo promos */
+.pr-kinds{margin:12px 0 4px}
+.promos{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.promo{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--pc,#56657a);border-radius:14px;padding:14px 16px;font-size:15.5px}
+.promo-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}
+.promo-brand{font-weight:700;font-size:14px;letter-spacing:.02em;text-transform:uppercase;color:var(--pc,#56657a);margin-right:auto}
+@media (prefers-color-scheme:dark){.promo-brand{filter:brightness(1.6)}}
+.promo-t{display:block;font-size:17px;line-height:1.25;margin:2px 0 4px}
+.promo p{margin:6px 0 0}.promo .promo-when{font-weight:600}.promo .promo-area{color:var(--soft)}
+.promo details{margin-top:6px}.promo summary{cursor:pointer;font-weight:600;color:var(--acd)}
+.promo .src{font-size:13px;margin-top:8px}

@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Moderator · Krudo · Dunong Presyo</title><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/presyo.css?v=35c9537667">
+<link rel="stylesheet" href="/assets/presyo.css?v=4447f2c3bb">
 <style>.it{padding:12px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}.it .actions{margin-top:6px}.it img{max-width:220px;border-radius:8px;display:block;margin-top:6px}.kv{color:var(--soft);font-size:14px}</style>
 </head>
 <body>
@@ -23,6 +23,30 @@
   <h2 class="sh">Larawan nitong 7 araw</h2><div class="card" id="photos"></div>
   <h2 class="sh">Reporter codes</h2><div class="card"><form id="newcode" class="row"><input class="in grow" id="cname" placeholder="Pangalan ng reporter (hal. Mang Ben, jeep Baclaran)" maxlength="60"><button class="btn">Gumawa ng link</button></form><p class="ok" id="newlink"></p><div id="codes"></div></div>
   <h2 class="sh">Naka-ban na phones</h2><div class="card" id="bans"></div>
+  <h2 class="sh" id="promos-h">Promos ng gas</h2>
+  <div class="card" id="promos-mod">
+   <p class="kv">Ilagay lang ang promo na nakasulat sa opisyal na page ng brand, bangko o DOE, at kopyahin ang petsa ayon doon. Kusang nawawala sa Krudo ang promo pagkalipas ng end date. Walang end date = tuloy-tuloy na program.</p>
+   <form id="pf" novalidate>
+    <input type="hidden" id="pf-id">
+    <div class="row"><label class="f grow"><span>Brand</span><input class="in" id="pf-brand" list="pf-brands" maxlength="30" placeholder="hal. Petron"></label>
+     <label class="f grow"><span>Uri</span><select class="in" id="pf-kind"><option value="discount">Discount sa gas</option><option value="card">Card o bank discount</option><option value="raffle">Raffle</option><option value="service">Libreng PMS o serbisyo</option><option value="freebie">Libreng item</option><option value="points">Rewards points</option><option value="other">Iba pa</option></select></label></div>
+    <datalist id="pf-brands"><option>Petron</option><option>Shell</option><option>Caltex</option><option>Phoenix</option><option>Unioil</option><option>Seaoil</option><option>PTT</option><option>Total</option><option>Flying V</option><option>Cleanfuel</option><option>Jetti</option><option>EcoOil</option></datalist>
+    <label class="f"><span>Pangalan ng promo</span><input class="in" id="pf-title" maxlength="120"></label>
+    <label class="f"><span>Ano ang makukuha (halaga, gas, premyo)</span><textarea class="in" id="pf-what" maxlength="500"></textarea></label>
+    <label class="f"><span>Sino ang puwede at mga kondisyon</span><textarea class="in" id="pf-who" maxlength="700"></textarea></label>
+    <label class="f"><span>Saan (stations o lugar)</span><input class="in" id="pf-area" maxlength="200" placeholder="hal. Participating stations sa buong bansa"></label>
+    <div class="row"><label class="f grow"><span>Simula <em>(opsyonal)</em></span><input class="in" id="pf-start" type="date"></label>
+     <label class="f grow"><span>Huling araw <em>(opsyonal)</em></span><input class="in" id="pf-end" type="date"></label></div>
+    <label class="f"><span>Petsa ayon sa source, kung walang eksaktong araw <em>(opsyonal)</em></span><input class="in" id="pf-until" maxlength="80" placeholder="hal. Hanggang Marso 2027, Tuwing Linggo"></label>
+    <label class="f"><span>Link ng opisyal na source</span><input class="in" id="pf-src" type="url" maxlength="400" placeholder="https://"></label>
+    <div class="row"><label class="f grow"><span>Pangalan ng source</span><input class="in" id="pf-srcname" maxlength="120" placeholder="hal. Petron, DOE"></label>
+     <label class="f grow"><span>Huling tiningnan</span><input class="in" id="pf-checked" type="date"></label></div>
+    <p class="err" id="pf-err" role="alert"></p>
+    <div class="actions"><button class="btn" id="pf-go">Idagdag ang promo</button><button class="btn line" type="button" id="pf-new" hidden>Bagong promo</button></div>
+   </form>
+   <div class="row" style="margin-top:14px"><button class="btn sm line" type="button" id="pf-import">I-load ang promos mula sa site</button><span class="kv" id="pf-impres"></span></div>
+   <div id="pf-list" style="margin-top:10px"></div>
+  </div>
   <h2 class="sh">Listahan ng stations</h2><div class="card"><p>I-load ang listahan mula sa OpenStreetMap file ng site (data/stations/&lt;city&gt;.json). Ligtas ulitin: hindi nadodoble ang nasa listahan na.</p><div class="row"><select class="in" id="impcity"><option value="paranaque">Parañaque</option></select><button class="btn" id="imp" type="button">I-load ang stations</button></div><p class="ok" id="impres"></p></div>
  </div>
 </main>
@@ -88,5 +112,6 @@
   if (key) load();
 })();
 </script>
+<script src="/assets/mod-promos.js?v=247e894464"></script>
 </body>
 </html>
