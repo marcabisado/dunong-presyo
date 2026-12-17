@@ -313,9 +313,9 @@ def guides_index_lang(lang):
     tl = lang == 'tl'
     path = '/guides/' if tl else '/en/guides/'
     W = (lambda a, b: a if tl else b)
-    title = W('Mga gabay sa presyo: utang, ₱20 na bigas, padala, papeles at gas', 'Price guides: loans, ₱20 rice, padala, documents and gas')
-    desc = W('Libreng gabay sa Tagalog at English: limit ng interest sa utang, ₱20 na bigas, pinakamurang padala, opisyal na bayad sa papeles, at presyo ng gas.',
-             'Free guides in English and Tagalog: loan interest limits, ₱20 rice, the cheapest padala, official document fees, and gas prices.')
+    title = W('Mga gabay sa presyo: gas, ₱20 na bigas, padala at papeles', 'Price guides: gas, ₱20 rice, padala and documents')
+    desc = W('Libreng gabay sa Tagalog at English: presyo ng gas, ₱20 na bigas, pinakamurang padala at opisyal na bayad sa papeles.',
+             'Free guides in English and Tagalog: gas prices, ₱20 rice, the cheapest padala and official document fees.')
     return f"""<!DOCTYPE html>
 <!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
 <html lang="{'fil' if tl else 'en'}">
