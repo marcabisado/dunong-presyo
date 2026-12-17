@@ -113,7 +113,7 @@
         var m = marks[s.id];
         if (!m) {
           m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);
-          m.bindPopup('', { maxWidth: 300, minWidth: 220, autoPanPadding: [16, 16] });
+          m.bindPopup('', { maxWidth: 300, minWidth: 220, autoPanPaddingTopLeft: [16, 64], autoPanPaddingBottomRight: [16, 16] });
         } else {
           if (m.isPopupOpen()) open = m;
           m.setLatLng([s.lat, s.lng]); m.setIcon(icon); m.setZIndexOffset(z);
