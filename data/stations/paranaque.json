@@ -11,7 +11,8 @@
    "lat": 14.47361,
    "lng": 120.99915,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-n11964722397",
@@ -21,7 +22,8 @@
    "lat": 14.495275,
    "lng": 120.998331,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "La Huerta"
   },
   {
    "id": "osm-w581632596",
@@ -31,7 +33,8 @@
    "lat": 14.483553,
    "lng": 121.03307,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-w295984092",
@@ -41,7 +44,8 @@
    "lat": 14.47052,
    "lng": 121.009186,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Isidro"
   },
   {
    "id": "osm-w393854702",
@@ -51,7 +55,8 @@
    "lat": 14.45615,
    "lng": 121.035901,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "BF Homes"
   },
   {
    "id": "osm-w1457046922",
@@ -61,7 +66,8 @@
    "lat": 14.527608,
    "lng": 120.985337,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w712598543",
@@ -71,7 +77,8 @@
    "lat": 14.529811,
    "lng": 120.984373,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w241126846",
@@ -81,7 +88,8 @@
    "lat": 14.521476,
    "lng": 120.990359,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w1271784595",
@@ -91,7 +99,8 @@
    "lat": 14.448287,
    "lng": 121.029172,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "BF Homes"
   },
   {
    "id": "osm-w240103578",
@@ -101,7 +110,8 @@
    "lat": 14.493382,
    "lng": 120.988515,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w400069638",
@@ -111,7 +121,8 @@
    "lat": 14.488227,
    "lng": 121.023097,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-w1271222200",
@@ -121,7 +132,8 @@
    "lat": 14.491746,
    "lng": 120.996101,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w276920622",
@@ -131,7 +143,8 @@
    "lat": 14.490352,
    "lng": 120.992073,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w772156510",
@@ -141,7 +154,8 @@
    "lat": 14.490335,
    "lng": 120.992278,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w240100135",
@@ -151,7 +165,8 @@
    "lat": 14.510616,
    "lng": 120.995169,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w772046504",
@@ -161,7 +176,8 @@
    "lat": 14.459058,
    "lng": 121.031621,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w1316971288",
@@ -171,7 +187,8 @@
    "lat": 14.479081,
    "lng": 121.044698,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Marcelo Green Village"
   },
   {
    "id": "osm-w1112417624",
@@ -181,7 +198,8 @@
    "lat": 14.474263,
    "lng": 121.000523,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w1590448461",
@@ -191,7 +209,8 @@
    "lat": 14.465794,
    "lng": 121.044786,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Marcelo Green Village"
   },
   {
    "id": "osm-w991517363",
@@ -201,7 +220,8 @@
    "lat": 14.496859,
    "lng": 121.013308,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Moonwalk"
   },
   {
    "id": "osm-w1061886007",
@@ -211,7 +231,8 @@
    "lat": 14.468948,
    "lng": 121.021378,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w442723232",
@@ -221,7 +242,8 @@
    "lat": 14.482595,
    "lng": 121.045497,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w693464613",
@@ -231,7 +253,8 @@
    "lat": 14.496756,
    "lng": 120.993013,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "La Huerta"
   },
   {
    "id": "osm-w774111899",
@@ -241,7 +264,8 @@
    "lat": 14.492876,
    "lng": 121.01456,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Moonwalk"
   },
   {
    "id": "osm-n13564117485",
@@ -251,7 +275,8 @@
    "lat": 14.480177,
    "lng": 120.997598,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w311345012",
@@ -261,7 +286,8 @@
    "lat": 14.463988,
    "lng": 121.020749,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "BF Homes"
   },
   {
    "id": "osm-w82890553",
@@ -271,7 +297,8 @@
    "lat": 14.470209,
    "lng": 121.044838,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Marcelo Green Village"
   },
   {
    "id": "osm-w475529704",
@@ -281,7 +308,8 @@
    "lat": 14.456225,
    "lng": 121.037442,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w506207975",
@@ -291,7 +319,8 @@
    "lat": 14.490338,
    "lng": 121.043414,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Sun Valley"
   },
   {
    "id": "osm-w1443985692",
@@ -301,7 +330,8 @@
    "lat": 14.469822,
    "lng": 121.044832,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Marcelo Green Village"
   },
   {
    "id": "osm-w773903431",
@@ -311,7 +341,8 @@
    "lat": 14.497933,
    "lng": 121.012747,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Moonwalk"
   },
   {
    "id": "osm-w564747308",
@@ -321,7 +352,8 @@
    "lat": 14.49688,
    "lng": 121.002008,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Santo Niño"
   },
   {
    "id": "osm-w553662875",
@@ -331,7 +363,8 @@
    "lat": 14.462148,
    "lng": 121.024597,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "BF Homes"
   },
   {
    "id": "osm-w1072429284",
@@ -341,7 +374,8 @@
    "lat": 14.466249,
    "lng": 121.045577,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-r19908833",
@@ -351,7 +385,8 @@
    "lat": 14.496752,
    "lng": 120.992971,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "La Huerta"
   },
   {
    "id": "osm-w1274853503",
@@ -361,7 +396,8 @@
    "lat": 14.48796,
    "lng": 120.999817,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "La Huerta"
   },
   {
    "id": "osm-w311353319",
@@ -371,7 +407,8 @@
    "lat": 14.485497,
    "lng": 121.02826,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-w329585825",
@@ -381,7 +418,8 @@
    "lat": 14.472138,
    "lng": 121.006449,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Isidro"
   },
   {
    "id": "osm-w329801441",
@@ -391,7 +429,8 @@
    "lat": 14.482705,
    "lng": 120.995236,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w393880805",
@@ -401,7 +440,8 @@
    "lat": 14.457294,
    "lng": 121.034719,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w288448665",
@@ -411,7 +451,8 @@
    "lat": 14.502402,
    "lng": 121.038104,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w1272220045",
@@ -421,7 +462,8 @@
    "lat": 14.467977,
    "lng": 121.010941,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Isidro"
   },
   {
    "id": "osm-w435413158",
@@ -431,7 +473,8 @@
    "lat": 14.53034,
    "lng": 120.990103,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w240103579",
@@ -441,7 +484,8 @@
    "lat": 14.492424,
    "lng": 120.987585,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w308751059",
@@ -451,7 +495,8 @@
    "lat": 14.522542,
    "lng": 120.996615,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w265568146",
@@ -461,7 +506,8 @@
    "lat": 14.523437,
    "lng": 120.994052,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w554773149",
@@ -471,7 +517,8 @@
    "lat": 14.495375,
    "lng": 121.040673,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Sun Valley"
   },
   {
    "id": "osm-n7207588431",
@@ -481,7 +528,8 @@
    "lat": 14.472063,
    "lng": 121.006608,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Isidro"
   },
   {
    "id": "osm-n7227200901",
@@ -491,7 +539,8 @@
    "lat": 14.485665,
    "lng": 121.02823,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-n11932300020",
@@ -501,7 +550,8 @@
    "lat": 14.502306,
    "lng": 121.038282,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w1271734817",
@@ -511,7 +561,8 @@
    "lat": 14.46811,
    "lng": 121.045574,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w1102665251",
@@ -521,7 +572,8 @@
    "lat": 14.490646,
    "lng": 121.01738,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Moonwalk"
   },
   {
    "id": "osm-w271142005",
@@ -531,7 +583,8 @@
    "lat": 14.455807,
    "lng": 121.039113,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w876484379",
@@ -541,7 +594,8 @@
    "lat": 14.481557,
    "lng": 120.996083,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w1243256447",
@@ -551,7 +605,8 @@
    "lat": 14.498622,
    "lng": 120.99764,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Santo Niño"
   },
   {
    "id": "osm-w774902599",
@@ -561,7 +616,8 @@
    "lat": 14.491824,
    "lng": 120.991455,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-n12169189463",
@@ -571,7 +627,8 @@
    "lat": 14.477892,
    "lng": 121.045563,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w597853748",
@@ -581,7 +638,8 @@
    "lat": 14.504632,
    "lng": 121.035746,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Merville"
   },
   {
    "id": "osm-w311349264",
@@ -591,7 +649,8 @@
    "lat": 14.466847,
    "lng": 121.01473,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Isidro"
   },
   {
    "id": "osm-w598991234",
@@ -601,7 +660,8 @@
    "lat": 14.455147,
    "lng": 121.041649,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w395684647",
@@ -611,7 +671,8 @@
    "lat": 14.501456,
    "lng": 121.038635,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w1098502810",
@@ -621,7 +682,8 @@
    "lat": 14.502417,
    "lng": 121.012896,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Santo Niño"
   },
   {
    "id": "osm-w581632598",
@@ -631,7 +693,8 @@
    "lat": 14.484048,
    "lng": 121.032883,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-w670736543",
@@ -641,7 +704,8 @@
    "lat": 14.487361,
    "lng": 121.024908,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-w774622872",
@@ -651,7 +715,8 @@
    "lat": 14.485014,
    "lng": 121.040428,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Don Bosco"
   },
   {
    "id": "osm-w288398053",
@@ -661,7 +726,8 @@
    "lat": 14.455729,
    "lng": 121.037056,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "BF Homes"
   },
   {
    "id": "osm-w475564928",
@@ -671,7 +737,8 @@
    "lat": 14.457514,
    "lng": 121.034365,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w772046518",
@@ -681,7 +748,8 @@
    "lat": 14.467466,
    "lng": 121.013376,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Isidro"
   },
   {
    "id": "osm-w772156547",
@@ -691,7 +759,8 @@
    "lat": 14.482303,
    "lng": 120.995408,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w1061886014",
@@ -701,7 +770,8 @@
    "lat": 14.46202,
    "lng": 121.026079,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w693666556",
@@ -711,7 +781,8 @@
    "lat": 14.48781,
    "lng": 120.991696,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w290348554",
@@ -721,7 +792,8 @@
    "lat": 14.522975,
    "lng": 120.991014,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w499448934",
@@ -731,7 +803,8 @@
    "lat": 14.530286,
    "lng": 120.989311,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w140618297",
@@ -741,7 +814,8 @@
    "lat": 14.525848,
    "lng": 120.996862,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w554773148",
@@ -751,7 +825,8 @@
    "lat": 14.496733,
    "lng": 121.040063,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Merville"
   },
   {
    "id": "osm-w572088796",
@@ -761,7 +836,8 @@
    "lat": 14.523244,
    "lng": 120.99708,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w772066328",
@@ -771,7 +847,8 @@
    "lat": 14.476681,
    "lng": 120.999969,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w1061886013",
@@ -781,7 +858,8 @@
    "lat": 14.462258,
    "lng": 121.025421,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Antonio"
   },
   {
    "id": "osm-w240100681",
@@ -791,7 +869,8 @@
    "lat": 14.517075,
    "lng": 120.994838,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Tambo"
   },
   {
    "id": "osm-w85692794",
@@ -801,7 +880,8 @@
    "lat": 14.526256,
    "lng": 120.994171,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w320911625",
@@ -811,7 +891,8 @@
    "lat": 14.481591,
    "lng": 120.996738,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Dionisio"
   },
   {
    "id": "osm-w85692797",
@@ -821,7 +902,8 @@
    "lat": 14.527189,
    "lng": 120.99407,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Baclaran"
   },
   {
    "id": "osm-w598184336",
@@ -831,7 +913,8 @@
    "lat": 14.477393,
    "lng": 121.045552,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "San Martin de Porres"
   },
   {
    "id": "osm-w1102680183",
@@ -841,7 +924,8 @@
    "lat": 14.49576,
    "lng": 121.040402,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Sun Valley"
   },
   {
    "id": "osm-w271145973",
@@ -851,7 +935,8 @@
    "lat": 14.500519,
    "lng": 120.996889,
    "city": "paranaque",
-   "source": "osm"
+   "source": "osm",
+   "area": "Santo Niño"
   }
  ]
 }
