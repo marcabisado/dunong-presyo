@@ -10,6 +10,68 @@
   P.range = function (r) { if (!r) return '–'; return r[0] === r[1] ? P.peso(r[0]) : P.peso(r[0]) + ' – ' + P.peso(r[1]); };
   P.img = function (key) { return key ? P.api + '/img/' + key : ''; };
 
+  /* ---- language: Tagalog (default) or English, remembered on this browser as presyo.lang ----
+     Page text: an element with data-en="..." shows that English text (it may hold simple markup);
+     data-en-ph / data-en-al / data-en-title give the English placeholder, aria-label and title;
+     data-ab="tl" / data-ab="en" blocks show only in their language (hidden by CSS from html[data-l]).
+     Script text: P.t('Tagalog', 'English'). Changing the language fires the 'presyo:lang' event. */
+  P.lang = (function () { try { var v = localStorage.getItem('presyo.lang'); if (v === 'en' || v === 'tl') return v; } catch (e) {} return 'tl'; })();
+  P.t = function (tl, en) { return P.lang === 'en' ? en : tl; };
+  var ATTRS = [['data-en-ph', 'placeholder'], ['data-en-al', 'aria-label'], ['data-en-title', 'title']];
+  P.applyLang = function (root) {
+    var en = P.lang === 'en', d = document.documentElement;
+    d.setAttribute('data-l', P.lang); d.lang = en ? 'en' : 'fil';
+    root = root || document;
+    root.querySelectorAll('[data-en]').forEach(function (el) {
+      if (!el.hasAttribute('data-tl')) el.setAttribute('data-tl', el.tagName === 'TITLE' ? el.textContent : el.innerHTML);
+      var v = el.getAttribute(en ? 'data-en' : 'data-tl');
+      if (el.tagName === 'TITLE') document.title = v; else el.innerHTML = v;
+    });
+    ATTRS.forEach(function (a) {
+      root.querySelectorAll('[' + a[0] + ']').forEach(function (el) {
+        var keep = 'data-tl-' + a[1];
+        if (!el.hasAttribute(keep)) el.setAttribute(keep, el.getAttribute(a[1]) || '');
+        el.setAttribute(a[1], el.getAttribute(en ? a[0] : keep));
+      });
+    });
+    document.querySelectorAll('.lgb[data-l]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === P.lang)); });
+  };
+  P.setLang = function (l) {
+    if (l !== 'en' && l !== 'tl') return;
+    P.lang = l; try { localStorage.setItem('presyo.lang', l); } catch (e) {}
+    P.applyLang();
+    document.dispatchEvent(new CustomEvent('presyo:lang', { detail: l }));
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.lgb[data-l]'); if (b) P.setLang(b.getAttribute('data-l'));
+  });
+  /* messages from the report server are written in Tagalog; these are the ones a visitor can see */
+  var SERVER_EN = [
+    [/^Hindi na makapag-report mula sa phone na ito\.$/, 'Reports from this phone are no longer accepted.'],
+    [/^Marami nang report mula sa internet connection na ito ngayong araw\. Bukas ulit\.$/, 'Many reports have come from this internet connection today. Please try again tomorrow.'],
+    [/^Hanggang (\d+) report lang bawat phone kada araw\. Salamat sa tulong!$/, 'Each phone can send up to $1 reports a day. Thanks for helping!'],
+    [/^Walang laman ang report\.$/, 'The report is empty.'],
+    [/^Hindi makita ang station\.$/, "We can't find that station."],
+    [/^Hindi pumasa ang bot check\. Subukan ulit\.$/, "The bot check didn't pass. Please try again."],
+    [/^Naka-report ka na sa station na ito para sa (.+) sa nakaraang 3 oras\. Salamat!$/, 'You already reported $1 at this station in the last 3 hours. Thanks!'],
+    [/^Hindi makita ang report\.$/, "We can't find that report."],
+    [/^Ikaw ang nag-report nito, kaya ibang phone ang kailangang kumumpirma\.$/, 'You sent this report, so another phone has to confirm it.'],
+    [/^Nakapag-report o kumpirma ka na rito sa nakaraang 3 oras\. Salamat!$/, 'You already reported or confirmed here in the last 3 hours. Thanks!'],
+    [/^Hindi pa bukas ang pag-upload ng larawan\.$/, 'Photo uploads are not open yet.'],
+    [/^Ang nag-report lang ang puwedeng maglagay ng larawan\.$/, 'Only the person who sent the report can add a photo.'],
+    [/^Lumampas na ang 30 minuto para sa larawan\.$/, 'The 30 minutes for adding a photo have passed.'],
+    [/^May larawan na ang report na ito\.$/, 'This report already has a photo.'],
+    [/^Masyadong malaki ang larawan\.$/, 'The photo is too big.'],
+    [/^Ilagay ang pangalan at kalye ng station\.$/, "Enter the station's name and street."],
+    [/^Wala na ang report\.$/, 'The report is no longer there.'],
+    [/^Wala ang station\.$/, 'The station is not there.']
+  ];
+  function serverMsg(m) {
+    if (P.lang !== 'en' || !m) return m;
+    for (var i = 0; i < SERVER_EN.length; i++) if (SERVER_EN[i][0].test(m)) return m.replace(SERVER_EN[i][0], SERVER_EN[i][1]);
+    return m;
+  }
+
   /* ---- calls ---- */
   P.call = function (path, opt) {
     opt = opt || {};
@@ -19,20 +81,22 @@
     if (opt.key) h['Authorization'] = 'Bearer ' + opt.key;
     else if (opt.body) h['X-Device'] = P.device();
     return fetch(P.api + path, { method: opt.method || (opt.body ? 'POST' : 'GET'), headers: h, body: opt.body }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || ('Error ' + r.status)); e.status = r.status; throw e; } return j; });
-    }).catch(function (e) { if (e instanceof TypeError) throw new Error('Walang koneksyon sa server. Tingnan ang internet at subukan ulit.'); throw e; });
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(serverMsg(j.error) || ('Error ' + r.status)); e.status = r.status; throw e; } return j; });
+    }).catch(function (e) { if (e instanceof TypeError) throw new Error(P.t('Walang koneksyon sa server. Tingnan ang internet at subukan ulit.', "Can't reach the server. Check your internet and try again.")); throw e; });
   };
   P.json = function (url) { return fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
 
   /* ---- time ---- */
-  var MON3 = ['Ene', 'Peb', 'Mar', 'Abr', 'May', 'Hun', 'Hul', 'Ago', 'Set', 'Okt', 'Nob', 'Dis'];
+  var MON_TL = ['Ene', 'Peb', 'Mar', 'Abr', 'May', 'Hun', 'Hul', 'Ago', 'Set', 'Okt', 'Nob', 'Dis'];
+  var MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  P.mon = function (i) { return (P.lang === 'en' ? MON_EN : MON_TL)[i]; };
   P.ago = function (ms) {
-    var s = (Date.now() - ms) / 1000;
-    if (s < 90) return 'ngayon lang';
-    if (s < 3600) return Math.floor(s / 60) + ' min na ang nakalipas';
-    if (s < 86400) { var h = Math.floor(s / 3600); return h + ' oras na ang nakalipas'; }
-    var d = Math.floor(s / 86400); if (d < 7) return d === 1 ? 'kahapon' : d + ' araw na ang nakalipas';
-    var t = new Date(ms); return MON3[t.getMonth()] + ' ' + t.getDate();
+    var s = (Date.now() - ms) / 1000, en = P.lang === 'en';
+    if (s < 90) return en ? 'just now' : 'ngayon lang';
+    if (s < 3600) { var m = Math.floor(s / 60); return en ? m + ' min ago' : m + ' min na ang nakalipas'; }
+    if (s < 86400) { var h = Math.floor(s / 3600); return en ? h + (h === 1 ? ' hour ago' : ' hours ago') : h + ' oras na ang nakalipas'; }
+    var d = Math.floor(s / 86400); if (d < 7) return d === 1 ? (en ? 'yesterday' : 'kahapon') : (en ? d + ' days ago' : d + ' araw na ang nakalipas');
+    var t = new Date(ms); return P.mon(t.getMonth()) + ' ' + t.getDate();
   };
   /* The weekly price change takes effect Tuesday 6 AM, Manila time (UTC+8, no daylight saving). */
   P.lastChange = function (now) {
@@ -75,9 +139,9 @@
         var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? res(b) : rej(new Error('Hindi mabasa ang larawan.')); }, 'image/jpeg', quality);
+        c.toBlob(function (b) { b ? res(b) : rej(new Error(P.t('Hindi mabasa ang larawan.', "Can't read the photo."))); }, 'image/jpeg', quality);
       };
-      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Hindi mabasa ang larawan. Subukan ang ibang file.')); };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error(P.t('Hindi mabasa ang larawan. Subukan ang ibang file.', "Can't read the photo. Try another file."))); };
       im.src = url;
     });
   };
@@ -98,7 +162,7 @@
     function give(t) { tok = t || ''; if (tok) waiting.splice(0).forEach(function (w) { w(tok); }); }
     var ready = new Promise(function (res) {
       function render() {
-        id = window.turnstile.render(el, { sitekey: C.turnstile, size: 'flexible', language: 'tl', appearance: 'interaction-only',
+        id = window.turnstile.render(el, { sitekey: C.turnstile, size: 'flexible', language: P.lang === 'en' ? 'en' : 'tl', appearance: 'interaction-only',
           callback: give, 'expired-callback': function () { tok = ''; }, 'error-callback': function () { tok = ''; } });
         res();
       }
@@ -124,6 +188,13 @@
   P.km = function (a, b, c, d) { var r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371; };
 
   /* ---- fuels ---- */
-  P.FUELS = [['Diesel', 'Diesel'], ['RON 91', 'Gasolina 91'], ['RON 95', 'Gasolina 95'], ['RON 97', 'Gasolina 97'], ['RON 100', 'Gasolina 100'], ['Diesel Plus', 'Diesel Plus'], ['Kerosene', 'Gaas (Kerosene)']];
+  /* [grade key, name]; the names follow the chosen language (P.FUELS is refilled by P.applyFuels on a change) */
+  var FUELS_TL = [['Diesel', 'Diesel'], ['RON 91', 'Gasolina 91'], ['RON 95', 'Gasolina 95'], ['RON 97', 'Gasolina 97'], ['RON 100', 'Gasolina 100'], ['Diesel Plus', 'Diesel Plus'], ['Kerosene', 'Gaas (Kerosene)']];
+  var FUELS_EN = [['Diesel', 'Diesel'], ['RON 91', 'Gasoline 91'], ['RON 95', 'Gasoline 95'], ['RON 97', 'Gasoline 97'], ['RON 100', 'Gasoline 100'], ['Diesel Plus', 'Diesel Plus'], ['Kerosene', 'Kerosene']];
+  P.applyFuels = function () { P.FUELS = P.lang === 'en' ? FUELS_EN : FUELS_TL; };
+  P.applyFuels();
+  document.addEventListener('presyo:lang', P.applyFuels);
   P.fuelName = function (k) { for (var i = 0; i < P.FUELS.length; i++) if (P.FUELS[i][0] === k) return P.FUELS[i][1]; return k; };
+  /* page text in the chosen language once the page is read (scripts load at the end of the body) */
+  P.applyLang();
 })();

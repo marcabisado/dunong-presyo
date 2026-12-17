@@ -6,14 +6,14 @@
   var W = 1080, H = 1350;
   var LED = '#ffb020', LED_OFF = 'rgba(255,176,32,0.09)', INK = '#f4f7fb', SOFT = '#a3b2c6', PANEL = '#05080c';
   var FONT = 'Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-  var MON = ['Ene', 'Peb', 'Mar', 'Abr', 'May', 'Hun', 'Hul', 'Ago', 'Set', 'Okt', 'Nob', 'Dis'];
 
-  /* Manila time, written out (a picture stays around, so "2 oras na ang nakalipas" would go stale) */
+  /* Manila time, written out (a picture stays around, so "2 oras na ang nakalipas" would go stale).
+     Every word drawn on a picture follows the language chosen on the page (Py.t). */
   function when(ms, withYear) {
     var d = new Date(ms + 8 * 3600e3), h = d.getUTCHours(), m = d.getUTCMinutes();
-    return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() + (withYear ? ', ' + d.getUTCFullYear() : '') + ', ' + ((h + 11) % 12 + 1) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM' : ' PM');
+    return P.mon(d.getUTCMonth()) + ' ' + d.getUTCDate() + (withYear ? ', ' + d.getUTCFullYear() : '') + ', ' + ((h + 11) % 12 + 1) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM' : ' PM');
   }
-  function day(ms) { var d = new Date(ms + 8 * 3600e3); return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
+  function day(ms) { var d = new Date(ms + 8 * 3600e3); return P.mon(d.getUTCMonth()) + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
 
   function fonts() {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
@@ -99,12 +99,13 @@
     rr(x, px, py - 24, w, 32, 16); x.fillStyle = color; x.fill(); x.fillStyle = '#0b1118'; x.textAlign = 'left'; x.fillText(text, px + 12, py - 1);
     return w;
   }
+  /* the tag beside a price: [text, color] */
   function stateOf(r, now) {
-    if (!r) return '';
-    if (r.held) return 'Hinihintay ang kumpirmasyon';
-    if (r.est) return 'Tantiya';
-    if (now - r.at > 7 * 864e5 || r.at < P.lastChange(now)) return 'Luma na';
-    return '';
+    if (!r) return null;
+    if (r.held) return [P.t('Hinihintay ang kumpirmasyon', 'Waiting for confirmation'), '#f3c37a'];
+    if (r.est) return [P.t('Tantiya', 'Estimate'), '#9cc6f5'];
+    if (now - r.at > 7 * 864e5 || r.at < P.lastChange(now)) return [P.t('Luma na', 'Old report'), '#c9d2dc'];
+    return null;
   }
 
   /* ---------- a station's board ---------- */
@@ -112,7 +113,7 @@
     return fonts().then(function () {
       var c = canvas(), x = c.getContext('2d'), now = Date.now();
       frame(x);
-      txt(x, 'KRUDO · PRESYO NG GAS', 80, 118, 600, 28, 22, '700', '#9cc6f5');
+      txt(x, P.t('KRUDO · PRESYO NG GAS', 'KRUDO · GAS PRICES'), 80, 118, 600, 28, 22, '700', '#9cc6f5');
       txt(x, 'as of ' + day(now), W - 80, 118, 380, 26, 20, '600', SOFT, 'right');
       var brand = s.brand && s.brand !== 'Independent' ? s.brand.toUpperCase() : (s.name || 'Gas station').toUpperCase();
       txt(x, brand, 80, 222, W - 160, 96, 56, '700', INK);
@@ -130,10 +131,10 @@
         txt(x, f.name, 100, y + rowH * 0.46, textW, Math.min(52, rowH * 0.34), 26, '700', INK);
         var sub = f.product ? f.plain + (f.note ? ' (' + f.note + ')' : '') : '';
         var st = stateOf(r, now), sy = y + rowH * 0.46 + Math.min(40, rowH * 0.27);
-        var tw = st ? tag(x, st, 100, sy, st === 'Tantiya' ? '#9cc6f5' : st === 'Luma na' ? '#c9d2dc' : '#f3c37a') + 10 : 0;
-        txt(x, [sub, r ? when(r.at) : 'Wala pang report'].filter(Boolean).join(' · '), 100 + tw, sy, textW - tw, 26, 18, '500', SOFT);
+        var tw = st ? tag(x, st[0], 100, sy, st[1]) + 10 : 0;
+        txt(x, [sub, r ? when(r.at) : P.t('Wala pang report', 'No report yet')].filter(Boolean).join(' · '), 100 + tw, sy, textW - tw, 26, 18, '500', SOFT);
       });
-      footer(x, 'Mula sa report ng drivers sa Krudo. Puwedeng nagbago na ang presyo sa station.');
+      footer(x, P.t('Mula sa report ng drivers sa Krudo. Puwedeng nagbago na ang presyo sa station.', 'From drivers\' reports on Krudo. The price at the station may have changed.'));
       return c;
     });
   }
@@ -143,7 +144,7 @@
     return fonts().then(function () {
       var c = canvas(), x = c.getContext('2d'), now = Date.now();
       frame(x);
-      txt(x, 'KRUDO · PINAKAMURA NGAYON', 80, 118, 640, 28, 22, '700', '#9cc6f5');
+      txt(x, P.t('KRUDO · PINAKAMURA NGAYON', 'KRUDO · CHEAPEST NOW'), 80, 118, 640, 28, 22, '700', '#9cc6f5');
       txt(x, 'as of ' + day(now), W - 80, 118, 380, 26, 20, '600', SOFT, 'right');
       txt(x, title, 80, 222, W - 160, 84, 50, '700', INK);
       txt(x, place, 80, 278, W - 160, 40, 26, '600', '#dfe7ee');
@@ -156,16 +157,16 @@
         var left = ledPrice(x, it.r.price, W - 104, y + (rowH - 92) / 2, 92), tw = left - 180 - 50;
         txt(x, it.label, 180, y + rowH * 0.36, tw, 40, 24, '700', INK);
         txt(x, [it.s.name !== it.s.brand ? it.s.name : '', it.s.street, it.s.area].filter(Boolean).join(' · ') || ' ', 180, y + rowH * 0.36 + 38, tw, 26, 18, '500', '#dfe7ee');
-        txt(x, 'Na-report ' + when(it.r.at), 180, y + rowH * 0.36 + 72, tw, 24, 18, '500', SOFT);
+        txt(x, P.t('Na-report ', 'Reported ') + when(it.r.at), 180, y + rowH * 0.36 + 72, tw, 24, 18, '500', SOFT);
       });
-      if (!rows.length) txt(x, 'Wala pang bagong report ngayong linggo.', W / 2, top + 200, W - 200, 40, 26, '600', SOFT, 'center');
-      footer(x, 'Report ngayong linggo lang. Walang luma, tantiya o hindi pa kumpirmado.');
+      if (!rows.length) txt(x, P.t('Wala pang bagong report ngayong linggo.', 'No new reports this week yet.'), W / 2, top + 200, W - 200, 40, 26, '600', SOFT, 'center');
+      footer(x, P.t('Report ngayong linggo lang. Walang luma, tantiya o hindi pa kumpirmado.', 'This week\'s reports only. No old, estimated or unconfirmed prices.'));
       return c;
     });
   }
 
   /* ---------- sharing ---------- */
-  function blob(c) { return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('Hindi magawa ang larawan.')); }, 'image/png'); }); }
+  function blob(c) { return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error(P.t('Hindi magawa ang larawan.', "Can't make the picture."))); }, 'image/png'); }); }
   function canShareFiles() {
     try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })] })); } catch (e) { return false; }
   }

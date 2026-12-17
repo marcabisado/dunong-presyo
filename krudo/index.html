@@ -4,7 +4,9 @@
 <head>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow" data-hide>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Krudo: Presyo ng Gas sa Parañaque at Metro Manila Ngayon · Dunong Presyo</title>
+<script>/* Tagalog or English, chosen with the buttons at the top and kept on this browser */
+(function(){var l='tl';try{l=localStorage.getItem('presyo.lang')==='en'?'en':'tl'}catch(e){}document.documentElement.setAttribute('data-l',l);if(l==='en')document.documentElement.lang='en'})()</script>
+<title data-en="Krudo: Gas Prices in Parañaque and Metro Manila Today · Dunong Presyo">Krudo: Presyo ng Gas sa Parañaque at Metro Manila Ngayon · Dunong Presyo</title>
 <meta name="description" content="Krudo: saan pinakamura ang gas ngayon? Presyo ng diesel at gasolina sa bawat station sa Parañaque mula sa report ng drivers, at ang lingguhang DOE price range sa 12 lungsod ng Metro Manila. Libre, walang sign-up.">
 <link rel="canonical" href="https://presyo.dunong.org/krudo/">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
@@ -12,7 +14,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Krudo","url":"https://presyo.dunong.org/krudo/","inLanguage":"fil","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"PHP"},"description":"Presyo ng gas sa Metro Manila: DOE price range at report ng drivers.","isPartOf":{"@type":"WebSite","name":"Dunong Presyo","url":"https://presyo.dunong.org/"},"publisher":{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="/assets/presyo.css?v=b9ca5aab92">
+<link rel="stylesheet" href="/assets/presyo.css?v=161c8be239">
 <link rel="stylesheet" href="/assets/leaflet/leaflet.css?v=ec929f1100">
 <style>
 .hero .mark{width:64px;height:64px;border-radius:16px;display:block;margin-bottom:10px}
@@ -79,145 +81,147 @@ dialog#dlg-board{max-width:min(94vw,560px)}
 <body>
 <!-- dunong-bar --><nav class="dbar" aria-label="Dunong"><style>.dbar{display:block;width:100%;box-sizing:border-box;background:#14386c;color:#fff;font:600 15px/1 Outfit,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:7px max(5vw,16px);position:relative;z-index:5;flex:none}.dbar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:9px;min-height:28px}.dbar a{color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:8px}.dbar a:hover{text-decoration:underline;text-underline-offset:3px}.dbar a:focus-visible{outline:2px solid #40e0d0;outline-offset:3px;border-radius:4px}.dbar img{width:28px;height:28px;border-radius:7px;display:block}.dbar-sep{opacity:.5;font-weight:400}.dbar-s:before{content:'';width:10px;height:10px;border-radius:50%;background:var(--dbc);box-shadow:0 0 0 2px rgba(255,255,255,.25)}@media print{.dbar{display:none!important}}</style><div class="dbar-in"><a class="dbar-d" href="https://dunong.org/"><img src="https://dunong.org/assets/logo-96.png" alt="" width="28" height="28">Dunong</a><span class="dbar-sep" aria-hidden="true">/</span><a class="dbar-s" href="https://presyo.dunong.org/" style="--dbc:#2f7fd0">Presyo</a></div></nav><!-- /dunong-bar -->
 <header class="hero"><div class="hero-in">
+ <div class="lsw" role="group" aria-label="Wika / Language"><button class="lgb" type="button" data-l="tl" lang="fil" aria-pressed="true">Tagalog</button><button class="lgb" type="button" data-l="en" lang="en" aria-pressed="false">English</button></div>
  <img class="mark" src="/assets/icon.svg" alt="">
  <small>Krudo · Dunong Presyo</small>
- <h1>Saan pinakamura ang gas ngayon?</h1>
- <p>Presyo ng diesel at gasolina sa bawat station, sa mapa at sa listahan, mula sa report ng drivers at sa lingguhang monitoring ng DOE. Libre at walang sign-up.</p>
+ <h1 data-en="Where is gas cheapest today?">Saan pinakamura ang gas ngayon?</h1>
+ <p data-en="Diesel and gasoline prices at every station, on the map and in the list, from drivers&#39; reports and the DOE&#39;s weekly monitoring. Free, no sign-up.">Presyo ng diesel at gasolina sa bawat station, sa mapa at sa listahan, mula sa report ng drivers at sa lingguhang monitoring ng DOE. Libre at walang sign-up.</p>
  <div class="pick">
-  <label class="f"><span>Lungsod</span><select class="in" id="city"></select></label>
-  <div><span class="muted" style="font-size:14px;font-weight:600">Klase ng gas</span><div class="fuels" id="fuels" role="group" aria-label="Klase ng gas"></div><p class="fnames" id="fuel-names"></p></div>
+  <label class="f"><span data-en="City">Lungsod</span><select class="in" id="city"></select></label>
+  <div><span class="muted" style="font-size:14px;font-weight:600" data-en="Fuel">Klase ng gas</span><div class="fuels" id="fuels" role="group" aria-label="Klase ng gas" data-en-al="Fuel"></div><p class="fnames" id="fuel-names"></p></div>
  </div>
 </div></header>
 
 <main class="wrap">
- <div class="call info reporter" id="reporter"><b>Reporter ng Krudo</b><p>Naka-save sa phone na ito ang reporter link mo, kaya diretsong lumalabas ang reports mo. Salamat sa tulong!</p></div>
+ <div class="call info reporter" id="reporter"><b data-en="Krudo reporter">Reporter ng Krudo</b><p data-en="Your reporter link is saved on this phone, so your reports show right away. Thanks for helping!">Naka-save sa phone na ito ang reporter link mo, kaya diretsong lumalabas ang reports mo. Salamat sa tulong!</p></div>
 
  <section id="leader" aria-labelledby="h-lb" hidden>
-  <h2 class="sh" id="h-lb">Leaderboard: pinakamura sa <span id="h-lb-place"></span></h2>
+  <h2 class="sh" id="h-lb"><span data-en="Leaderboard: cheapest in">Leaderboard: pinakamura sa</span> <span id="h-lb-place"></span></h2>
   <p class="sumline" id="lb-sum"></p>
-  <label class="f lb-pick" hidden><span>Lugar</span><select class="in" id="lb-area"></select></label>
+  <label class="f lb-pick" hidden><span data-en="Area">Lugar</span><select class="in" id="lb-area"></select></label>
   <ol class="lb" id="lb"></ol>
-  <p class="lb-key"><span><i class="f1"></i>wala pang 1 araw</span><span><i class="f2"></i>1 hanggang 3 araw</span><span><i class="f3"></i>mas luma, pero ngayong linggo pa rin</span></p>
-  <p class="hint">Kasama lang ang presyong na-report ngayong linggo, matapos ang price change noong Martes. Hindi kasama ang hinihintay pa ang kumpirmasyon, ang luma at ang tantiya.</p>
-  <div class="actions"><button class="btn" id="lb-share" type="button">I-share ang leaderboard</button></div>
-  <details class="more" id="lb-by" hidden><summary>Pinakamura sa bawat barangay</summary>
-   <div class="tablewrap"><table class="doe lb-tbl" id="lb-tbl"><thead><tr><th scope="col">Barangay</th><th scope="col">Station</th><th scope="col" class="n">Presyo</th></tr></thead><tbody></tbody></table></div>
+  <p class="lb-key"><span data-en="&lt;i class=&quot;f1&quot;&gt;&lt;/i&gt;less than 1 day"><i class="f1"></i>wala pang 1 araw</span><span data-en="&lt;i class=&quot;f2&quot;&gt;&lt;/i&gt;1 to 3 days"><i class="f2"></i>1 hanggang 3 araw</span><span data-en="&lt;i class=&quot;f3&quot;&gt;&lt;/i&gt;older, but still this week"><i class="f3"></i>mas luma, pero ngayong linggo pa rin</span></p>
+  <p class="hint" data-en="Only prices reported this week, after Tuesday&#39;s price change, are included. Prices waiting for confirmation, old reports and estimates are left out.">Kasama lang ang presyong na-report ngayong linggo, matapos ang price change noong Martes. Hindi kasama ang hinihintay pa ang kumpirmasyon, ang luma at ang tantiya.</p>
+  <div class="actions"><button class="btn" id="lb-share" type="button" data-en="Share the leaderboard">I-share ang leaderboard</button></div>
+  <details class="more" id="lb-by" hidden><summary data-en="Cheapest in each barangay">Pinakamura sa bawat barangay</summary>
+   <div class="tablewrap"><table class="doe lb-tbl" id="lb-tbl"><thead><tr><th scope="col">Barangay</th><th scope="col">Station</th><th scope="col" class="n" data-en="Price">Presyo</th></tr></thead><tbody></tbody></table></div>
   </details>
  </section>
 
  <section id="stations" aria-labelledby="h-st">
-  <h2 class="sh" id="h-st">Presyo sa bawat station</h2>
+  <h2 class="sh" id="h-st" data-en="Prices at each station">Presyo sa bawat station</h2>
   <p class="sumline" id="st-sum"></p>
   <div class="kmap" id="kmap" hidden>
-   <div class="kmap-map" role="region" aria-label="Mapa ng gas stations at presyo"></div>
-   <ul class="kmap-key" aria-label="Kahulugan ng kulay">
-    <li><i style="background:#1f6b3a"></i>Pinakamura (1 hanggang 3)</li>
-    <li><i style="background:#1d5aa6"></i>May bagong report</li>
-    <li><i style="background:#8a6d3b"></i>Luma o hinihintay ang kumpirmasyon</li>
-    <li><i style="background:#9aa7b6"></i>Wala pang report (i-tap para sa DOE range)</li>
+   <div class="kmap-map" role="region" aria-label="Mapa ng gas stations at presyo" data-en-al="Map of gas stations and prices"></div>
+   <ul class="kmap-key" aria-label="Kahulugan ng kulay" data-en-al="What the colors mean">
+    <li><i style="background:#1f6b3a"></i><span data-en="Cheapest (1 to 3)">Pinakamura (1 hanggang 3)</span></li>
+    <li><i style="background:#1d5aa6"></i><span data-en="New report">May bagong report</span></li>
+    <li><i style="background:#8a6d3b"></i><span data-en="Old or waiting for confirmation">Luma o hinihintay ang kumpirmasyon</span></li>
+    <li><i style="background:#9aa7b6"></i><span data-en="No report yet (tap for the DOE range)">Wala pang report (i-tap para sa DOE range)</span></li>
    </ul>
   </div>
   <ol class="board" id="board"></ol>
   <details class="more" id="noreport" hidden><summary id="noreport-sum"></summary><ul class="board" id="board2"></ul></details>
   <div class="actions" id="st-actions" hidden>
-   <button class="btn" id="btn-report" type="button">I-report ang presyo</button>
-   <button class="btn line" id="btn-add" type="button">Wala sa listahan? Idagdag</button>
+   <button class="btn" id="btn-report" type="button" data-en="Report a price">I-report ang presyo</button>
+   <button class="btn line" id="btn-add" type="button" data-en="Not on the list? Add it">Wala sa listahan? Idagdag</button>
   </div>
-  <p class="src" id="osm-credit" hidden>Listahan ng stations mula sa <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL), dinagdagan ng mga user.</p>
+  <p class="src" id="osm-credit" hidden data-en="Station list from &lt;a href=&quot;https://www.openstreetmap.org/copyright&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;© OpenStreetMap contributors&lt;/a&gt; (ODbL), with additions from users.">Listahan ng stations mula sa <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL), dinagdagan ng mga user.</p>
  </section>
 
  <section id="promos" aria-labelledby="h-pr" hidden>
-  <h2 class="sh" id="h-pr">Promos ng gas ngayon</h2>
+  <h2 class="sh" id="h-pr" data-en="Gas promos now">Promos ng gas ngayon</h2>
   <p class="sumline" id="pr-sum"></p>
-  <div class="fuels pr-kinds" id="pr-kinds" role="group" aria-label="Uri ng promo"></div>
+  <div class="fuels pr-kinds" id="pr-kinds" role="group" aria-label="Uri ng promo" data-en-al="Kind of promo"></div>
   <ul class="promos" id="pr-list"></ul>
-  <p class="src">Mula sa opisyal na page ng bawat brand o bangko at sa buod ng DOE ng oil company promos at discounts. Itanong pa rin sa station bago magpa-gas, dahil puwedeng magbago o maubos ang promo.</p>
+  <p class="src" data-en="From each brand&#39;s or bank&#39;s official page and the DOE&#39;s summary of oil company promos and discounts. Still ask at the station before you fill up, because a promo can change or run out. Each promo&#39;s details are shown as the brand wrote them.">Mula sa opisyal na page ng bawat brand o bangko at sa buod ng DOE ng oil company promos at discounts. Itanong pa rin sa station bago magpa-gas, dahil puwedeng magbago o maubos ang promo.</p>
  </section>
 
  <section aria-labelledby="h-doe">
-  <h2 class="sh" id="h-doe">DOE price range sa <span id="doe-city"></span></h2>
+  <h2 class="sh" id="h-doe"><span data-en="DOE price range in">DOE price range sa</span> <span id="doe-city"></span></h2>
   <p class="sumline" id="doe-sum"></p>
-  <div class="tablewrap"><table class="doe" id="doe"><thead><tr><th scope="col">Brand</th><th scope="col" class="n">Presyo kada litro</th></tr></thead><tbody></tbody></table></div>
+  <div class="tablewrap"><table class="doe" id="doe"><thead><tr><th scope="col">Brand</th><th scope="col" class="n" data-en="Price per liter">Presyo kada litro</th></tr></thead><tbody></tbody></table></div>
   <p class="sumline" id="ncr-sum"></p>
   <p class="src" id="doe-src"></p>
  </section>
 
  <section aria-labelledby="h-g">
-  <h2 class="sh" id="h-g">Mga gabay</h2>
+  <h2 class="sh" id="h-g" data-en="Guides">Mga gabay</h2>
+  <p class="muted" data-ab="en" lang="en">The guides are in Tagalog for now.</p>
   <!-- guides --><div class="ggrid"><a href="/guides/paano-basahin-doe-price-monitoring/"><b>📋 Paano basahin ang DOE price monitoring: common price at overall range</b><span>Ano ang common price, overall range, #N/A at &quot;-&quot; sa lingguhang NCR price monitoring ng DOE, may totoong halimbawa mula sa Parañaque, Disyembre 2026.</span></a><a href="/guides/bakit-magkakaiba-ang-presyo-ng-gas/"><b>🏷️ Bakit magkakaiba ang presyo ng gas sa bawat station</b><span>Bakit mas mura sa isang gas station at mas mahal sa katabi? Deregulation sa RA 8479, buwis, brand, kompetisyon at independents, ipinaliwanag nang simple.</span></a><a href="/guides/kailan-nagbabago-ang-presyo-ng-gas/"><b>📅 Kailan nagbabago ang presyo ng gas? Lunes anunsiyo, Martes epekto</b><span>Bakit tuwing Martes nagbabago ang presyo ng gasolina at diesel, ano ang nagpapagalaw dito, ano ang staggered hike, at kailan sulit mag-full tank.</span></a><a href="/guides/ron-91-95-97-alin-ang-para-sa-sasakyan-mo/"><b>🚗 RON 91, 95, 97 o 100: alin ang gasolina para sa sasakyan mo?</b><span>Ano ang octane at RON, paano malalaman ang tamang gasolina sa owner&#x27;s manual, at kailangan mo ba talaga ng premium. Simpleng gabay para sa kotse at motor.</span></a><a href="/guides/diesel-vs-diesel-plus/"><b>🛻 Diesel vs Diesel Plus: sulit ba ang premium diesel?</b><span>Ano ang pagkakaiba ng regular diesel at premium diesel, ano ang cetane at additives, sino ang posibleng makinabang, at ang biodiesel blend as of 2026.</span></a><a href="/guides/tipid-sa-gas-para-sa-drivers-at-riders/"><b>💡 Tipid sa gas: praktikal na tips para sa drivers at riders</b><span>Makatipid sa gasolina at diesel para sa jeep, UV Express, tricycle, motorcycle at delivery riders at private cars. Batay sa payo ng DOE at fueleconomy.gov.</span></a><a href="/guides/fuel-subsidy-para-sa-puv-drivers/"><b>🚌 Fuel subsidy at fuel discount para sa PUV drivers (Disyembre 2026)</b><span>Status ng fuel discount at fuel subsidy para sa jeepney at UV Express drivers as of Disyembre 2026: sino ang puwede, paano mag-claim, cap, at saan magreklamo.</span></a><a href="/guides/lingguhang-presyo-ng-gas-sa-metro-manila/"><b>📈 Lingguhang presyo ng gas sa Metro Manila: trend ng RON 95 at diesel</b><span>Lingguhang trend ng presyo ng gas at diesel sa Metro Manila mula sa DOE NCR price monitoring, simula Disyembre 8 hanggang 14, 2026. Paano basahin ang chart.</span></a></div><!-- /guides -->
-  <p style="margin-top:14px"><a href="/guides/">Lahat ng gabay ›</a></p>
+  <p style="margin-top:14px"><a href="/guides/" data-en="All guides ›">Lahat ng gabay ›</a></p>
  </section>
 
  <section aria-labelledby="h-how">
-  <h2 class="sh" id="h-how">Paano gumagana ang Krudo</h2>
+  <h2 class="sh" id="h-how" data-en="How Krudo works">Paano gumagana ang Krudo</h2>
   <ul>
-   <li><b>Report ng drivers.</b> Kahit sino ay puwedeng mag-report ng presyo na nakita sa price board. Mas kapani-paniwala ang report kapag may pangalawang phone na nag-report ng parehong presyo, may nag-tap ng "Tama ito", o may larawan.</li>
-   <li><b>Hinihintay ang kumpirmasyon.</b> Kapag malayo ang presyo sa DOE range ng nakaraang linggo, hindi muna ito isinasama sa "pinakamura" hangga't walang ibang nagkumpirma.</li>
-   <li><b>Bago ang price change.</b> Karaniwang nagbabago ang presyo tuwing Martes. Ang report bago ang Martes ay may tatak na ganito.</li>
-   <li><b>Pangalan ng gas.</b> Nakalista ang gas ng bawat station sa pangalang gamit ng brand nito, tulad ng XCS ng Petron o V-Power Gasoline ng Shell. Hindi pa namin na-check ang listahan ng Unioil, Total at Jetti, kaya Gasolina 91, 95 at iba pa ang nakalagay sa kanila.</li>
-   <li><b>Leaderboard at price board.</b> Ang leaderboard ay ang pinakamurang presyo ngayong linggo sa buong lungsod at sa bawat barangay. Ang price board ng bawat station ay larawan na puwedeng i-share sa Facebook at iba pa.</li>
-   <li><b>DOE range.</b> Galing sa lingguhang monitoring ng Department of Energy, kaya presyo ito ng nakaraang linggo.</li>
+   <li data-en="&lt;b&gt;Drivers&#39; reports.&lt;/b&gt; Anyone can report the price they saw on the price board. A report is more trustworthy when a second phone reports the same price, someone taps &quot;It&#39;s correct&quot;, or it has a photo."><b>Report ng drivers.</b> Kahit sino ay puwedeng mag-report ng presyo na nakita sa price board. Mas kapani-paniwala ang report kapag may pangalawang phone na nag-report ng parehong presyo, may nag-tap ng "Tama ito", o may larawan.</li>
+   <li data-en="&lt;b&gt;Waiting for confirmation.&lt;/b&gt; When a price is far from last week&#39;s DOE range, it is not counted among the &quot;cheapest&quot; until someone else confirms it."><b>Hinihintay ang kumpirmasyon.</b> Kapag malayo ang presyo sa DOE range ng nakaraang linggo, hindi muna ito isinasama sa "pinakamura" hangga't walang ibang nagkumpirma.</li>
+   <li data-en="&lt;b&gt;Before the price change.&lt;/b&gt; Prices usually change every Tuesday. A report from before Tuesday is marked that way."><b>Bago ang price change.</b> Karaniwang nagbabago ang presyo tuwing Martes. Ang report bago ang Martes ay may tatak na ganito.</li>
+   <li data-en="&lt;b&gt;Fuel names.&lt;/b&gt; Each station&#39;s fuels are listed under its brand&#39;s own names, like Petron&#39;s XCS or Shell&#39;s V-Power Gasoline. We haven&#39;t checked the lists of Unioil, Total and Jetti yet, so they show Gasoline 91, 95 and so on."><b>Pangalan ng gas.</b> Nakalista ang gas ng bawat station sa pangalang gamit ng brand nito, tulad ng XCS ng Petron o V-Power Gasoline ng Shell. Hindi pa namin na-check ang listahan ng Unioil, Total at Jetti, kaya Gasolina 91, 95 at iba pa ang nakalagay sa kanila.</li>
+   <li data-en="&lt;b&gt;Leaderboard and price board.&lt;/b&gt; The leaderboard shows this week&#39;s cheapest prices in the whole city and in each barangay. Each station&#39;s price board is a picture you can share on Facebook and other sites."><b>Leaderboard at price board.</b> Ang leaderboard ay ang pinakamurang presyo ngayong linggo sa buong lungsod at sa bawat barangay. Ang price board ng bawat station ay larawan na puwedeng i-share sa Facebook at iba pa.</li>
+   <li data-en="&lt;b&gt;DOE range.&lt;/b&gt; It comes from the Department of Energy&#39;s weekly monitoring, so it shows last week&#39;s prices."><b>DOE range.</b> Galing sa lingguhang monitoring ng Department of Energy, kaya presyo ito ng nakaraang linggo.</li>
   </ul>
-  <p><a href="/pangako/">Ang pangako namin sa privacy</a></p>
+  <p><a href="/pangako/" data-en="Our privacy promise">Ang pangako namin sa privacy</a></p>
  </section>
 </main>
 
 <dialog id="dlg-report" aria-labelledby="rp-h"><form class="dlg" id="rp-form" novalidate>
- <h3 id="rp-h">I-report ang presyo</h3>
- <label class="f"><span>Station</span><input class="in" id="rp-q" type="search" placeholder="Hanapin ang pangalan o kalye" autocomplete="off"></label>
- <button class="btn sm line" type="button" id="rp-near">Pinakamalapit sa akin</button>
+ <h3 id="rp-h" data-en="Report a price">I-report ang presyo</h3>
+ <label class="f"><span>Station</span><input class="in" id="rp-q" type="search" placeholder="Hanapin ang pangalan o kalye" data-en-ph="Search the name or street" autocomplete="off"></label>
+ <button class="btn sm line" type="button" id="rp-near" data-en="Nearest to me">Pinakamalapit sa akin</button>
  <div class="stsearch" id="rp-list" role="listbox" aria-label="Stations"></div>
  <p id="rp-chosen" class="ok" hidden></p>
- <label class="f"><span>Klase ng gas</span><select class="in" id="rp-fuel"></select></label>
- <label class="f"><span>Presyo kada litro (₱)</span><input class="in" id="rp-price" inputmode="decimal" placeholder="hal. 68.60" autocomplete="off"></label>
- <label class="f"><span>Pangalan o palayaw <em>(opsyonal, makikita ng iba)</em></span><input class="in" id="rp-nick" maxlength="30" autocomplete="nickname"></label>
- <label class="f"><span>Larawan ng price board <em>(opsyonal)</em></span><input class="in" id="rp-photo" type="file" accept="image/*" capture="environment"></label>
+ <label class="f"><span data-en="Fuel">Klase ng gas</span><select class="in" id="rp-fuel"></select></label>
+ <label class="f"><span data-en="Price per liter (₱)">Presyo kada litro (₱)</span><input class="in" id="rp-price" inputmode="decimal" placeholder="hal. 68.60" data-en-ph="e.g. 68.60" autocomplete="off"></label>
+ <label class="f"><span data-en="Name or nickname &lt;em&gt;(optional, others will see it)&lt;/em&gt;">Pangalan o palayaw <em>(opsyonal, makikita ng iba)</em></span><input class="in" id="rp-nick" maxlength="30" autocomplete="nickname"></label>
+ <label class="f"><span data-en="Photo of the price board &lt;em&gt;(optional)&lt;/em&gt;">Larawan ng price board <em>(opsyonal)</em></span><input class="in" id="rp-photo" type="file" accept="image/*" capture="environment"></label>
  <img class="preview" id="rp-prev" alt="">
- <p class="hint">Liliitin ang larawan at tatanggalin ang lokasyon at ibang detalye nito sa phone mo bago i-upload. Buburahin ito pagkalipas ng 30 araw.</p>
+ <p class="hint" data-en="The photo is made smaller and its location and other details on your phone are removed before it is uploaded. It is deleted after 30 days.">Liliitin ang larawan at tatanggalin ang lokasyon at ibang detalye nito sa phone mo bago i-upload. Buburahin ito pagkalipas ng 30 araw.</p>
  <div class="cf-turnstile" id="rp-ts"></div>
  <p class="err" id="rp-err" role="alert"></p>
- <div class="actions"><button class="btn" type="submit" id="rp-go">I-send ang report</button><button class="btn line" type="button" data-close>Kanselahin</button></div>
+ <div class="actions"><button class="btn" type="submit" id="rp-go" data-en="Send the report">I-send ang report</button><button class="btn line" type="button" data-close data-en="Cancel">Kanselahin</button></div>
 </form></dialog>
 
 <dialog id="dlg-board" aria-labelledby="pb-h"><div class="dlg pb">
  <h3 id="pb-h">Price board</h3>
  <img id="pb-img" alt="" width="1080" height="1350">
  <p class="err" id="pb-err" role="alert"></p>
- <p class="hint">Para lumabas ang larawan sa post mo, i-share o i-download ito at i-attach sa Facebook. Ang "Facebook" button ay naglalagay lang ng link.</p>
- <div class="actions"><button class="btn" type="button" id="pb-share">I-share</button><button class="btn line" type="button" id="pb-dl">I-download ang larawan</button><button class="btn line" type="button" id="pb-copy">Kopyahin ang link</button><a class="btn line" id="pb-fb" href="#" target="_blank" rel="noopener">Facebook</a><button class="btn line" type="button" data-close>Isara</button></div>
+ <p class="hint" data-en="To show the picture in your post, share or download it and attach it on Facebook. The &quot;Facebook&quot; button only adds the link.">Para lumabas ang larawan sa post mo, i-share o i-download ito at i-attach sa Facebook. Ang "Facebook" button ay naglalagay lang ng link.</p>
+ <div class="actions"><button class="btn" type="button" id="pb-share" data-en="Share">I-share</button><button class="btn line" type="button" id="pb-dl" data-en="Download the picture">I-download ang larawan</button><button class="btn line" type="button" id="pb-copy" data-en="Copy the link">Kopyahin ang link</button><a class="btn line" id="pb-fb" href="#" target="_blank" rel="noopener">Facebook</a><button class="btn line" type="button" data-close data-en="Close">Isara</button></div>
 </div></dialog>
 
 <dialog id="dlg-add" aria-labelledby="ad-h"><form class="dlg" id="ad-form" novalidate>
- <h3 id="ad-h">Idagdag ang station</h3>
- <p class="hint">Titingnan muna ng moderator bago ito lumabas sa listahan.</p>
- <label class="f"><span>Pangalan ng station</span><input class="in" id="ad-name" maxlength="80" placeholder="hal. Petron Dr. A. Santos Ave."></label>
+ <h3 id="ad-h" data-en="Add the station">Idagdag ang station</h3>
+ <p class="hint" data-en="A moderator checks it before it shows on the list.">Titingnan muna ng moderator bago ito lumabas sa listahan.</p>
+ <label class="f"><span data-en="Station name">Pangalan ng station</span><input class="in" id="ad-name" maxlength="80" placeholder="hal. Petron Dr. A. Santos Ave." data-en-ph="e.g. Petron Dr. A. Santos Ave."></label>
  <label class="f"><span>Brand</span><select class="in" id="ad-brand"><option>Petron</option><option>Shell</option><option>Caltex</option><option>Phoenix</option><option>Unioil</option><option>Seaoil</option><option>PTT</option><option>Total</option><option>Flying V</option><option>Cleanfuel</option><option>Jetti</option><option>Independent</option></select></label>
- <label class="f"><span>Kalye at barangay</span><input class="in" id="ad-street" maxlength="120"></label>
- <label class="f"><span>Palatandaan <em>(opsyonal)</em></span><input class="in" id="ad-note" maxlength="300" placeholder="hal. tapat ng SM, malapit sa kanto"></label>
+ <label class="f"><span data-en="Street and barangay">Kalye at barangay</span><input class="in" id="ad-street" maxlength="120"></label>
+ <label class="f"><span data-en="Landmark &lt;em&gt;(optional)&lt;/em&gt;">Palatandaan <em>(opsyonal)</em></span><input class="in" id="ad-note" maxlength="300" placeholder="hal. tapat ng SM, malapit sa kanto" data-en-ph="e.g. across from SM, near the corner"></label>
  <div class="cf-turnstile" id="ad-ts"></div>
  <p class="err" id="ad-err" role="alert"></p>
- <div class="actions"><button class="btn" type="submit">I-send</button><button class="btn line" type="button" data-close>Kanselahin</button></div>
+ <div class="actions"><button class="btn" type="submit" data-en="Send">I-send</button><button class="btn line" type="button" data-close data-en="Cancel">Kanselahin</button></div>
 </form></dialog>
 
 <dialog id="dlg-flag" aria-labelledby="fl-h"><form class="dlg" id="fl-form" novalidate>
- <h3 id="fl-h">Mali ang presyo?</h3>
+ <h3 id="fl-h" data-en="Wrong price?">Mali ang presyo?</h3>
  <p id="fl-what"></p>
- <label class="f"><span>Ano ang nakita mo? <em>(opsyonal)</em></span><input class="in" id="fl-reason" maxlength="200" placeholder="hal. ₱69.10 na ngayong umaga"></label>
- <p class="hint">Kung alam mo ang tamang presyo, mas mabuting i-report ito. Matatago ang report kapag tatlong phone ang nagsabing mali.</p>
+ <label class="f"><span data-en="What did you see? &lt;em&gt;(optional)&lt;/em&gt;">Ano ang nakita mo? <em>(opsyonal)</em></span><input class="in" id="fl-reason" maxlength="200" placeholder="hal. ₱69.10 na ngayong umaga" data-en-ph="e.g. ₱69.10 this morning"></label>
+ <p class="hint" data-en="If you know the right price, it&#39;s better to report it. A report is hidden once three phones say it&#39;s wrong.">Kung alam mo ang tamang presyo, mas mabuting i-report ito. Matatago ang report kapag tatlong phone ang nagsabing mali.</p>
  <div class="cf-turnstile" id="fl-ts"></div>
  <p class="err" id="fl-err" role="alert"></p>
- <div class="actions"><button class="btn red" type="submit">Mali ang presyo</button><button class="btn line" type="button" id="fl-report">I-report ang tamang presyo</button><button class="btn line" type="button" data-close>Kanselahin</button></div>
+ <div class="actions"><button class="btn red" type="submit" data-en="Wrong price">Mali ang presyo</button><button class="btn line" type="button" id="fl-report" data-en="Report the right price">I-report ang tamang presyo</button><button class="btn line" type="button" data-close data-en="Cancel">Kanselahin</button></div>
 </form></dialog>
 
-<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/krudo/">Krudo</a><a href="/guides/">Mga gabay</a><a href="/pangako/">Pangako</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
+<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/krudo/">Krudo</a><a href="/guides/" data-en="Guides">Mga gabay</a><a href="/pangako/" data-en="Our promise">Pangako</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 <!-- dunong-family --><nav class="dfam" aria-label="Dunong sites"><style>.dfam{border-top:1px solid rgba(127,140,150,.28);padding:22px max(5vw,16px) 26px;font:14px/1.45 system-ui,sans-serif;color:inherit}.dfam-in{max-width:980px;margin:0 auto}.dfam-h{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.72}.dfam-h a{color:inherit;font-weight:700}.dfam ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.dfam li>*{display:block;height:100%;box-sizing:border-box;padding:10px 12px;border:1px solid rgba(127,140,150,.28);border-left:4px solid var(--dfc);border-radius:10px;color:inherit;text-decoration:none}.dfam a.dfam-c:hover,.dfam a.dfam-c:focus-visible{background:rgba(127,140,150,.10)}.dfam b{display:block;font-size:15px}.dfam b img{width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-right:7px}.dfam span{display:block;opacity:.75}.dfam em{font-style:normal;font-size:12px;opacity:.7}.dfam-fb{margin:12px 0 0;font-size:13.5px;opacity:.85}.dfam-fb a{color:inherit;font-weight:700}@media print{.dfam{display:none!important}}</style><div class="dfam-in"><p class="dfam-h">Bahagi ng <a href="https://dunong.org/">Dunong</a></p><ul><li style="--dfc:#ffb733"><a class="dfam-c" href="https://balita.dunong.org/"><b><img src="https://dunong.org/assets/strands/balita-128.png" alt="" width="20" height="20">Balitang Panalo</b><span>Good news para sa bawat Pilipino, araw-araw</span></a></li><li style="--dfc:#63cccb"><a class="dfam-c" href="https://basa.dunong.org/"><b><img src="https://dunong.org/assets/strands/basa-128.png" alt="" width="20" height="20">Dunong Basa</b><span>Bible-based reading practice para sa mga bata</span></a></li><li style="--dfc:#e3c786"><a class="dfam-c" href="https://agapay.dunong.org/"><b><img src="https://dunong.org/assets/strands/agapay-128.png" alt="" width="20" height="20">Dunong Agapay</b><span>Libreng tools para sa church, school at iba pang organization</span></a></li><li style="--dfc:#d9842f"><a class="dfam-c" href="https://damayan.dunong.org/"><b><img src="https://damayan.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Damayan</b><span>Tulong-tulong sa oras ng pangangailangan: Akay burol at abuloy page, at mga gabay</span></a></li><li style="--dfc:#2f7fd0"><a class="dfam-c" href="https://presyo.dunong.org/"><b><img src="https://presyo.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Dunong Presyo</b><span>Libreng tools sa presyo. Krudo: saan pinakamura ang gas ngayon</span><em>Nandito ka · Home ›</em></a></li><li style="--dfc:#8fcf6a"><a class="dfam-c" href="https://laro.dunong.org/"><b><img src="https://dunong.org/assets/strands/laro-128.png" alt="" width="20" height="20">Dunong Laro</b><span>Libreng Bible games para sa mga bata at kabataan</span></a></li><li style="--dfc:#d9684f"><a class="dfam-c" href="https://bantay.dunong.org/"><b><img src="https://dunong.org/assets/strands/bantay-128.png" alt="" width="20" height="20">Dunong Bantay</b><span>Libreng gabay laban sa scam para sa bawat Pilipino</span></a></li><li style="--dfc:#1b6b3a"><a class="dfam-c" href="https://asenso.dunong.org/"><b><img src="https://asenso.dunong.org/strand-128.png" alt="" width="20" height="20">Dunong Asenso</b><span>Libreng tools para sa negosyo, ipon at pera</span></a></li></ul><p class="dfam-fb">May mali o suggestion? <a href="https://dunong.org/feedback/?page=https%3A%2F%2Fpresyo.dunong.org%2Fkrudo%2F">Sabihin sa amin ›</a></p></div></nav><!-- /dunong-family -->
 <script src="/assets/config.js?v=d657d15a7a"></script>
-<script src="/assets/presyo.js?v=e72b7fec20"></script>
+<script src="/assets/presyo.js?v=741d83e782"></script>
 <script src="/assets/brands.js?v=d7ac43c5f3"></script>
-<script src="/assets/board.js?v=f8e42ca4af"></script>
+<script src="/assets/board.js?v=cf6fd2840e"></script>
 <script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script>
-<script src="/assets/map.js?v=c2eb0c3f73"></script>
-<script src="/assets/app.js?v=3a3ddd337b"></script>
-<script src="/assets/promos.js?v=8a079454e7"></script>
+<script src="/assets/map.js?v=765612cfca"></script>
+<script src="/assets/app.js?v=c2bd66b4bf"></script>
+<script src="/assets/promos.js?v=b1a46553e5"></script>
 </body>
 </html>

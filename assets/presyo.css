@@ -165,3 +165,11 @@ footer.foot a{color:var(--acd);text-decoration:none;font-weight:600}
 .promo p{margin:6px 0 0}.promo .promo-when{font-weight:600}.promo .promo-area{color:var(--soft)}
 .promo details{margin-top:6px}.promo summary{cursor:pointer;font-weight:600;color:var(--acd)}
 .promo .src{font-size:13px;margin-top:8px}
+
+/* Tagalog / English switch (same look as Dunong Asenso's), and text that shows only in one language */
+html[data-l=en] [data-ab=tl],html:not([data-l=en]) [data-ab=en]{display:none!important}
+.lsw{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px}
+.lgb{border:1px solid rgba(19,35,58,.45);background:transparent;border-radius:999px;padding:4px 12px;min-height:34px;font:600 14px Outfit,system-ui,sans-serif;color:#13233a;cursor:pointer}
+.lgb[aria-pressed=true]{background:#13233a;border-color:#13233a;color:#fff}
+.lgb:focus-visible{outline:2px solid var(--acd);outline-offset:2px}
+@media(prefers-color-scheme:dark){.lgb{border-color:rgba(233,240,249,.55);color:#e9f0f9}.lgb[aria-pressed=true]{background:#e9f0f9;border-color:#e9f0f9;color:#0d1520}}

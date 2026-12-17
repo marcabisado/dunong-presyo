@@ -28,19 +28,29 @@
     }
     var mode = 'street';
 
-    /* map / satellite switch and "Nasaan ako", drawn on the map like other map apps */
+    /* map / satellite switch and "Nasaan ako" ("Where am I"), drawn on the map like other map apps */
     var Ctl = L.Control.extend({
       options: { position: 'topright' },
       onAdd: function () {
         var d = L.DomUtil.create('div', 'kmap-ctl');
-        d.innerHTML = (sat ? '<div class="kmap-seg" role="group" aria-label="Klase ng mapa"><button type="button" data-layer="street" aria-pressed="true">Mapa</button><button type="button" data-layer="sat" aria-pressed="false">Satellite</button></div>' : '') +
-          '<button type="button" class="kmap-me" data-me aria-label="Ipakita kung nasaan ako">📍 Nasaan ako</button>';
+        d.innerHTML = (sat ? '<div class="kmap-seg" role="group"><button type="button" data-layer="street" aria-pressed="true"></button><button type="button" data-layer="sat" aria-pressed="false">Satellite</button></div>' : '') +
+          '<button type="button" class="kmap-me" data-me></button>';
         L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
         return d;
       }
     });
     var ctl = new Ctl(); map.addControl(ctl);
     var ctlEl = ctl.getContainer();
+    /* the buttons' words follow the page's language */
+    function ctlText() {
+      var seg = ctlEl.querySelector('.kmap-seg'), st = ctlEl.querySelector('[data-layer="street"]'), me = ctlEl.querySelector('[data-me]');
+      if (seg) seg.setAttribute('aria-label', P.t('Klase ng mapa', 'Map type'));
+      if (st) st.textContent = P.t('Mapa', 'Map');
+      me.textContent = P.t('📍 Nasaan ako', '📍 Where am I');
+      me.setAttribute('aria-label', P.t('Ipakita kung nasaan ako', 'Show where I am'));
+    }
+    ctlText();
+    document.addEventListener('presyo:lang', ctlText);
     function setMode(m) {
       if (!sat || m === mode) return;
       mode = m; P.pref('maplayer', m);
@@ -63,7 +73,7 @@
     /* "Nasaan ako": the location stays on this phone, the map only centers on it */
     var me = null;
     function locate() {
-      if (!navigator.geolocation) { P.toast('Walang location sa browser na ito.'); return; }
+      if (!navigator.geolocation) { P.toast(P.t('Walang location sa browser na ito.', 'This browser has no location.')); return; }
       var b = ctlEl.querySelector('[data-me]'); b.disabled = true;
       navigator.geolocation.getCurrentPosition(function (p) {
         b.disabled = false;
@@ -71,10 +81,10 @@
         if (me) me.remove();
         me = L.layerGroup([
           L.circle(ll, { radius: Math.min(p.coords.accuracy || 50, 500), color: '#1d5aa6', weight: 1, fillOpacity: 0.12, interactive: false }),
-          L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1d5aa6', fillOpacity: 1 }).bindTooltip('Nandito ka')
+          L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1d5aa6', fillOpacity: 1 }).bindTooltip(P.t('Nandito ka', 'You are here'))
         ]).addTo(map);
         map.setView(ll, Math.max(map.getZoom(), 15));
-      }, function () { b.disabled = false; P.toast('Hindi makuha ang lokasyon. I-zoom at hanapin na lang sa mapa.'); }, { timeout: 10000, maximumAge: 120000 });
+      }, function () { b.disabled = false; P.toast(P.t('Hindi makuha ang lokasyon. I-zoom at hanapin na lang sa mapa.', "Can't get your location. Zoom in and look for it on the map instead.")); }, { timeout: 10000, maximumAge: 120000 });
     }
 
     /* ---------- pins ---------- */
@@ -89,16 +99,16 @@
       /* the station's own fuel names (Petron's XCS, Shell's V-Power Gasoline); grades without a report are left out */
       (P.stationFuels ? P.stationFuels(s, true).map(function (f) { return [f.grade, f.name]; }) : P.FUELS).forEach(function (f) {
         var r = s.p && s.p[f[0]]; if (!r) return;
-        rows.push('<tr' + (f[0] === fuel ? ' class="on"' : '') + '><td>' + P.esc(f[1]) + '</td><td class="n">' + P.peso(r.price) + '</td><td class="t">' + P.esc(P.ago(r.at)) + (r.held ? ' · hinihintay ang kumpirmasyon' : '') + '</td></tr>');
+        rows.push('<tr' + (f[0] === fuel ? ' class="on"' : '') + '><td>' + P.esc(f[1]) + '</td><td class="n">' + P.peso(r.price) + '</td><td class="t">' + P.esc(P.ago(r.at)) + (r.held ? P.t(' · hinihintay ang kumpirmasyon', ' · waiting for confirmation') : '') + '</td></tr>');
       });
       var note = '';
-      if (it.kind === 'weak' && it.r) note = '<p class="kpop-note">' + (it.r.held ? 'Hinihintay pa ang kumpirmasyon ng presyong ito.' : it.old ? 'Luma na ang report na ito.' : 'Na-report ito bago ang price change noong Martes.') + '</p>';
+      if (it.kind === 'weak' && it.r) note = '<p class="kpop-note">' + (it.r.held ? P.t('Hinihintay pa ang kumpirmasyon ng presyong ito.', 'This price is still waiting for confirmation.') : it.old ? P.t('Luma na ang report na ito.', 'This report is old.') : P.t('Na-report ito bago ang price change noong Martes.', 'This was reported before the price change on Tuesday.')) + '</p>';
       var doe = it.doe ? '<p class="kpop-doe">DOE ' + P.esc(s.brand) + ', ' + P.esc(P.fuelName(fuel)) + ': ' + P.range(it.doe) + '</p>' : '';
       var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
       return '<div class="kpop"><b class="kpop-nm">' + P.esc(s.name) + '</b><div class="kpop-st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div>' +
-        (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">Wala pang report sa station na ito.</p>') + note + doe +
-        (opt.canReport ? '<div class="kpop-acts"><button class="btn sm" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' : '<div class="kpop-acts">') +
-        '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">Daan papunta</a></div></div>';
+        (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">' + P.t('Wala pang report sa station na ito.', 'No report for this station yet.') + '</p>') + note + doe +
+        (opt.canReport ? '<div class="kpop-acts"><button class="btn sm" type="button" data-rep="' + P.esc(s.id) + '">' + P.t('I-report', 'Report') + '</button>' : '<div class="kpop-acts">') +
+        '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">' + P.t('Daan papunta', 'Directions') + '</a></div></div>';
     }
 
     /* items: [{s, r, kind: 'top'|'ok'|'weak'|'none', rank, doe, old}] for the chosen fuel */
@@ -110,7 +120,7 @@
         seen[s.id] = 1;
         var icon = L.divIcon({ className: 'kpin-wrap', html: pinHtml(it), iconSize: null, iconAnchor: [0, 0], popupAnchor: [0, -30] });
         var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'weak' ? 200 : 0;
-        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + P.peso(it.r.price) : ', wala pang report');
+        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + P.peso(it.r.price) : P.t(', wala pang report', ', no report yet'));
         var m = marks[s.id];
         if (!m) {
           m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);
