@@ -11,7 +11,7 @@ SITE = sys.argv[3] if len(sys.argv) > 3 else 'http://127.0.0.1:8788'
 MOD = 'modkey-test-123'
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 fails, errors = [], []
-TODAY = (datetime.datetime.utcnow() + datetime.timedelta(hours=8)).date()
+TODAY = (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(hours=8)).date()
 def day(n): return (TODAY + datetime.timedelta(days=n)).isoformat()
 
 
@@ -103,8 +103,9 @@ if OUT:
 
     def watch(page, label):
         page.on('pageerror', lambda e: errors.append('%s: %s' % (label, e)))
-        page.on('console', lambda m: m.type == 'error' and 'favicon' not in m.text and errors.append('%s console: %s' % (label, m.text)))
+        page.on('console', lambda m: m.type == 'error' and 'favicon' not in m.text and not (expect_400 and 'status of 400' in m.text) and errors.append('%s console: %s' % (label, m.text)))
 
+    expect_400 = []  # filled only while the form is meant to get a refusal from the server
     live = [p for p in seed if p['id'] != victim and (not p.get('end') or p['end'] >= day(0))]
     with sync_playwright() as pw:
         br = pw.chromium.launch()
@@ -115,7 +116,9 @@ if OUT:
             pg.goto(SITE + '/krudo/', wait_until='networkidle')
             pg.wait_for_selector('#pr-list .promo', timeout=15000)
             n = pg.locator('#pr-list .promo').count()
-            check(name + ': promos section shows the running promos', n == len(live), (n, len(live)))
+            # the seed promos that have not ended, plus the test promo that ends today
+            check(name + ': promos section shows the running promos', n == len(live) + 1, (n, len(live) + 1))
+            check(name + ': promo ending today says so', 'Huling araw ngayon' in pg.locator('#pr-list .promo:has-text("TEST promo today edited")').inner_text())
             check(name + ': each promo links its source', pg.locator('#pr-list .promo .src a[href^="https://"]').count() == n)
             check(name + ': summary line', 'promo mula sa' in pg.locator('#pr-sum').inner_text(), pg.locator('#pr-sum').inner_text())
             btn = pg.locator('#pr-kinds button[data-k="points"]')
@@ -153,8 +156,10 @@ if OUT:
         check('mod: form adds a promo', 'TEST Libreng PMS' in pg.locator('#pf-list').inner_text())
         s, j = call('/api/promos')
         check('mod: new promo is public', any(p['title'] == 'TEST Libreng PMS' for p in j['promos']), j)
+        expect_400.append(1)
         pg.fill('#pf-src', 'http://x'); pg.fill('#pf-title', 'x'); pg.fill('#pf-brand', 'x'); pg.click('#pf-go')
         pg.wait_for_function("document.getElementById('pf-err').textContent.length > 0", timeout=5000)
+        expect_400.clear()
         check('mod: form shows the server error', 'https' in pg.locator('#pf-err').inner_text(), pg.locator('#pf-err').inner_text())
         pg.locator('#promos-mod').screenshot(path=os.path.join(OUT, 'mod-promos.png'))
         pg.locator('#pf-list .it:has-text("TEST Libreng PMS") button[data-pa="delete"]').click()
