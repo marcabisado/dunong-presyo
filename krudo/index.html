@@ -55,6 +55,24 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
 .kpop-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.kpop-acts .btn{flex:1 1 auto;min-height:38px;padding:4px 10px;font-size:14px}
 .kmap .leaflet-popup-content a.btn.line{color:#13233a}.kmap .leaflet-popup-content .btn:not(.line){color:#f7ecd0;background:#13233a;border-color:#13233a}
 .kmap .leaflet-popup-content .btn.line{border-color:#13233a}
+.fnames{font-size:14px;margin:8px 0 0;opacity:.85}
+.lb{list-style:none;margin:10px 0 0;padding:0}
+.lb li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.lb li:first-child{border-top:0}
+.lb-n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--band);font-weight:700}
+.lb li.top .lb-n{background:#1f6b3a;color:#fff}
+.lb-w b{display:block;font-size:17px;line-height:1.25}.lb-w span{display:block;color:var(--soft);font-size:14px}
+.lb-t i,.lb-key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.f1{background:#2e9b4f}.f2{background:#d99a1e}.f3{background:#9aa7b6}
+.lb-p{font-weight:700;font-size:24px;white-space:nowrap}
+.lb-a{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px}
+.lb-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--soft);margin:8px 0 0}
+.lb-pick{margin-top:10px;max-width:340px}
+.lb-tbl small{color:var(--soft)}
+dialog#dlg-board{max-width:min(94vw,560px)}
+.pb img{display:block;width:100%;height:auto;max-height:62vh;object-fit:contain;border-radius:12px;background:#0b1118;aspect-ratio:4/5}
+.pb .actions .btn{flex:1 1 140px}
+@media(prefers-color-scheme:dark){.lb li.top .lb-n{background:#8fd39a;color:#0d1520}}
 </style>
 <!--lan--><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "77a8cf904a3b4189ab30166551de8e02"}'></script><!--/lan-->
 </head>
@@ -67,12 +85,25 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
  <p>Presyo ng diesel at gasolina sa bawat station, sa mapa at sa listahan, mula sa report ng drivers at sa lingguhang monitoring ng DOE. Libre at walang sign-up.</p>
  <div class="pick">
   <label class="f"><span>Lungsod</span><select class="in" id="city"></select></label>
-  <div><span class="muted" style="font-size:14px;font-weight:600">Klase ng gas</span><div class="fuels" id="fuels" role="group" aria-label="Klase ng gas"></div></div>
+  <div><span class="muted" style="font-size:14px;font-weight:600">Klase ng gas</span><div class="fuels" id="fuels" role="group" aria-label="Klase ng gas"></div><p class="fnames" id="fuel-names"></p></div>
  </div>
 </div></header>
 
 <main class="wrap">
  <div class="call info reporter" id="reporter"><b>Reporter ng Krudo</b><p>Naka-save sa phone na ito ang reporter link mo, kaya diretsong lumalabas ang reports mo. Salamat sa tulong!</p></div>
+
+ <section id="leader" aria-labelledby="h-lb" hidden>
+  <h2 class="sh" id="h-lb">Leaderboard: pinakamura sa <span id="h-lb-place"></span></h2>
+  <p class="sumline" id="lb-sum"></p>
+  <label class="f lb-pick" hidden><span>Lugar</span><select class="in" id="lb-area"></select></label>
+  <ol class="lb" id="lb"></ol>
+  <p class="lb-key"><span><i class="f1"></i>wala pang 1 araw</span><span><i class="f2"></i>1 hanggang 3 araw</span><span><i class="f3"></i>mas luma, pero ngayong linggo pa rin</span></p>
+  <p class="hint">Kasama lang ang presyong na-report ngayong linggo, matapos ang price change noong Martes. Hindi kasama ang hinihintay pa ang kumpirmasyon, ang luma at ang tantiya.</p>
+  <div class="actions"><button class="btn" id="lb-share" type="button">I-share ang leaderboard</button></div>
+  <details class="more" id="lb-by" hidden><summary>Pinakamura sa bawat barangay</summary>
+   <div class="tablewrap"><table class="doe lb-tbl" id="lb-tbl"><thead><tr><th scope="col">Barangay</th><th scope="col">Station</th><th scope="col" class="n">Presyo</th></tr></thead><tbody></tbody></table></div>
+  </details>
+ </section>
 
  <section id="stations" aria-labelledby="h-st">
   <h2 class="sh" id="h-st">Presyo sa bawat station</h2>
@@ -115,6 +146,8 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
    <li><b>Report ng drivers.</b> Kahit sino ay puwedeng mag-report ng presyo na nakita sa price board. Mas kapani-paniwala ang report kapag may pangalawang phone na nag-report ng parehong presyo, may nag-tap ng "Tama ito", o may larawan.</li>
    <li><b>Hinihintay ang kumpirmasyon.</b> Kapag malayo ang presyo sa DOE range ng nakaraang linggo, hindi muna ito isinasama sa "pinakamura" hangga't walang ibang nagkumpirma.</li>
    <li><b>Bago ang price change.</b> Karaniwang nagbabago ang presyo tuwing Martes. Ang report bago ang Martes ay may tatak na ganito.</li>
+   <li><b>Pangalan ng gas.</b> Nakalista ang gas ng bawat station sa pangalang gamit ng brand nito, tulad ng XCS ng Petron o V-Power Gasoline ng Shell. Hindi pa namin na-check ang listahan ng Unioil, Total at Jetti, kaya Gasolina 91, 95 at iba pa ang nakalagay sa kanila.</li>
+   <li><b>Leaderboard at price board.</b> Ang leaderboard ay ang pinakamurang presyo ngayong linggo sa buong lungsod at sa bawat barangay. Ang price board ng bawat station ay larawan na puwedeng i-share sa Facebook at iba pa.</li>
    <li><b>DOE range.</b> Galing sa lingguhang monitoring ng Department of Energy, kaya presyo ito ng nakaraang linggo.</li>
   </ul>
   <p><a href="/pangako/">Ang pangako namin sa privacy</a></p>
@@ -137,6 +170,14 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
  <p class="err" id="rp-err" role="alert"></p>
  <div class="actions"><button class="btn" type="submit" id="rp-go">I-send ang report</button><button class="btn line" type="button" data-close>Kanselahin</button></div>
 </form></dialog>
+
+<dialog id="dlg-board" aria-labelledby="pb-h"><div class="dlg pb">
+ <h3 id="pb-h">Price board</h3>
+ <img id="pb-img" alt="" width="1080" height="1350">
+ <p class="err" id="pb-err" role="alert"></p>
+ <p class="hint">Para lumabas ang larawan sa post mo, i-share o i-download ito at i-attach sa Facebook. Ang "Facebook" button ay naglalagay lang ng link.</p>
+ <div class="actions"><button class="btn" type="button" id="pb-share">I-share</button><button class="btn line" type="button" id="pb-dl">I-download ang larawan</button><button class="btn line" type="button" id="pb-copy">Kopyahin ang link</button><a class="btn line" id="pb-fb" href="#" target="_blank" rel="noopener">Facebook</a><button class="btn line" type="button" data-close>Isara</button></div>
+</div></dialog>
 
 <dialog id="dlg-add" aria-labelledby="ad-h"><form class="dlg" id="ad-form" novalidate>
  <h3 id="ad-h">Idagdag ang station</h3>
@@ -163,9 +204,11 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/krudo/">Krudo</a><a href="/guides/">Mga gabay</a><a href="/pangako/">Pangako</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 <!-- dunong-family --><nav class="dfam" aria-label="Dunong sites"><style>.dfam{border-top:1px solid rgba(127,140,150,.28);padding:22px max(5vw,16px) 26px;font:14px/1.45 system-ui,sans-serif;color:inherit}.dfam-in{max-width:980px;margin:0 auto}.dfam-h{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.72}.dfam-h a{color:inherit;font-weight:700}.dfam ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.dfam li>*{display:block;height:100%;box-sizing:border-box;padding:10px 12px;border:1px solid rgba(127,140,150,.28);border-left:4px solid var(--dfc);border-radius:10px;color:inherit;text-decoration:none}.dfam a.dfam-c:hover,.dfam a.dfam-c:focus-visible{background:rgba(127,140,150,.10)}.dfam b{display:block;font-size:15px}.dfam b img{width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-right:7px}.dfam span{display:block;opacity:.75}.dfam em{font-style:normal;font-size:12px;opacity:.7}.dfam-fb{margin:12px 0 0;font-size:13.5px;opacity:.85}.dfam-fb a{color:inherit;font-weight:700}@media print{.dfam{display:none!important}}</style><div class="dfam-in"><p class="dfam-h">Bahagi ng <a href="https://dunong.org/">Dunong</a></p><ul><li style="--dfc:#ffb733"><a class="dfam-c" href="https://balita.dunong.org/"><b><img src="https://dunong.org/assets/strands/balita-128.png" alt="" width="20" height="20">Balitang Panalo</b><span>Good news para sa bawat Pilipino, araw-araw</span></a></li><li style="--dfc:#63cccb"><a class="dfam-c" href="https://basa.dunong.org/"><b><img src="https://dunong.org/assets/strands/basa-128.png" alt="" width="20" height="20">Dunong Basa</b><span>Bible-based reading practice para sa mga bata</span></a></li><li style="--dfc:#e3c786"><a class="dfam-c" href="https://agapay.dunong.org/"><b><img src="https://dunong.org/assets/strands/agapay-128.png" alt="" width="20" height="20">Dunong Agapay</b><span>Libreng tools para sa church, school at iba pang organization</span></a></li><li style="--dfc:#d9842f"><a class="dfam-c" href="https://damayan.dunong.org/"><b><img src="https://damayan.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Damayan</b><span>Tulong-tulong sa oras ng pangangailangan: Akay burol at abuloy page, at mga gabay</span></a></li><li style="--dfc:#2f7fd0"><a class="dfam-c" href="https://presyo.dunong.org/"><b><img src="https://presyo.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Dunong Presyo</b><span>Libreng tools sa presyo. Krudo: saan pinakamura ang gas ngayon</span><em>Nandito ka · Home ›</em></a></li><li style="--dfc:#8fcf6a"><a class="dfam-c" href="https://laro.dunong.org/"><b><img src="https://dunong.org/assets/strands/laro-128.png" alt="" width="20" height="20">Dunong Laro</b><span>Libreng Bible games para sa mga bata at kabataan</span></a></li><li style="--dfc:#d9684f"><a class="dfam-c" href="https://bantay.dunong.org/"><b><img src="https://dunong.org/assets/strands/bantay-128.png" alt="" width="20" height="20">Dunong Bantay</b><span>Libreng gabay laban sa scam para sa bawat Pilipino</span></a></li><li style="--dfc:#1b6b3a"><a class="dfam-c" href="https://asenso.dunong.org/"><b><img src="https://asenso.dunong.org/strand-128.png" alt="" width="20" height="20">Dunong Asenso</b><span>Libreng tools para sa negosyo, ipon at pera</span></a></li></ul><p class="dfam-fb">May mali o suggestion? <a href="https://dunong.org/feedback/?page=https%3A%2F%2Fpresyo.dunong.org%2Fkrudo%2F">Sabihin sa amin ›</a></p></div></nav><!-- /dunong-family -->
 <script src="/assets/config.js?v=d657d15a7a"></script>
-<script src="/assets/presyo.js?v=bc00a687ce"></script>
+<script src="/assets/presyo.js?v=e72b7fec20"></script>
+<script src="/assets/brands.js?v=d7ac43c5f3"></script>
+<script src="/assets/board.js?v=96b3eaa63d"></script>
 <script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script>
-<script src="/assets/map.js?v=bdda7a6ad1"></script>
-<script src="/assets/app.js?v=4cebac3fb9"></script>
+<script src="/assets/map.js?v=c2eb0c3f73"></script>
+<script src="/assets/app.js?v=3a3ddd337b"></script>
 </body>
 </html>

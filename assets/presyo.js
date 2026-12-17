@@ -56,7 +56,7 @@
   P.code = function () {
     try {
       var m = /[?&]r=([A-Za-z0-9_-]{6,40})/.exec(location.search);
-      if (m) { localStorage.setItem('presyo.code', m[1]); history.replaceState(null, '', location.pathname + location.hash); }
+      if (m) { localStorage.setItem('presyo.code', m[1]); var q = location.search.replace(/([?&])r=[^&]*&?/, '$1').replace(/[?&]$/, ''); history.replaceState(null, '', location.pathname + q + location.hash); }
       return localStorage.getItem('presyo.code') || '';
     } catch (e) { return ''; }
   };

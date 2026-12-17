@@ -8,6 +8,10 @@ on:
       city:
         description: 'City key, e.g. paranaque'
         default: 'paranaque'
+      areas_only:
+        description: 'Only add each station''s barangay to the existing list (for the leaderboard)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -22,9 +26,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Ask OpenStreetMap for the fuel stations
+        if: ${{ !inputs.areas_only }}
         env:
           CITY: ${{ inputs.city }}
         run: python3 tools/osm_stations.py "$CITY"
+      - name: Add each station's barangay
+        env:
+          CITY: ${{ inputs.city }}
+        run: python3 tools/osm_areas.py "$CITY"
       - name: Commit
         env:
           CITY: ${{ inputs.city }}
@@ -33,6 +42,6 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add data/stations
-            git commit -m "Station list for $CITY from OpenStreetMap"
+            git commit -m "Station list for $CITY from OpenStreetMap (with barangays)"
             git push
           fi

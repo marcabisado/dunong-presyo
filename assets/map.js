@@ -86,7 +86,8 @@
     }
     function popupHtml(it, fuel) {
       var s = it.s, rows = [];
-      P.FUELS.forEach(function (f) {
+      /* the station's own fuel names (Petron's XCS, Shell's V-Power Gasoline); grades without a report are left out */
+      (P.stationFuels ? P.stationFuels(s, true).map(function (f) { return [f.grade, f.name]; }) : P.FUELS).forEach(function (f) {
         var r = s.p && s.p[f[0]]; if (!r) return;
         rows.push('<tr' + (f[0] === fuel ? ' class="on"' : '') + '><td>' + P.esc(f[1]) + '</td><td class="n">' + P.peso(r.price) + '</td><td class="t">' + P.esc(P.ago(r.at)) + (r.held ? ' · hinihintay ang kumpirmasyon' : '') + '</td></tr>');
       });
@@ -97,7 +98,7 @@
       return '<div class="kpop"><b class="kpop-nm">' + P.esc(s.name) + '</b><div class="kpop-st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div>' +
         (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">Wala pang report sa station na ito.</p>') + note + doe +
         (opt.canReport ? '<div class="kpop-acts"><button class="btn sm" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' : '<div class="kpop-acts">') +
-        '<a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">Daan papunta</a></div></div>';
+        '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">Daan papunta</a></div></div>';
     }
 
     /* items: [{s, r, kind: 'top'|'ok'|'weak'|'none', rank, doe, old}] for the chosen fuel */
