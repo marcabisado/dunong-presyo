@@ -142,9 +142,12 @@
     sheetText();
     document.addEventListener('presyo:lang', sheetText);
     function sheetOn() { return !sheet.hidden; }
+    /* the station whose card is open gets a dark ring and comes to the front, so it is easy to find on the map */
+    function mark(on) { if (cur && cur._icon) cur._icon.classList.toggle('ksel', on); }
     function show(m) {
       if (!m || !m.khtml) return;
-      cur = m;
+      mark(false);
+      cur = m; mark(true);
       if (PHONE.matches) {
         if (map.hasLayer(pop)) map.closePopup(pop);
         sheetBody.innerHTML = m.khtml;
@@ -173,8 +176,8 @@
       sheet.hidden = true; stage.classList.remove('sheet-on'); sheetBody.innerHTML = '';
       if (back) cur._icon.focus({ preventScroll: true });
     }
-    function hide() { hideSheet(); if (map.hasLayer(pop)) map.closePopup(pop); cur = null; }
-    pop.on('remove', function () { if (!sheetOn()) cur = null; });
+    function hide() { hideSheet(); if (map.hasLayer(pop)) map.closePopup(pop); mark(false); cur = null; }
+    pop.on('remove', function () { if (!sheetOn()) { mark(false); cur = null; } });
     sheetX.addEventListener('click', hide);
     sheet.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); hide(); } });
     map.on('click', function () { if (sheetOn()) hide(); });
@@ -206,6 +209,7 @@
       });
       Object.keys(marks).forEach(function (id) { if (!seen[id]) { if (cur === marks[id]) hide(); layer.removeLayer(marks[id]); delete marks[id]; } });
       /* new prices or another language: the open card is redrawn in place */
+      mark(true);
       if (cur) { if (sheetOn()) sheetBody.innerHTML = cur.khtml; else if (map.hasLayer(pop)) pop.setContent(cur.khtml).setLatLng(cur.getLatLng()); }
       if (fitted !== cityKey) {
         var pts = items.filter(function (it) { return it.s.lat != null; }).map(function (it) { return [it.s.lat, it.s.lng]; });

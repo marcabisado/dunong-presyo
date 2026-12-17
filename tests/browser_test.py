@@ -230,6 +230,7 @@ with sync_playwright() as pw:
                 check(tag + ': price card opens as a short card, not a pop-up', pg.locator('#kmap .leaflet-popup').count() == 0)
                 check(tag + ': card covers at most half the map', m['sheetH'] <= m['mapH'] * 0.5 + 1, m)
                 check(tag + ': tapped station stays in sight above the card', pb and pb['y'] >= m['mapTop'] - 1 and pb['y'] + pb['height'] <= m['sheetTop'] + 1 and m['mapL'] <= pb['x'] and pb['x'] + pb['width'] <= m['mapR'], (pb, m))
+                check(tag + ': tapped station is marked on the map', pg.locator('#kmap .leaflet-marker-icon.ksel').count() == 1)
                 check(tag + ': card buttons fit inside the card', m['actsFit'], m)
                 check(tag + ': page does not scroll sideways', not m['wide'], m)
                 txt = pg.locator('#kmap .kmap-sheet .kpop').inner_text()
@@ -243,7 +244,7 @@ with sync_playwright() as pw:
                     pg.screenshot(path='%s/phone-card-page-%s.png' % (OUT, tag))
                 # × closes it; a tap on the map closes it too
                 pg.locator('#kmap .kmap-sheet-x').tap(); pg.wait_for_timeout(200)
-                check(tag + ': × closes the card', pg.locator('#kmap .kmap-sheet:not([hidden])').count() == 0)
+                check(tag + ': × closes the card', pg.locator('#kmap .kmap-sheet:not([hidden])').count() == 0 and pg.locator('#kmap .ksel').count() == 0)
                 pin.tap(); pg.wait_for_selector('#kmap .kmap-sheet:not([hidden])', timeout=5000)
                 # an empty spot on the map (no pin, no button) above the card
                 spot = pg.evaluate("""() => {

@@ -83,6 +83,8 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
 .kmap .kpop .btn.line{border-color:#13233a}
 /* phones: the price card is a short sheet along the bottom of the map (assets/map.js), not a pop-up that covers it */
 .kmap-stage{position:relative}
+.leaflet-marker-icon.ksel{z-index:9999!important}.ksel .kpin{box-shadow:0 0 0 3px #13233a,0 3px 10px rgba(0,0,0,.45)}
+.kmap-map.lo .ksel .kpin{width:22px;height:22px;box-shadow:0 0 0 3px #13233a,0 0 0 6px #fff}
 @media(max-width:640px){.kmap-map{height:clamp(340px,62vh,560px);height:clamp(340px,62svh,560px)}}
 .kmap-sheet{position:absolute;left:0;right:0;bottom:0;z-index:1000;max-height:min(46%,300px);display:flex;flex-direction:column;background:#fff;color:#13233a;border-radius:16px 16px 15px 15px;box-shadow:0 -3px 14px rgba(0,0,0,.28);font:15px/1.35 Outfit,system-ui,sans-serif;color-scheme:light}
 .kmap-sheet[hidden]{display:none}
@@ -267,7 +269,7 @@ dialog#dlg-board{max-width:min(94vw,560px)}
 <script src="/assets/brands.js?v=d7ac43c5f3"></script>
 <script src="/assets/board.js?v=d57db69c43"></script>
 <script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script>
-<script src="/assets/map.js?v=007823ab9e"></script>
+<script src="/assets/map.js?v=0c9da39c04"></script>
 <script src="/assets/app.js?v=5a8af67a0e"></script>
 <script src="/assets/promos.js?v=b1a46553e5"></script>
 </body>
