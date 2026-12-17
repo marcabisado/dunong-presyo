@@ -123,11 +123,69 @@
         '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">' + P.t('Daan papunta', 'Directions') + '</a></div></div>';
     }
 
+    /* ---------- the station's price card ----------
+       Wide screens: a pop-up over the pin. Phones: a short card along the bottom of the map (at most about half of it,
+       scrolls inside when long), and the map moves so the tapped station stays in sight above it.
+       Closes with ×, a tap on the map, or Esc. */
+    var PHONE = window.matchMedia ? window.matchMedia('(max-width: 640px)') : { matches: false };
+    var pop = L.popup({ maxWidth: 300, minWidth: 220, offset: [0, -30], autoPanPaddingTopLeft: [16, 64], autoPanPaddingBottomRight: [16, 16] });
+    var cur = null;
+    var stage = el.parentNode.classList.contains('kmap-stage') ? el.parentNode : el;
+    var sheet = L.DomUtil.create('div', 'kmap-sheet', stage === el ? box : stage);
+    sheet.hidden = true; sheet.tabIndex = -1; sheet.setAttribute('role', 'dialog');
+    sheet.innerHTML = '<button type="button" class="kmap-sheet-x" data-sheet-x>×</button><div class="kmap-sheet-in"></div>';
+    var sheetBody = sheet.querySelector('.kmap-sheet-in'), sheetX = sheet.querySelector('[data-sheet-x]');
+    function sheetText() {
+      sheetX.setAttribute('aria-label', P.t('Isara', 'Close'));
+      sheet.setAttribute('aria-label', P.t('Presyo sa station', 'Station prices'));
+    }
+    sheetText();
+    document.addEventListener('presyo:lang', sheetText);
+    function sheetOn() { return !sheet.hidden; }
+    function show(m) {
+      if (!m || !m.khtml) return;
+      cur = m;
+      if (PHONE.matches) {
+        if (map.hasLayer(pop)) map.closePopup(pop);
+        sheetBody.innerHTML = m.khtml;
+        sheet.hidden = false; stage.classList.add('sheet-on');
+        sheetBody.scrollTop = 0;
+        keepInView(m);
+        if (document.activeElement && m._icon && document.activeElement === m._icon) sheet.focus({ preventScroll: true });
+      } else {
+        hideSheet();
+        pop.setLatLng(m.getLatLng()).setContent(m.khtml).openOn(map);
+      }
+    }
+    /* move the map only when the station would sit under the card or off the edge */
+    function keepInView(m) {
+      if (!m || !sheetOn()) return;
+      var size = map.getSize(), free = size.y - sheet.offsetHeight, p = map.latLngToContainerPoint(m.getLatLng());
+      /* the pin's price label sits about 30 px above its point */
+      var top = p.y - 34, ok = top >= 8 && p.y <= free - 8 && p.x >= 50 && p.x <= size.x - 50;
+      if (ok) return;
+      var want = L.point(size.x / 2, Math.max(free / 2 + 15, 44));
+      map.panBy(p.subtract(want), { animate: true, duration: 0.3 });
+    }
+    function hideSheet() {
+      if (!sheetOn()) return;
+      var back = sheet.contains(document.activeElement) && cur && cur._icon;
+      sheet.hidden = true; stage.classList.remove('sheet-on'); sheetBody.innerHTML = '';
+      if (back) cur._icon.focus({ preventScroll: true });
+    }
+    function hide() { hideSheet(); if (map.hasLayer(pop)) map.closePopup(pop); cur = null; }
+    pop.on('remove', function () { if (!sheetOn()) cur = null; });
+    sheetX.addEventListener('click', hide);
+    sheet.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); hide(); } });
+    map.on('click', function () { if (sheetOn()) hide(); });
+    /* turning the phone or resizing the window across the line closes the card, so it never shows in the wrong form */
+    if (PHONE.addEventListener) PHONE.addEventListener('change', hide);
+
     /* items: [{s, r, kind: 'top'|'ok'|'est'|'weak'|'none', rank, doe, old, cmp}] for the chosen fuel; est = older report moved by the week's announced change;
        cmp = {d, avg, tone: 'lo'|'mid'|'hi'} against this week's average, or null for prices that aren't compared */
     function update(items, fuel, cityKey) {
       opt.canReport = !!opt.reportOn();
-      var seen = {}, open = null;
+      var seen = {};
       items.forEach(function (it) {
         var s = it.s; if (s.lat == null || s.lng == null) return;
         seen[s.id] = 1;
@@ -138,16 +196,17 @@
         var m = marks[s.id];
         if (!m) {
           m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);
-          m.bindPopup('', { maxWidth: 300, minWidth: 220, autoPanPaddingTopLeft: [16, 64], autoPanPaddingBottomRight: [16, 16] });
+          m.kid = s.id;
+          m.on('click', function () { show(this); });
         } else {
-          if (m.isPopupOpen()) open = m;
           m.setLatLng([s.lat, s.lng]); m.setIcon(icon); m.setZIndexOffset(z);
           if (m._icon) { m._icon.title = title; }
         }
-        m.setPopupContent(popupHtml(it, fuel));
+        m.khtml = popupHtml(it, fuel);
       });
-      Object.keys(marks).forEach(function (id) { if (!seen[id]) { layer.removeLayer(marks[id]); delete marks[id]; } });
-      if (open) open.openPopup();
+      Object.keys(marks).forEach(function (id) { if (!seen[id]) { if (cur === marks[id]) hide(); layer.removeLayer(marks[id]); delete marks[id]; } });
+      /* new prices or another language: the open card is redrawn in place */
+      if (cur) { if (sheetOn()) sheetBody.innerHTML = cur.khtml; else if (map.hasLayer(pop)) pop.setContent(cur.khtml).setLatLng(cur.getLatLng()); }
       if (fitted !== cityKey) {
         var pts = items.filter(function (it) { return it.s.lat != null; }).map(function (it) { return [it.s.lat, it.s.lng]; });
         if (pts.length) { map.fitBounds(pts, { padding: [24, 24], maxZoom: 15 }); fitted = cityKey; }
@@ -157,10 +216,10 @@
       var m = marks[id]; if (!m) return false;
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       map.setView(m.getLatLng(), Math.max(map.getZoom(), 16));
-      setTimeout(function () { m.openPopup(); }, 250);
+      setTimeout(function () { show(m); }, 250);
       return true;
     }
-    function resize() { map.invalidateSize(); }
+    function resize() { map.invalidateSize(); if (sheetOn()) keepInView(cur); }
     return { update: update, focus: focus, resize: resize, map: map, setMode: setMode, hasSat: !!sat };
   }
 

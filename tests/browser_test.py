@@ -82,15 +82,18 @@ with sync_playwright() as pw:
         pg.locator('#kmap').screenshot(path='%s/map-%s.png' % (OUT, name))
         # "Sa mapa" on a reported station zooms in and opens its pin
         pg.locator('#board [data-map]').first.click()
-        pg.wait_for_selector('#kmap .leaflet-popup .kpop', timeout=8000)
-        pop = pg.locator('#kmap .leaflet-popup .kpop').inner_text()
+        # phones get a short card along the bottom of the map; wider screens a pop-up over the pin
+        card = '#kmap .kmap-sheet .kpop' if name == 'phone' else '#kmap .leaflet-popup .kpop'
+        pg.wait_for_selector(card, timeout=8000)
+        pop = pg.locator(card).inner_text()
         check(name + ': pin shows the station and its price', '₱' in pop and 'Daan papunta' in pop, pop)
         check(name + ': pin says how its price compares with the average', 'average' in pop, pop)
-        check(name + ': pin shows the brand tag and the branch', pg.locator('#kmap .leaflet-popup .kpop .sbrand').count() == 1 and pg.locator('#kmap .leaflet-popup .kpop .sbranch').count() == 1, pop)
+        check(name + ': pin shows the brand tag and the branch', pg.locator(card + ' .sbrand').count() == 1 and pg.locator(card + ' .sbranch').count() == 1, pop)
+        check(name + ': the price card has the right form for the screen', pg.locator('#kmap .leaflet-popup').count() == (0 if name == 'phone' else 1) and pg.locator('#kmap .kmap-sheet:not([hidden])').count() == (1 if name == 'phone' else 0))
         check(name + ': zoomed-in pins show prices', pg.locator('#kmap .kmap-map.lo').count() == 0)
         pg.wait_for_timeout(600)
         pg.locator('#kmap').screenshot(path='%s/map-pin-%s.png' % (OUT, name))
-        pg.locator('#kmap .leaflet-popup [data-rep]').click()
+        pg.locator(card + ' [data-rep]').click()
         check(name + ': I-report from the map opens the form', pg.locator('#dlg-report[open]').count() == 1 and pg.locator('#rp-chosen').is_visible())
         pg.keyboard.press('Escape')
 
@@ -187,6 +190,72 @@ with sync_playwright() as pw:
             check('add-station dialog opens', pg.locator('#dlg-add[open]').count() == 1)
             pg.keyboard.press('Escape')
         ctx.close()
+
+    # the station price card on phones: a short card along the bottom of the map, never covering most of it,
+    # with the tapped station still in sight above it; checked at common phone widths, light and dark, Tagalog and English
+    PHONE_JS = """() => {
+      const map = document.querySelector('#kmap .kmap-map').getBoundingClientRect();
+      const sh = document.querySelector('#kmap .kmap-sheet');
+      const box = sh.getBoundingClientRect(), inner = sh.querySelector('.kmap-sheet-in');
+      const acts = sh.querySelector('.kpop-acts');
+      return {mapH: map.height, mapTop: map.top, mapL: map.left, mapR: map.right, sheetH: box.height, sheetTop: box.top,
+              scrolls: inner.scrollHeight > inner.clientHeight + 1, actsFit: !acts || acts.scrollWidth <= acts.clientWidth + 1,
+              wide: document.documentElement.scrollWidth > window.innerWidth + 1};
+    }"""
+    for w, h in ((360, 740), (390, 844), (414, 896)):
+        for scheme in ('light', 'dark'):
+            for lang in ('tl', 'en'):
+                tag = '%d-%s-%s' % (w, scheme, lang)
+                ctx = br.new_context(viewport={'width': w, 'height': h}, locale='fil-PH', timezone_id='Asia/Manila', color_scheme=scheme, has_touch=True, is_mobile=True)
+                local_only(ctx)
+                ctx.add_init_script("try{localStorage.setItem('presyo.lang','%s')}catch(e){}" % lang)
+                pg = ctx.new_page(); watch(pg, 'phone-card-' + tag)
+                pg.goto(SITE + '/krudo/', wait_until='networkidle')
+                pg.wait_for_selector('#kmap:not([hidden]) .kpin', timeout=15000)
+                pg.locator('#kmap').scroll_into_view_if_needed(); pg.wait_for_timeout(400)
+                # tap the pin lowest on the map: the one most likely to end up under the card
+                pins = pg.locator('#kmap .leaflet-marker-icon')
+                mb = pg.locator('#kmap .kmap-map').bounding_box()
+                best, by = None, -1
+                for i in range(pins.count()):
+                    b = pins.nth(i).locator('.kpin').bounding_box()
+                    if b and b['y'] > mb['y'] + 60 and b['y'] + b['height'] < mb['y'] + mb['height'] - 30 and mb['x'] + 30 < b['x'] + b['width'] / 2 < mb['x'] + mb['width'] - 30 and b['y'] > by:
+                        best, by = i, b['y']
+                if best is None:
+                    check(tag + ': a pin to tap on the map', False); ctx.close(); continue
+                pin = pins.nth(best).locator('.kpin')
+                pin.tap(); pg.wait_for_selector('#kmap .kmap-sheet:not([hidden]) .kpop', timeout=8000); pg.wait_for_timeout(700)
+                m = pg.evaluate(PHONE_JS)
+                pb = pin.bounding_box()
+                check(tag + ': price card opens as a short card, not a pop-up', pg.locator('#kmap .leaflet-popup').count() == 0)
+                check(tag + ': card covers at most half the map', m['sheetH'] <= m['mapH'] * 0.5 + 1, m)
+                check(tag + ': tapped station stays in sight above the card', pb and pb['y'] >= m['mapTop'] - 1 and pb['y'] + pb['height'] <= m['sheetTop'] + 1 and m['mapL'] <= pb['x'] and pb['x'] + pb['width'] <= m['mapR'], (pb, m))
+                check(tag + ': card buttons fit on one line', m['actsFit'], m)
+                check(tag + ': page does not scroll sideways', not m['wide'], m)
+                txt = pg.locator('#kmap .kmap-sheet .kpop').inner_text()
+                check(tag + ': card is in the chosen language', ('Directions' in txt) if lang == 'en' else ('Daan papunta' in txt), txt[:200])
+                if m['scrolls']:
+                    pg.locator('#kmap .kmap-sheet-in').evaluate('e => e.scrollTop = e.scrollHeight')
+                    check(tag + ': long card scrolls inside to its buttons', pg.locator('#kmap .kmap-sheet [data-pb]').is_visible())
+                    pg.locator('#kmap .kmap-sheet-in').evaluate('e => e.scrollTop = 0')
+                pg.locator('#kmap').screenshot(path='%s/phone-card-%s.png' % (OUT, tag))
+                if w == 390 and scheme == 'light' and lang == 'tl':
+                    pg.screenshot(path='%s/phone-card-page-%s.png' % (OUT, tag))
+                # × closes it; a tap on the map closes it too
+                pg.locator('#kmap .kmap-sheet-x').tap(); pg.wait_for_timeout(200)
+                check(tag + ': × closes the card', pg.locator('#kmap .kmap-sheet:not([hidden])').count() == 0)
+                pin.tap(); pg.wait_for_selector('#kmap .kmap-sheet:not([hidden])', timeout=5000)
+                # an empty spot on the map (no pin, no button) above the card
+                spot = pg.evaluate("""() => {
+                  const r = document.querySelector('#kmap .kmap-map').getBoundingClientRect(), top = document.querySelector('#kmap .kmap-sheet').getBoundingClientRect().top;
+                  for (let y = r.top + 60; y < top - 10; y += 12) for (let x = r.left + 60; x < r.right - 20; x += 12) {
+                    const e = document.elementFromPoint(x, y);
+                    if (e && e.closest('#kmap .leaflet-container') && !e.closest('.leaflet-marker-icon, .leaflet-control, .leaflet-interactive')) return [x, y];
+                  }
+                  return null; }""")
+                if spot: pg.mouse.click(spot[0], spot[1]); pg.wait_for_timeout(300)
+                check(tag + ': a tap on the map closes the card', pg.locator('#kmap .kmap-sheet:not([hidden])').count() == 0)
+                ctx.close()
 
     # with an Esri key the Satellite button shows and switches the map to imagery tiles
     seen = []
