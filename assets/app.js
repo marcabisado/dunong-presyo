@@ -1,4 +1,4 @@
-/* Dunong Presyo home page. Made by Dunong (https://dunong.org). */
+/* Krudo, the gas price app of Dunong Presyo (presyo.dunong.org/krudo/). Made by Dunong (https://dunong.org). */
 (function () {
   var P = window.Py, C = window.PRESYO, $ = function (id) { return document.getElementById(id); };
   var DAY = 86400e3, FRESH_DAYS = 7, REFRESH = 60e3;

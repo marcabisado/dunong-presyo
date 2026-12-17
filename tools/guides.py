@@ -50,9 +50,9 @@ dict(slug='paano-basahin-doe-price-monitoring', updated='2026-12-16', icon='📋
 <li><b>"-" sa isang brand.</b> Walang paliwanag ang PDF para dito. Sa pagbasa namin, walang naitalang presyo para sa brand o produktong iyon sa lungsod na iyon, halimbawa walang station ng brand na na-monitor doon. Huwag itong basahing zero o libre.</li>
 </ul>
 
-<h2>Bakit "last week" ang datos, at paano ito pinupunan ng Presyo</h2>
+<h2>Bakit "last week" ang datos, at paano ito pinupunan ng Krudo</h2>
 <p>Karaniwang nagbabago ang presyo tuwing <b>Martes</b>. Kinukuha ng DOE ang datos sa unang mga araw ng linggo, at saka inilalathala ang PDF. Kaya pagdating ng susunod na Martes, puwedeng may bagong adjustment na. Halimbawa, ayon sa ulat ng GMA News, may rollback noong <b>Martes, Disyembre 15, 2026</b>, kaya ang numero sa file ng Disyembre 8 hanggang 14 ay bago pa ang rollback na iyon.</p>
-<p>Dahil dito, sa Dunong Presyo, <b>may label na linggo</b> ang bawat numerong galing sa DOE, para alam mo kung gaano na ito katagal. Pinupunan ito ng <b>ulat ng kapwa drivers at riders</b>: presyong nakita nila mismo sa pump, may oras kung kailan ini-report. Kapag mas bago ang driver report kaysa sa DOE file, mas malapit iyon sa presyo ngayon. <a href="/">Tingnan ang presyo sa Parañaque</a>, o basahin kung <a href="/guides/kailan-nagbabago-ang-presyo-ng-gas/">kailan nagbabago ang presyo</a> at ang <a href="/guides/lingguhang-presyo-ng-gas-sa-metro-manila/">lingguhang trend sa Metro Manila</a>.</p>
+<p>Dahil dito, sa Krudo ng Dunong Presyo, <b>may label na linggo</b> ang bawat numerong galing sa DOE, para alam mo kung gaano na ito katagal. Pinupunan ito ng <b>ulat ng kapwa drivers at riders</b>: presyong nakita nila mismo sa pump, may oras kung kailan ini-report. Kapag mas bago ang driver report kaysa sa DOE file, mas malapit iyon sa presyo ngayon. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>, o basahin kung <a href="/guides/kailan-nagbabago-ang-presyo-ng-gas/">kailan nagbabago ang presyo</a> at ang <a href="/guides/lingguhang-presyo-ng-gas-sa-metro-manila/">lingguhang trend sa Metro Manila</a>.</p>
 <p class="note">Batay sa NCR price monitoring file ng DOE para sa linggo ng Disyembre 8 hanggang 14, 2026, sa PCC Discussion Paper No. 01 (2021) at sa RA 8479, as of December 2026. Para sa pinakabagong numero, tingnan ang opisyal na NCR pump prices page ng DOE.</p>
 ''',
  sources=[
@@ -102,7 +102,7 @@ dict(slug='bakit-magkakaiba-ang-presyo-ng-gas', updated='2026-12-16', icon='🏷
 
 <h2>Ano ang puwede mong gawin</h2>
 <ol>
-<li><b>Ikumpara bago mag-refill.</b> <a href="/">Tingnan ang presyo sa Parañaque</a> at ibang lungsod sa Dunong Presyo.</li>
+<li><b>Ikumpara bago mag-refill.</b> <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a> at ibang lungsod.</li>
 <li><b>Huwag agad isiping daya ang mura.</b> Madalas, kompetisyon lang iyon.</li>
 <li><b>Bantayan ang pump.</b> Siguraduhing naka-zero bago magsimula at humingi ng resibo.</li>
 <li>Basahin ang <a href="/guides/paano-basahin-doe-price-monitoring/">gabay sa DOE price monitoring</a> para maintindihan ang range at common price.</li>
@@ -157,7 +157,7 @@ dict(slug='kailan-nagbabago-ang-presyo-ng-gas', updated='2026-12-16', icon='📅
 <li><b>Kung rollback,</b> kung kaya pa ng tangke, hintayin ang Martes ng umaga.</li>
 <li><b>Kung staggered,</b> mas mura ang unang araw kaysa sa huling araw ng hike.</li>
 <li><b>Huwag mag-imbak ng gasolina sa galon o bote sa bahay</b> para lang tumiyempo. Delikado ito at maliit lang ang matitipid.</li>
-<li><b>Ikumpara pa rin ang stations.</b> Kadalasan, mas malaki ang agwat ng presyo sa pagitan ng stations kaysa sa lingguhang adjustment. <a href="/">Tingnan ang presyo sa Parañaque</a>.</li>
+<li><b>Ikumpara pa rin ang stations.</b> Kadalasan, mas malaki ang agwat ng presyo sa pagitan ng stations kaysa sa lingguhang adjustment. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>.</li>
 </ol>
 <p>Para sa mas mahabang tingin, basahin ang <a href="/guides/lingguhang-presyo-ng-gas-sa-metro-manila/">lingguhang presyo ng gas sa Metro Manila</a>.</p>
 <p class="note">Batay sa ulat ng PNA, sa pahina ng DOE (Hunyo 2025), sa RA 8479 at RA 12316, at sa mga ulat ng GMA News at ABS-CBN News na may petsa, as of December 2026. Tingnan ang DOE at ang advisory ng bawat kumpanya para sa pinakabagong adjustment.</p>
@@ -214,7 +214,7 @@ dict(slug='ron-91-95-97-alin-ang-para-sa-sasakyan-mo', updated='2026-12-16', ico
 <li>Basahin ang manual o label ng tangke.</li>
 <li>Gamitin ang minimum na RON na itinakda. Huwag bumaba dito.</li>
 <li>Kung may knock o ping kahit tama ang RON, ipa-check sa mekaniko.</li>
-<li>Ikumpara ang presyo ng parehong grade sa iba't ibang station. <a href="/">Tingnan ang presyo sa Parañaque</a>.</li>
+<li>Ikumpara ang presyo ng parehong grade sa iba't ibang station. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>.</li>
 <li>Para sa diesel, basahin ang <a href="/guides/diesel-vs-diesel-plus/">Diesel vs Diesel Plus</a>.</li>
 </ol>
 <p class="note">Batay sa fueleconomy.gov (US DOE at EPA), sa online owner's manual ng Mazda, sa fuel quality standards ng DOE at sa opisyal na product pages ng Petron at Caltex, as of December 2026. Laging sundin ang manual ng sasakyan mo at tingnan ang opisyal na pahina ng brand.</p>
@@ -266,7 +266,7 @@ dict(slug='diesel-vs-diesel-plus', updated='2026-12-16', icon='🛻',
 <h2>Paalala sa pagpili</h2>
 <ol>
 <li>Sundin ang manual ng sasakyan.</li>
-<li>Ikumpara ang presyo ng Diesel at Diesel Plus sa parehong station at sa ibang station. <a href="/">Tingnan ang presyo sa Parañaque</a>.</li>
+<li>Ikumpara ang presyo ng Diesel at Diesel Plus sa parehong station at sa ibang station. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>.</li>
 <li>Para sa gasolina, basahin ang <a href="/guides/ron-91-95-97-alin-ang-para-sa-sasakyan-mo/">gabay sa RON</a>. Para sa tipid tips, basahin ang <a href="/guides/tipid-sa-gas-para-sa-drivers-at-riders/">tipid sa gas</a>.</li>
 </ol>
 <p class="note">Batay sa DOE circulars sa Euro 4 at biodiesel, sa RA 9367, sa opisyal na product pages ng Petron at Caltex, at sa mga ulat ng balita na may petsa, as of December 2026. Tingnan ang DOE para sa kasalukuyang biodiesel blend at fuel standards.</p>
@@ -332,7 +332,7 @@ dict(slug='tipid-sa-gas-para-sa-drivers-at-riders', updated='2026-12-16', icon='
 <li>Ayon sa DOE, kadalasang pinakamatipid ang bilis na mga 75 hanggang 90 kph, o ilalim ng 3,000 rpm.</li>
 <li>Gamitin nang matipid ang aircon. Sa mataas na bilis, isara ang bintana.</li>
 <li>Pagkatapos i-start sa umaga, umandar na agad nang dahan-dahan. Sayang ang mahabang pag-iinit habang naka-idle.</li>
-<li>Ikumpara ang presyo bago mag-refill. <a href="/">Tingnan ang presyo sa Parañaque</a>.</li>
+<li>Ikumpara ang presyo bago mag-refill. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>.</li>
 </ul>
 
 <h2>Katiwala ng biyaya: tipid bilang pananampalataya</h2>
@@ -406,7 +406,7 @@ dict(slug='fuel-subsidy-para-sa-puv-drivers', updated='2026-12-16', icon='🚌',
 <li><b>DOE field offices</b> sa Luzon, Visayas at Mindanao, nakalista sa website ng DOE.</li>
 <li><b>LTFRB</b> para sa tanong tungkol sa franchise, listahan ng benepisyaryo at cash subsidy. Gamitin lang ang opisyal nilang page o office.</li>
 </ul>
-<p>Para sa iba pang paraan ng pagtitipid, basahin ang <a href="/guides/tipid-sa-gas-para-sa-drivers-at-riders/">tipid sa gas para sa drivers at riders</a>, at <a href="/">tingnan ang presyo sa Parañaque</a>.</p>
+<p>Para sa iba pang paraan ng pagtitipid, basahin ang <a href="/guides/tipid-sa-gas-para-sa-drivers-at-riders/">tipid sa gas para sa drivers at riders</a>, at <a href="/krudo/">tingnan sa Krudo ang presyo sa Parañaque</a>.</p>
 <p class="note">Batay sa pahina ng DOE (Hunyo 2025), sa DOE contact page, sa anunsiyo ng DA, at sa mga ulat ng Inquirer, GMA News, Manila Bulletin, Philstar, TopGear at Daily Tribune na may petsa, as of December 2026. Kumpirmahin muna sa LTFRB at DOE bago mag-claim, dahil maaaring nagbago na ang halaga o tuntunin.</p>
 ''',
  sources=[
@@ -464,7 +464,7 @@ dict(slug='lingguhang-presyo-ng-gas-sa-metro-manila', updated='2026-12-16', icon
 <h2>Paano gamitin ang trend</h2>
 <ol>
 <li>Tingnan kung pataas o pababa ang linya nitong huling mga linggo.</li>
-<li>Kung malapad ang range, maghanap ng mas murang station. <a href="/">Tingnan ang presyo sa Parañaque</a>.</li>
+<li>Kung malapad ang range, maghanap ng mas murang station. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>.</li>
 <li>Basahin ang <a href="/guides/paano-basahin-doe-price-monitoring/">gabay sa DOE price monitoring</a> para sa detalye ng bawat lungsod at brand.</li>
 </ol>
 <p class="note">Batay sa lingguhang NCR price monitoring ng DOE simula Disyembre 8 hanggang 14, 2026, sa PCC Discussion Paper No. 01 (2021), sa RA 7581, RA 10623 at RA 12316, at sa advisory ng DOE, as of December 2026. Tingnan ang opisyal na NCR pump prices page ng DOE para sa pinakabagong file.</p>

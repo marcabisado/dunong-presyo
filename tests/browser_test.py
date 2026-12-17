@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Browser test of the Presyo pages, run after tests/api_test.py (which loads the station list).
+"""Browser test of the Dunong Presyo pages (the home page and Krudo), run after tests/api_test.py (which loads the station list).
 Usage: python3 tests/browser_test.py OUTDIR [API] [SITE]
 Serves nothing itself: expects the Worker at API and the site at SITE, as in .github/workflows/test.yml.
 Points the page at the local Worker by swapping assets/config.js, then checks:
-the DOE table, the station board, a price report from a new phone, the guides, 404, the promise page
+the Dunong Presyo home page, Krudo's DOE table, the station board, a price report from a new phone,
+an old reporter link forwarding to Krudo, the guides, 404, the promise page
 and the moderator page. Saves screenshots to OUTDIR and fails on any page error."""
 import os, sys, json
 from playwright.sync_api import sync_playwright
@@ -41,7 +42,8 @@ with sync_playwright() as pw:
         ctx = br.new_context(viewport=vp, locale='fil-PH', timezone_id='Asia/Manila')
         local_only(ctx)
         pg = ctx.new_page(); watch(pg, 'home-' + name)
-        pg.goto(SITE + '/', wait_until='networkidle')
+        pg.goto(SITE + '/krudo/', wait_until='networkidle')
+        check(name + ': Krudo title', pg.title().startswith('Krudo'), pg.title())
         rows = pg.locator('#doe tbody tr').count()
         check(name + ': DOE table has brand rows', rows >= 4, rows)
         check(name + ': DOE source line shown', 'Department of Energy' in pg.locator('#doe-src').inner_text())
@@ -49,7 +51,7 @@ with sync_playwright() as pw:
         check(name + ': station board filled', pg.locator('#board li').count() >= 1)
         check(name + ': report button shown', pg.locator('#btn-report').is_visible())
         check(name + ': guide links listed', pg.locator('a[href*="/guides/"]').count() >= 8)
-        pg.screenshot(path='%s/home-%s.png' % (OUT, name), full_page=True)
+        pg.screenshot(path='%s/krudo-%s.png' % (OUT, name), full_page=True)
 
         if name == 'phone':
             # switch fuel and check the table follows
@@ -86,6 +88,16 @@ with sync_playwright() as pw:
     ctx = br.new_context(viewport={'width': 390, 'height': 844})
     local_only(ctx)
     pg = ctx.new_page(); watch(pg, 'pages')
+    r = pg.goto(SITE + '/', wait_until='networkidle')
+    check('Dunong Presyo home loads', r.status == 200 and 'Dunong Presyo' in pg.title(), pg.title())
+    check('home links to Krudo', pg.locator('a#app-krudo[href="/krudo/"]').count() == 1)
+    check('home lists the guides', pg.locator('main a[href^="/guides/"]').count() >= 8)
+    pg.screenshot(path='%s/home.png' % OUT, full_page=True)
+    pg.click('#app-krudo'); pg.wait_for_load_state('networkidle')
+    check('Krudo opens from the home page', pg.url.rstrip('/').endswith('/krudo'), pg.url)
+    pg.goto(SITE + '/?r=testcode123', wait_until='networkidle')
+    check('old reporter link forwards to Krudo', '/krudo/' in pg.url and pg.evaluate("localStorage.getItem('presyo.code')") == 'testcode123', pg.url)
+    pg.evaluate("localStorage.removeItem('presyo.code')")
     pg.goto(SITE + '/guides/', wait_until='networkidle')
     links = pg.eval_on_selector_all('main a[href*="/guides/"]', 'as => [...new Set(as.map(a => a.getAttribute("href")))]')
     check('guides index lists 8 guides', len([l for l in links if l.rstrip('/') not in ('/guides', '')]) >= 8, links)

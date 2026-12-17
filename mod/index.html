@@ -3,13 +3,13 @@
 <html lang="fil">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Moderator · Dunong Presyo</title><meta name="robots" content="noindex,nofollow">
+<title>Moderator · Krudo · Dunong Presyo</title><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/presyo.css">
 <style>.it{padding:12px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}.it .actions{margin-top:6px}.it img{max-width:220px;border-radius:8px;display:block;margin-top:6px}.kv{color:var(--soft);font-size:14px}</style>
 </head>
 <body>
-<header class="hero"><div class="hero-in"><small>Dunong Presyo</small><h1>Moderator</h1><p>Mga report na hinihintay, flagged, bagong stations at reporter codes.</p></div></header>
+<header class="hero"><div class="hero-in"><small>Krudo · Dunong Presyo</small><h1>Moderator</h1><p>Mga report na hinihintay, flagged, bagong stations at reporter codes.</p></div></header>
 <main class="wrap">
  <form class="card" id="login"><label class="f"><span>Moderator key</span><input class="in" id="key" type="password" autocomplete="current-password"></label><div class="actions"><button class="btn">Buksan</button></div><p class="err" id="lerr"></p></form>
  <div id="app" hidden>
@@ -46,7 +46,7 @@
         return '<div class="it"><b>' + P.esc(s.name) + '</b> <span class="kv">' + P.esc([s.brand, s.street, s.city].join(' · ')) + (s.note ? ' · ' + P.esc(s.note) : '') + ' · ' + when(s.created) + '</span><div class="row" style="margin-top:6px"><input class="in" data-lat="' + P.esc(s.id) + '" placeholder="lat (opsyonal)" size="10"><input class="in" data-lng="' + P.esc(s.id) + '" placeholder="lng" size="10"></div><div class="actions"><button class="btn sm" data-s="' + P.esc(s.id) + '" data-a="approve">Idagdag</button><button class="btn sm red" data-s="' + P.esc(s.id) + '" data-a="delete">Burahin</button></div></div>';
       }).join('') || '<p class="muted">Wala.</p>';
       $('photos').innerHTML = d.photos.map(function (r) { return '<div class="it">' + P.esc(r.sname) + ' · ' + P.esc(r.fuel) + ' ' + P.peso(r.price) + ' · ' + when(r.created) + '<a href="' + P.esc(P.img(r.photo)) + '" target="_blank" rel="noopener"><img src="' + P.esc(P.img(r.photo)) + '" alt=""></a><div class="actions"><button class="btn sm red" data-r="' + r.id + '" data-a="delete">Burahin</button></div></div>'; }).join('') || '<p class="muted">Wala.</p>';
-      $('codes').innerHTML = d.codes.map(function (c) { return '<div class="it"><b>' + P.esc(c.name) + '</b> <span class="kv">' + P.esc(c.city) + ' · ' + c.n + ' reports · ' + (c.active ? 'aktibo' : 'naka-off') + '</span><br><code>' + P.esc(location.origin + '/?r=' + c.code) + '</code><div class="actions"><button class="btn sm line" data-c="' + P.esc(c.code) + '" data-on="' + (c.active ? 0 : 1) + '">' + (c.active ? 'I-off' : 'I-on') + '</button></div></div>'; }).join('');
+      $('codes').innerHTML = d.codes.map(function (c) { return '<div class="it"><b>' + P.esc(c.name) + '</b> <span class="kv">' + P.esc(c.city) + ' · ' + c.n + ' reports · ' + (c.active ? 'aktibo' : 'naka-off') + '</span><br><code>' + P.esc(location.origin + '/krudo/?r=' + c.code) + '</code><div class="actions"><button class="btn sm line" data-c="' + P.esc(c.code) + '" data-on="' + (c.active ? 0 : 1) + '">' + (c.active ? 'I-off' : 'I-on') + '</button></div></div>'; }).join('');
       $('bans').innerHTML = d.bans.map(function (b) { return '<div class="it">phone ' + P.esc(b.dev.slice(0, 6)) + ' · ' + P.esc(b.why || '') + ' · ' + when(b.created) + ' <button class="btn sm line" data-u="' + P.esc(b.dev) + '">Alisin ang ban</button></div>'; }).join('') || '<p class="muted">Wala.</p>';
     }).catch(function (e) { $('login').hidden = false; $('app').hidden = true; $('lerr').textContent = e.message; });
   }

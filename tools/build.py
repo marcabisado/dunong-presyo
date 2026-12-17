@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Dunong Presyo site builder. Run from anywhere: python3 tools/build.py
+Dunong Presyo is the strand home at /, and Krudo (the gas price app) lives at /krudo/.
 - Builds the guides at /guides/<slug>/ and /guides/index.html from tools/guides.py
 - Draws the weekly NCR trend chart (from data/doe/trend.json) into the trend guide
-- Inserts the shared Dunong bar, family footer, analytics beacon and guide list into the app pages (re-run safe)
+- Inserts the shared Dunong bar, family footer, analytics beacon and guide list into the home, Krudo and promise pages (re-run safe)
 - Writes 404.html, and sitemap.xml unless HIDE_FROM_SEARCH is on
 The DOE workflow runs this after each new week, so the trend guide stays current.
 """
@@ -13,13 +14,13 @@ from guides import GUIDES
 
 SITE = 'https://presyo.dunong.org'
 # True while the site is live but not announced: every page gets noindex and there is no sitemap.
-# Set to False (and run this script) when you want Google to list Presyo.
+# Set to False (and run this script) when you want Google to list Dunong Presyo and Krudo.
 HIDE_FROM_SEARCH = True
 HIDE_TAG = '<meta name="robots" content="noindex,nofollow" data-hide>'
 DBAR = open(os.path.join(ROOT, 'tools/snippets/dbar.html'), encoding='utf-8').read().strip()
 DFAM = open(os.path.join(ROOT, 'tools/snippets/dfam.html'), encoding='utf-8').read().strip()
 BEACON = """<!--lan--><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "77a8cf904a3b4189ab30166551de8e02"}'></script><!--/lan-->"""
-PAGES = ['/index.html', '/pangako/index.html']
+PAGES = ['/index.html', '/krudo/index.html', '/pangako/index.html']
 TREND_PRODUCTS = [('RON 95', 'Gasolina 95', '#2f7fd0'), ('RON 91', 'Gasolina 91', '#1f6b3a'), ('Diesel', 'Diesel', '#b5541c')]
 HEAD_FONTS = """<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"></noscript>
@@ -164,8 +165,8 @@ def guide_page(g):
 <body>
 {DBAR}
 <header class="hero"><div class="hero-in">
- <div class="nav"><a href="/guides/">‹ Mga gabay</a><span><a href="/">Presyo ng gas ngayon</a> · <a class="made" href="https://dunong.org" target="_blank" rel="noopener">Made by Dunong</a></span></div>
- <small>Presyo · {g['icon']}</small>
+ <div class="nav"><a href="/guides/">‹ Mga gabay</a><span><a href="/krudo/">Krudo: presyo ng gas ngayon</a> · <a class="made" href="https://dunong.org" target="_blank" rel="noopener">Made by Dunong</a></span></div>
+ <small>Dunong Presyo · {g['icon']}</small>
  <h1>{esc(g['h1'])}</h1>
  <p>{esc(g['lead'])}</p>
 </div></header>
@@ -174,7 +175,7 @@ def guide_page(g):
 {body}
 <h2 class="sh">Pinagkunan</h2>
 <ul class="srcs">{srcs}</ul>
-<div class="cta"><p>Tingnan kung saan pinakamura ang gas ngayon, at i-report ang presyo na nakita mo para makatulong sa kapwa driver.</p><a class="btn" href="/">Tingnan ang presyo ›</a></div>
+<div class="cta"><p>Tingnan sa Krudo kung saan pinakamura ang gas ngayon, at i-report ang presyo na nakita mo para makatulong sa kapwa driver.</p><a class="btn" href="/krudo/">Buksan ang Krudo ›</a></div>
 <div class="more"><h2 class="sh">Iba pang gabay</h2>{more}</div>
 <p class="tiny" style="margin-top:24px">Na-update: {updated} · Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a> · <a href="/pangako/">Pangako</a></p>
 </article></main>
@@ -201,9 +202,9 @@ def guides_index():
 </head>
 <body>
 {DBAR}
-<header class="hero"><div class="hero-in"><div class="nav"><a href="/">‹ Presyo ng gas</a></div><small>Presyo</small><h1>Mga gabay sa presyo ng gas</h1><p>Paano basahin ang DOE data, kailan nagbabago ang presyo, at paano makatipid. Libre, sa simpleng salita.</p></div></header>
+<header class="hero"><div class="hero-in"><div class="nav"><a href="/">‹ Dunong Presyo</a><a href="/krudo/">Krudo: presyo ng gas ›</a></div><small>Dunong Presyo</small><h1>Mga gabay sa presyo ng gas</h1><p>Paano basahin ang DOE data, kailan nagbabago ang presyo, at paano makatipid. Libre, sa simpleng salita.</p></div></header>
 <main class="wrap">{guide_cards()}</main>
-<footer class="foot"><div class="in"><a href="/">Presyo</a><a href="/pangako/">Pangako</a><a href="https://asenso.dunong.org/">Dunong Asenso</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
+<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/krudo/">Krudo</a><a href="/pangako/">Pangako</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {dfam_for(path)}
 </body>
 </html>
@@ -219,8 +220,8 @@ def not_found():
 {BEACON}
 </head><body>
 {DBAR}
-<header class="hero"><div class="hero-in"><small>Dunong Presyo</small><h1>Walang ganitong page</h1><p>Baka nagbago ang address. Narito ang presyo ng gas ngayon at ang mga gabay.</p></div></header>
-<main class="wrap"><p><a class="btn" href="/">Presyo ng gas ngayon ›</a></p>{guide_cards()}</main>
+<header class="hero"><div class="hero-in"><small>Dunong Presyo</small><h1>Walang ganitong page</h1><p>Baka nagbago ang address. Narito ang Krudo, ang presyo ng gas ngayon, at ang mga gabay.</p></div></header>
+<main class="wrap"><p class="row"><a class="btn" href="/krudo/">Krudo: presyo ng gas ngayon ›</a><a class="btn line" href="/">Dunong Presyo</a></p>{guide_cards()}</main>
 {dfam_for('/404')}
 </body></html>
 '''
@@ -234,7 +235,7 @@ def write(path, text):
 
 def main():
     today = datetime.date.today().isoformat()
-    urls = [('/', today), ('/guides/', today), ('/pangako/', '2026-12-16')]
+    urls = [('/', today), ('/krudo/', today), ('/guides/', today), ('/pangako/', '2026-12-17')]
     keep = {g['slug'] for g in GUIDES}
     gdir = os.path.join(ROOT, 'guides')
     for g in GUIDES:

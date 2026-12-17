@@ -1,4 +1,4 @@
-/* Dunong Presyo — station price reports. Cloudflare Worker + D1 (+ R2 for optional photos and backups).
+/* Krudo (Dunong Presyo) — station price reports. Cloudflare Worker + D1 (+ R2 for optional photos and backups).
    Made by Dunong (https://dunong.org). Free to use and share; keep the visible "Made by Dunong" credit.
 
    Anyone can report a station's price with no account. A report counts fully once it is backed:
@@ -373,7 +373,7 @@ async function modCode(req, env, code) {
   if (!name) return fail(req, 'Ilagay ang pangalan ng reporter.');
   const c = rand(9);
   await env.DB.prepare('INSERT INTO codes (code, name, city, active, created) VALUES (?, ?, ?, 1, ?)').bind(c, name, city, Date.now()).run();
-  return json(req, { ok: true, code: c, link: site(env) + '/?r=' + c });
+  return json(req, { ok: true, code: c, link: site(env) + '/krudo/?r=' + c });
 }
 
 /* ---------------- backups and cleanup ---------------- */

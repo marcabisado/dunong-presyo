@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test of the Presyo Worker running locally (npx wrangler dev, see worker/README.md).
+"""End-to-end test of the Krudo report Worker running locally (npx wrangler dev, see worker/README.md).
 Usage: python3 tests/api_test.py [API] [SITE]   (defaults http://127.0.0.1:8787 and http://127.0.0.1:8788)
 Needs MOD_KEY=modkey-test-123 and BACKUP_KEY=backup-test-456 in worker/.dev.vars, and the site served at SITE
 (the Worker reads SITE/data/doe/latest.json for the hold check). Uses only the standard library."""
@@ -115,6 +115,7 @@ if sug:
 
 s, j = call('/api/mod/codes', {'name': 'Mang Test', 'city': 'paranaque'}, key=MOD)
 check('moderator makes a reporter code', s == 200 and j.get('code'), j)
+check('reporter link opens Krudo', str(j.get('link', '')).endswith('/krudo/?r=' + str(j.get('code'))), j)
 code = j.get('code')
 caltex = next(x for x in stations if x['brand'] == 'Caltex')
 s, j = call('/api/reports', {'station': caltex['id'], 'fuel': 'Diesel', 'price': 75.0, 'code': code}, dev=dev())

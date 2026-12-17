@@ -1,6 +1,6 @@
-# Presyo API (Dunong Presyo): Cloudflare Worker + D1 + R2
+# Krudo report API (Dunong Presyo): Cloudflare Worker + D1 + R2
 
-The driver price reports, confirmations, "Mali ang presyo" flags, station suggestions and the moderator tools live in one small Worker with a D1 database and two R2 buckets. The DOE price ranges do not need the Worker: a GitHub Action saves them into `data/doe/` every week and the page reads them directly.
+Krudo is the gas price app of Dunong Presyo, at presyo.dunong.org/krudo/. Its driver price reports, confirmations, "Mali ang presyo" flags, station suggestions and the moderator tools live in one small Worker with a D1 database and two R2 buckets. The DOE price ranges do not need the Worker: a GitHub Action saves them into `data/doe/` every week and the page reads them directly.
 
 Setup in the Cloudflare dashboard (same account as dunong.org, songs-api and damayan-api), about 20 minutes. Do the steps in order.
 
@@ -32,7 +32,7 @@ Setup in the Cloudflare dashboard (same account as dunong.org, songs-api and dam
 
 1. Repo `marcabisado/dunong-presyo` › Settings › Pages › Source: Deploy from branch `main`, folder `/ (root)`. Custom domain: `presyo.dunong.org` (the `CNAME` file already says this). Leave **Enforce HTTPS** unchecked; Cloudflare gives the certificate.
 2. Cloudflare › dunong.org › DNS › Add record: **CNAME** `presyo` → `marcabisado.github.io`, **Proxied ON**. SSL/TLS mode stays **Full** (not strict), as for the other Dunong sites.
-3. Open https://presyo.dunong.org/. The DOE table shows right away; the station list is empty until step 4.
+3. Open https://presyo.dunong.org/ (the Dunong Presyo home page) and https://presyo.dunong.org/krudo/ (Krudo). On Krudo the DOE table shows right away; the station list is empty until step 4.
 
 ## 4. Load the station list
 
@@ -40,7 +40,7 @@ Open https://presyo.dunong.org/mod/, enter `MOD_KEY`, and press **I-load ang sta
 
 ## 5. Turnstile (bot check, free)
 
-1. Cloudflare › Turnstile › Add widget: name `Presyo`, hostname `presyo.dunong.org`, mode **Managed**. Copy the site key and the secret key.
+1. Cloudflare › Turnstile › Add widget: name `Krudo`, hostname `presyo.dunong.org`, mode **Managed**. Copy the site key and the secret key.
 2. Secret key → Worker secret `TURNSTILE_SECRET`.
 3. Site key → `assets/config.js` (`turnstile: '…'`), then push.
 
