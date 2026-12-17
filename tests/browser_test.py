@@ -199,7 +199,7 @@ with sync_playwright() as pw:
       const box = sh.getBoundingClientRect(), inner = sh.querySelector('.kmap-sheet-in');
       const acts = sh.querySelector('.kpop-acts');
       return {mapH: map.height, mapTop: map.top, mapL: map.left, mapR: map.right, sheetH: box.height, sheetTop: box.top,
-              scrolls: inner.scrollHeight > inner.clientHeight + 1, actsFit: !acts || acts.scrollWidth <= acts.clientWidth + 1,
+              scrolls: inner.scrollHeight > inner.clientHeight + 1, actsFit: !acts || acts.scrollWidth <= acts.clientWidth + 1 && [...acts.children].every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= box.right + 1),
               wide: document.documentElement.scrollWidth > window.innerWidth + 1};
     }"""
     for w, h in ((360, 740), (390, 844), (414, 896)):
@@ -230,7 +230,7 @@ with sync_playwright() as pw:
                 check(tag + ': price card opens as a short card, not a pop-up', pg.locator('#kmap .leaflet-popup').count() == 0)
                 check(tag + ': card covers at most half the map', m['sheetH'] <= m['mapH'] * 0.5 + 1, m)
                 check(tag + ': tapped station stays in sight above the card', pb and pb['y'] >= m['mapTop'] - 1 and pb['y'] + pb['height'] <= m['sheetTop'] + 1 and m['mapL'] <= pb['x'] and pb['x'] + pb['width'] <= m['mapR'], (pb, m))
-                check(tag + ': card buttons fit on one line', m['actsFit'], m)
+                check(tag + ': card buttons fit inside the card', m['actsFit'], m)
                 check(tag + ': page does not scroll sideways', not m['wide'], m)
                 txt = pg.locator('#kmap .kmap-sheet .kpop').inner_text()
                 check(tag + ': card is in the chosen language', ('Directions' in txt) if lang == 'en' else ('Daan papunta' in txt), txt[:200])
