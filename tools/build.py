@@ -157,6 +157,7 @@ def toc(body):
         n += 1
         body = body.replace('<h2>%s</h2>' % t, '<h2 class="sh" id="s%d">%s</h2>' % (n, t), 1)
         out.append('<a href="#s%d">%s</a>' % (n, re.sub('<.*?>', '', t)))
+    body = body.replace('<table>', '<div class="tablewrap"><table>').replace('</table>', '</table></div>')  # tables scroll inside their box on phones
     return out, body.replace('<h3>', '<h3 class="sh">')
 
 
