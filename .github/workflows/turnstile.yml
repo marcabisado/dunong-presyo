@@ -1,0 +1,90 @@
+name: Turn on the bot check
+
+# Sets up Cloudflare Turnstile (free) for Krudo in two runs:
+# 1st run: finds or makes the "Krudo" widget for presyo.dunong.org and prints its site key (public).
+#          Put that key in assets/config.js (turnstile: '...') and push.
+# 2nd run: once the live site carries that key, puts the widget's secret into the Worker as
+#          TURNSTILE_SECRET and checks that a report without the bot check is refused.
+# Needs CLOUDFLARE_API_TOKEN with the permission Account > Turnstile > Write (Turnstile Sites Write).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: worker-deploy
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CF: https://api.cloudflare.com/client/v4
+
+jobs:
+  turnstile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Find the account
+        env:
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Missing repository secret CLOUDFLARE_API_TOKEN."; exit 1; }
+          if [ -z "$ACC" ]; then ACC=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts?per_page=50" | jq -r 'if (.result|length) == 1 then .result[0].id else empty end'); fi
+          [ -n "$ACC" ] || { echo "::error::Could not find a single Cloudflare account for this token."; exit 1; }
+          echo "::add-mask::$ACC"
+          echo "CLOUDFLARE_ACCOUNT_ID=$ACC" >> "$GITHUB_ENV"
+
+      - name: Find or make the Krudo widget
+        id: w
+        run: |
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          l=$(curl -s "${auth[@]}" "$CF/accounts/$CLOUDFLARE_ACCOUNT_ID/challenges/widgets?per_page=50")
+          key=$(echo "$l" | jq -r '[.result[]? | select(.domains | index("presyo.dunong.org"))][0].sitekey // empty')
+          if [ -z "$key" ]; then
+            r=$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -X POST "$CF/accounts/$CLOUDFLARE_ACCOUNT_ID/challenges/widgets" \
+                --data '{"name":"Krudo","domains":["presyo.dunong.org"],"mode":"managed"}')
+            key=$(echo "$r" | jq -r '.result.sitekey // empty')
+            [ -n "$key" ] || { echo "::error::Could not make the Turnstile widget. Add the permission Account > Turnstile > Write to the token. $(echo "$r" | jq -c '.errors')"; exit 1; }
+            echo "Made the Turnstile widget Krudo."
+          else echo "The Turnstile widget for presyo.dunong.org already exists."; fi
+          echo "Site key (public, goes in assets/config.js): $key"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Is the site key on the live site?
+        id: live
+        run: |
+          key="${{ steps.w.outputs.key }}"
+          cfg=$(curl -s https://presyo.dunong.org/krudo/ | grep -o '/assets/config\.js[^"]*' | head -1)
+          if curl -s "https://presyo.dunong.org${cfg:-/assets/config.js}" | grep -q "$key"; then echo "on=1" >> "$GITHUB_OUTPUT"; echo "The live site has the site key."
+          else echo "::notice::The live site doesn't have the site key yet. Put $key in assets/config.js (turnstile), push, wait for the site to update, then run this again."; fi
+
+      - name: Put the secret into the Worker
+        if: steps.live.outputs.on == '1'
+        run: |
+          key="${{ steps.w.outputs.key }}"
+          mkdir -p /tmp/w && cd /tmp/w && npm init -y >/dev/null && npm i wrangler@4 >/dev/null 2>&1
+          sec=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/$CLOUDFLARE_ACCOUNT_ID/challenges/widgets/$key" | jq -r '.result.secret // empty')
+          [ -n "$sec" ] || { echo "::error::Could not read the widget's secret."; exit 1; }
+          echo "::add-mask::$sec"
+          printf '%s' "$sec" | npx wrangler secret put TURNSTILE_SECRET --name presyo-api
+
+      - name: Check a report without the bot check is refused
+        if: steps.live.outputs.on == '1'
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+        run: |
+          sleep 15
+          b=$(curl -s https://presyo-api.dunong.org/api/board?city=paranaque)
+          st=$(echo "$b" | jq -r '.stations[0].id')
+          code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-Device: $(openssl rand -hex 16)" \
+            --data "{\"station\":\"$st\",\"fuel\":\"Diesel\",\"price\":83.3,\"nick\":\"TEST\"}" https://presyo-api.dunong.org/api/reports)
+          echo "$code $(cat /tmp/r.json)"
+          if [ "$code" != 403 ]; then
+            id=$(jq -r '.id // empty' /tmp/r.json)
+            [ -n "$id" ] && curl -s -X POST -H "Authorization: Bearer $MOD_KEY" -H 'Content-Type: application/json' --data '{"action":"delete"}' "https://presyo-api.dunong.org/api/mod/report/$id"
+            echo "::error::Expected the report to be refused (403)."; exit 1
+          fi
+          echo "The bot check is on."

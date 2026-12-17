@@ -41,9 +41,16 @@ jobs:
         run: python3 tests/api_test.py
       - name: Browser checks
         run: python3 tests/browser_test.py /tmp/shots
+      - name: Bot check (Turnstile test keys)
+        run: |
+          mkdir -p /tmp/w2 && cp /tmp/w/worker.js /tmp/w/wrangler.toml /tmp/w2/ && ln -s /tmp/w/node_modules /tmp/w2/node_modules
+          printf 'MOD_KEY="modkey-test-123"\nBACKUP_KEY="backup-test-456"\nSALT="salt"\nTURNSTILE_SECRET="1x0000000000000000000000000000000AA"\n' >/tmp/w2/.dev.vars
+          (cd /tmp/w2 && nohup npx wrangler dev --port 8789 --ip 127.0.0.1 --local --inspector-port 9230 --var SITE:http://127.0.0.1:8788 >/tmp/wr2.log 2>&1 &)
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8789/api/health && break; sleep 1; done
+          python3 tests/turnstile_test.py /tmp/shots http://127.0.0.1:8789
       - name: Worker log
         if: always()
-        run: tail -60 /tmp/wr.log || true
+        run: tail -60 /tmp/wr.log || true; tail -30 /tmp/wr2.log || true
       - name: Keep the screenshots on the test-shots branch
         if: always()
         run: |

@@ -147,6 +147,7 @@ jobs:
           PY
           echo "Setting: $(jq -r 'keys | join(", ")' /tmp/sec.json)"
           npx wrangler secret bulk /tmp/sec.json
+          if echo "$have" | grep -qx TURNSTILE_SECRET || jq -e 'has("TURNSTILE_SECRET")' /tmp/sec.json >/dev/null; then echo "TS_ON=1" >> "$GITHUB_ENV"; fi
           rm -f /tmp/sec.json
 
       - name: Wait for presyo-api.dunong.org
@@ -174,6 +175,7 @@ jobs:
         id: rep
         if: steps.check.outputs.ready == '1' && inputs.test_report
         run: |
+          if [ "$TS_ON" = 1 ]; then echo "::notice::The bot check is on, so a test report from here would be refused. Skipping the test report."; exit 0; fi
           b=$(curl -s "$API/api/board?city=paranaque")
           st=$(echo "$b" | jq -r '[.stations[] | select(.brand == "Petron" and .lat != null)][0].id')
           [ -n "$st" ] && [ "$st" != null ] || { echo "::error::No Petron station on the board."; exit 1; }

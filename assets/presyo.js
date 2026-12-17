@@ -85,11 +85,30 @@
   /* ---- Turnstile (bot check). Without a site key nothing is shown and the server skips the check. ---- */
   P.turnstile = function (el) {
     if (!C.turnstile || !el) return { token: function () { return Promise.resolve(''); }, reset: function () {} };
-    var id = null, ready = new Promise(function (res) {
-      function render() { id = window.turnstile.render(el, { sitekey: C.turnstile, size: 'flexible', language: 'tl', appearance: 'interaction-only' }); res(); }
+    /* the token comes by callback; a send waits for it (up to 20 seconds) instead of going out without one */
+    var id = null, tok = '', waiting = [];
+    function give(t) { tok = t || ''; if (tok) waiting.splice(0).forEach(function (w) { w(tok); }); }
+    var ready = new Promise(function (res) {
+      function render() {
+        id = window.turnstile.render(el, { sitekey: C.turnstile, size: 'flexible', language: 'tl', appearance: 'interaction-only',
+          callback: give, 'expired-callback': function () { tok = ''; }, 'error-callback': function () { tok = ''; } });
+        res();
+      }
       if (window.turnstile) render(); else { var sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; sc.onload = render; document.head.appendChild(sc); }
     });
-    return { token: function () { return ready.then(function () { return window.turnstile.getResponse(id) || ''; }); }, reset: function () { if (id != null && window.turnstile) window.turnstile.reset(id); } };
+    return {
+      token: function () {
+        return ready.then(function () {
+          tok = tok || window.turnstile.getResponse(id) || '';
+          if (tok) return tok;
+          return new Promise(function (res) {
+            waiting.push(res);
+            setTimeout(function () { var i = waiting.indexOf(res); if (i >= 0) { waiting.splice(i, 1); res(''); } }, 20000);
+          });
+        });
+      },
+      reset: function () { tok = ''; if (id != null && window.turnstile) window.turnstile.reset(id); }
+    };
   };
 
   /* ---- distance in km ---- */

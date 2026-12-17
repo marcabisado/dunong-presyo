@@ -58,6 +58,10 @@ Open https://presyo.dunong.org/mod/, enter `MOD_KEY`, and press **I-load ang sta
 
 ## 5. Turnstile (bot check, free)
 
+From GitHub: add the permission **Account › Turnstile › Write** to the `CLOUDFLARE_API_TOKEN` token (editing a token's permissions keeps the same token), then run **Actions › Turn on the bot check**. The first run makes the widget and prints its site key; put that key in `assets/config.js` (`turnstile: '…'`), run `python3 tools/build.py`, and push. Once the live site has it, run the action again: it puts the secret into the Worker and checks that a report without the bot check is refused. After that, the deploy workflow skips its test report.
+
+By hand:
+
 1. Cloudflare › Turnstile › Add widget: name `Krudo`, hostname `presyo.dunong.org`, mode **Managed**. Copy the site key and the secret key.
 2. Secret key → Worker secret `TURNSTILE_SECRET`.
 3. Site key → `assets/config.js` (`turnstile: '…'`), then push.
