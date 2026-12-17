@@ -80,8 +80,10 @@
     /* ---------- pins ---------- */
     var layer = L.layerGroup().addTo(map), marks = {}, fitted = '';
 
+    /* middle of a station's estimated range, for its pin when it has no report */
+    function mid(e) { return Math.round((e.lo + e.hi) / 2 * 100) / 100; }
     function pinHtml(it) {
-      var label = it.r ? (it.r.est ? '≈ ' : '') + P.peso(it.r.price) : P.esc(it.s.brand || 'Station');
+      var e = it.est, label = it.r ? (it.r.est ? '≈ ' : '') + P.peso(it.r.price) : e && e.hi - e.lo <= 2 ? '≈ ' + P.peso(mid(e)) : P.esc(it.s.brand || 'Station');
       return '<span class="kpin k-' + it.kind + '">' + (it.rank && it.rank <= 3 ? '<i>' + it.rank + '</i>' : '') + '<b>' + label + '</b></span>';
     }
     function popupHtml(it, fuel) {
@@ -94,7 +96,8 @@
       var note = '';
       if (it.kind === 'est' && it.r) note = '<p class="kpop-note">Tantiya: na-report na ' + P.peso(it.r.reported) + ', ' + P.esc(P.signed(it.r.adj)) + ' ayon sa anunsiyo ng oil companies ngayong linggo.</p>';
       if (it.kind === 'weak' && it.r) note = '<p class="kpop-note">' + (it.r.held ? 'Hinihintay pa ang kumpirmasyon ng presyong ito.' : it.old ? 'Luma na ang report na ito.' : 'Na-report ito bago ang price change noong Martes.') + '</p>';
-      var doe = it.doe ? '<p class="kpop-doe">DOE ' + P.esc(s.brand) + ', ' + P.esc(P.fuelName(fuel)) + ': ' + P.range(it.doe) + '</p>' : '';
+      var e = it.est, doe = e && e.adj ? '<p class="kpop-doe">Tantiya ngayong linggo, ' + P.esc(P.fuelName(fuel)) + ': ' + P.range([e.lo, e.hi]) + ' (DOE ' + P.esc(s.brand) + ' noong ' + P.esc(e.label) + ', ' + P.esc(P.signed(e.adj)) + ' mula noon)</p>'
+        : it.doe ? '<p class="kpop-doe">DOE ' + P.esc(s.brand) + ', ' + P.esc(P.fuelName(fuel)) + ': ' + P.range(it.doe) + (e ? ' (' + P.esc(e.label) + ')' : '') + '</p>' : '';
       var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
       return '<div class="kpop"><b class="kpop-nm">' + P.esc(s.name) + '</b><div class="kpop-st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div>' +
         (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">Wala pang report sa station na ito.</p>') + note + doe +
@@ -111,7 +114,7 @@
         seen[s.id] = 1;
         var icon = L.divIcon({ className: 'kpin-wrap', html: pinHtml(it), iconSize: null, iconAnchor: [0, 0], popupAnchor: [0, -30] });
         var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'est' ? 300 : it.kind === 'weak' ? 200 : 0;
-        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + (it.r.est ? 'mga ' : '') + P.peso(it.r.price) + (it.r.est ? ' (tantiya)' : '') : ', wala pang report');
+        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + (it.r.est ? 'mga ' : '') + P.peso(it.r.price) + (it.r.est ? ' (tantiya)' : '') : ', wala pang report' + (it.est && it.est.hi - it.est.lo <= 2 ? ', tantiya mga ' + P.peso(mid(it.est)) : ''));
         var m = marks[s.id];
         if (!m) {
           m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);

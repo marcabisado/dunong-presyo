@@ -137,6 +137,7 @@ footer.foot a{color:var(--acd);text-decoration:none;font-weight:600}
 .board .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--soft)}
 .board .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
 .board .none .pr{font-size:15px;font-weight:600;color:var(--soft)}
+.board .none .pr small{white-space:normal;max-width:170px;margin-left:auto}
 .rank{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:var(--band);font-size:13px;font-weight:700;margin-right:6px}
 .board li.top .rank{background:#1f6b3a;color:#fff}
 .doe{width:100%;border-collapse:collapse;font-size:15.5px}

@@ -27,7 +27,7 @@
       P.json('/data/stations/' + c + '.json').then(function (d) { spots[c] = d.stations || []; if (c === city) { addAreas(); renderBoard(); } }).catch(function () { spots[c] = []; });
       return null;
     }
-    return sp && sp.length ? sp.map(function (s) { var x = Object.assign({ p: {} }, s); return { s: x, kind: 'none', doe: doeFor(x) }; }) : null;
+    return sp && sp.length ? sp.map(function (s) { var x = Object.assign({ p: {} }, s); return { s: x, kind: 'none', doe: doeFor(x), est: doeEst(x) }; }) : null;
   }
   /* barangay of each station (the "area" field in data/stations/<city>.json), for the leaderboard */
   function addAreas() {
@@ -92,6 +92,20 @@
     if (!row) return null;
     return row.brands[st.brand] || row.brands.Independent && st.brand && doe.brands.indexOf(st.brand) < 0 && row.brands.Independent || null;
   }
+  /* DOE monitors early in its week, after that week's Tuesday change, so only the changes announced after that Tuesday move its range */
+  function doeBase(week) { var t = Date.parse(week + 'T06:00:00+08:00'), dow = new Date(t + 8 * 3600e3).getUTCDay(); return t + ((2 - dow + 7) % 7) * 864e5; }
+  function doeAdj() {
+    if (!doe || !doe.week || !board || boardCity !== city || !board.adjust) return 0;
+    var from = doeBase(doe.week), now = Date.now(), g = GROUP[fuel], t = 0;
+    board.adjust.forEach(function (a) { if (a.eff > from && a.eff <= now && a[g] != null) t += a[g]; });
+    return Math.round(t * 100) / 100;
+  }
+  /* this week's estimate for a station: its brand's DOE range from last week, moved by the changes announced since */
+  function doeEst(st) {
+    var d = doeFor(st); if (!d) return null;
+    var t = doeAdj(), r2 = function (v) { return Math.round((v + t) * 100) / 100; };
+    return { lo: r2(d[0]), hi: r2(d[1]), adj: t, raw: d, label: doe.label, brand: st.brand };
+  }
   function renderBoard() {
     var list = $('board'), list2 = $('board2'), sum = $('st-sum');
     var on = reportCity(city);
@@ -135,16 +149,17 @@
     }).join('');
     renderLeader();
     showMap(rows.map(function (x) {
-      return { s: x.s, r: x.r, kind: x.rankable ? (x.rank <= 3 ? 'top' : 'ok') : x.est ? 'est' : 'weak', rank: x.rank, old: x.old, doe: doeFor(x.s) };
-    }).concat(none.map(function (s) { return { s: s, kind: 'none', doe: doeFor(s) }; })));
+      return { s: x.s, r: x.r, kind: x.rankable ? (x.rank <= 3 ? 'top' : 'ok') : x.est ? 'est' : 'weak', rank: x.rank, old: x.old, doe: doeFor(x.s), est: doeEst(x.s) };
+    }).concat(none.map(function (s) { return { s: s, kind: 'none', doe: doeFor(s), est: doeEst(s) }; })));
     var fresh = rows.filter(function (x) { return x.rankable; }).length, ests = rows.filter(function (x) { return x.est; }).length;
     sum.textContent = (rows.length ? (fresh ? fresh + ' station ang may bagong report ng ' + P.fuelName(fuel) + ' ngayong linggo. Pinakamura ang nasa itaas.' : 'Wala pang bagong report ngayong linggo. Makakatulong ka: i-report ang presyo na nakita mo.')
       : 'Wala pang report ng ' + P.fuelName(fuel) + ' sa ' + cityName(city) + '. Ikaw na ang mauna!') + weekLine(change, ests);
     $('noreport').hidden = !none.length;
     $('noreport-sum').textContent = none.length + ' station na wala pang report ng ' + P.fuelName(fuel);
     list2.innerHTML = none.map(function (s) {
-      var d = doeFor(s);
-      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + (d ? 'DOE ' + P.range(d) : 'Wala pang report') + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + '</div></li>';
+      var e = doeEst(s);
+      var pr = !e ? 'Wala pang report' : e.adj ? '≈ ' + P.range([e.lo, e.hi]) + '<small>Tantiya: DOE ' + P.esc(e.label) + ', ' + P.esc(P.signed(e.adj)) + ' mula noon</small>' : 'DOE ' + P.range(e.raw) + '<small>' + P.esc(e.label) + '</small>';
+      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + pr + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + '</div></li>';
     }).join('');
   }
   /* the week's announced change for this fuel, from the report server (entered by the moderator each Monday or Tuesday) */

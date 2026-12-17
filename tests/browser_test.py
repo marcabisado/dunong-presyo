@@ -56,6 +56,8 @@ with sync_playwright() as pw:
         pg.wait_for_selector('#board li', timeout=15000)
         check(name + ': station board filled', pg.locator('#board li').count() >= 1)
         check(name + ': estimate badge on older reports after the weekly change', pg.locator('#board .badge.est').count() >= 1 and 'Ngayong linggo' in pg.locator('#st-sum').inner_text(), pg.locator('#st-sum').inner_text())
+        nr = pg.locator('#board2 li').first.inner_text() if pg.locator('#board2 li').count() else ''
+        check(name + ': stations with no report show a DOE-based estimate for this week', '≈' in nr and 'Tantiya: DOE' in nr, nr)
         check(name + ': report button shown', pg.locator('#btn-report').is_visible())
         check(name + ': guide links listed', pg.locator('a[href*="/guides/"]').count() >= 8)
         # the station map: a pin per station, OpenStreetMap credit, no Satellite button without a key
@@ -64,6 +66,8 @@ with sync_playwright() as pw:
         check(name + ': map shows a pin per station', pins >= 50, pins)
         check(name + ': map credits OpenStreetMap', 'OpenStreetMap' in pg.locator('#kmap .leaflet-control-attribution').inner_text())
         check(name + ': no Satellite button without a key', pg.locator('#kmap [data-layer="sat"]').count() == 0)
+        est_pins = pg.locator('#kmap .kpin.k-none b', has_text='≈').count()
+        check(name + ': pins without a report show an estimated price', est_pins >= 10, est_pins)
         pg.screenshot(path='%s/krudo-%s.png' % (OUT, name), full_page=True)
         pg.locator('#kmap').screenshot(path='%s/map-%s.png' % (OUT, name))
         # "Sa mapa" on a reported station zooms in and opens its pin

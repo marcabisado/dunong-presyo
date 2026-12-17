@@ -12,7 +12,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Krudo","url":"https://presyo.dunong.org/krudo/","inLanguage":"fil","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"PHP"},"description":"Presyo ng gas sa Metro Manila: DOE price range at report ng drivers.","isPartOf":{"@type":"WebSite","name":"Dunong Presyo","url":"https://presyo.dunong.org/"},"publisher":{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="/assets/presyo.css?v=e0b825b3f4">
+<link rel="stylesheet" href="/assets/presyo.css?v=35c9537667">
 <link rel="stylesheet" href="/assets/leaflet/leaflet.css?v=ec929f1100">
 <style>
 .hero .mark{width:64px;height:64px;border-radius:16px;display:block;margin-bottom:10px}
@@ -116,7 +116,7 @@ dialog#dlg-board{max-width:min(94vw,560px)}
     <li><i style="background:#1d5aa6"></i>May bagong report</li>
     <li><i style="background:#4f7fb8;outline:1px dashed #4f7fb8;outline-offset:1px"></i>Tantiya (inusog ayon sa anunsiyo ngayong linggo)</li>
     <li><i style="background:#8a6d3b"></i>Luma o hinihintay ang kumpirmasyon</li>
-    <li><i style="background:#9aa7b6"></i>Wala pang report (i-tap para sa DOE range)</li>
+    <li><i style="background:#9aa7b6"></i>Wala pang report (≈ tantiya mula sa DOE; i-tap para sa detalye)</li>
    </ul>
   </div>
   <ol class="board" id="board"></ol>
@@ -150,7 +150,7 @@ dialog#dlg-board{max-width:min(94vw,560px)}
    <li><b>Bago ang price change.</b> Karaniwang nagbabago ang presyo tuwing Martes. Ang report bago ang Martes ay may tatak na ganito.</li>
    <li><b>Pangalan ng gas.</b> Nakalista ang gas ng bawat station sa pangalang gamit ng brand nito, tulad ng XCS ng Petron o V-Power Gasoline ng Shell. Hindi pa namin na-check ang listahan ng Unioil, Total at Jetti, kaya Gasolina 91, 95 at iba pa ang nakalagay sa kanila.</li>
    <li><b>Leaderboard at price board.</b> Ang leaderboard ay ang pinakamurang presyo ngayong linggo sa buong lungsod at sa bawat barangay. Ang price board ng bawat station ay larawan na puwedeng i-share sa Facebook at iba pa.</li>
-   <li><b>Tantiya.</b> Tuwing Lunes, inaanunsiyo ng oil companies kung magkano ang galaw ng presyo sa Martes. Kapag nailagay na namin ito, ang lumang report ay inuusog ayon sa anunsiyo at may tatak na "Tantiya" (may ≈ sa presyo). Hindi ito kasama sa ranking ng "pinakamura", at napapalitan ito agad kapag may bagong report.</li>
+   <li><b>Tantiya.</b> Tuwing Lunes, inaanunsiyo ng oil companies kung magkano ang galaw ng presyo sa Martes. Kapag nailagay na namin ito, ang lumang report ay inuusog ayon sa anunsiyo at may tatak na "Tantiya" (may ≈ sa presyo). Hindi ito kasama sa ranking ng "pinakamura", at napapalitan ito agad kapag may bagong report. Sa station na wala pang report, ang tantiya ay ang DOE range ng brand nito noong nakaraang linggo, inusog din ayon sa anunsiyo.</li>
    <li><b>DOE range.</b> Galing sa lingguhang monitoring ng Department of Energy, kaya presyo ito ng nakaraang linggo.</li>
   </ul>
   <p><a href="/pangako/">Ang pangako namin sa privacy</a></p>
@@ -207,11 +207,11 @@ dialog#dlg-board{max-width:min(94vw,560px)}
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/krudo/">Krudo</a><a href="/guides/">Mga gabay</a><a href="/pangako/">Pangako</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 <!-- dunong-family --><nav class="dfam" aria-label="Dunong sites"><style>.dfam{border-top:1px solid rgba(127,140,150,.28);padding:22px max(5vw,16px) 26px;font:14px/1.45 system-ui,sans-serif;color:inherit}.dfam-in{max-width:980px;margin:0 auto}.dfam-h{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.72}.dfam-h a{color:inherit;font-weight:700}.dfam ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.dfam li>*{display:block;height:100%;box-sizing:border-box;padding:10px 12px;border:1px solid rgba(127,140,150,.28);border-left:4px solid var(--dfc);border-radius:10px;color:inherit;text-decoration:none}.dfam a.dfam-c:hover,.dfam a.dfam-c:focus-visible{background:rgba(127,140,150,.10)}.dfam b{display:block;font-size:15px}.dfam b img{width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-right:7px}.dfam span{display:block;opacity:.75}.dfam em{font-style:normal;font-size:12px;opacity:.7}.dfam-fb{margin:12px 0 0;font-size:13.5px;opacity:.85}.dfam-fb a{color:inherit;font-weight:700}@media print{.dfam{display:none!important}}</style><div class="dfam-in"><p class="dfam-h">Bahagi ng <a href="https://dunong.org/">Dunong</a></p><ul><li style="--dfc:#ffb733"><a class="dfam-c" href="https://balita.dunong.org/"><b><img src="https://dunong.org/assets/strands/balita-128.png" alt="" width="20" height="20">Balitang Panalo</b><span>Good news para sa bawat Pilipino, araw-araw</span></a></li><li style="--dfc:#63cccb"><a class="dfam-c" href="https://basa.dunong.org/"><b><img src="https://dunong.org/assets/strands/basa-128.png" alt="" width="20" height="20">Dunong Basa</b><span>Bible-based reading practice para sa mga bata</span></a></li><li style="--dfc:#e3c786"><a class="dfam-c" href="https://agapay.dunong.org/"><b><img src="https://dunong.org/assets/strands/agapay-128.png" alt="" width="20" height="20">Dunong Agapay</b><span>Libreng tools para sa church, school at iba pang organization</span></a></li><li style="--dfc:#d9842f"><a class="dfam-c" href="https://damayan.dunong.org/"><b><img src="https://damayan.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Damayan</b><span>Tulong-tulong sa oras ng pangangailangan: Akay burol at abuloy page, at mga gabay</span></a></li><li style="--dfc:#2f7fd0"><a class="dfam-c" href="https://presyo.dunong.org/"><b><img src="https://presyo.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Dunong Presyo</b><span>Libreng tools sa presyo. Krudo: saan pinakamura ang gas ngayon</span><em>Nandito ka · Home ›</em></a></li><li style="--dfc:#8fcf6a"><a class="dfam-c" href="https://laro.dunong.org/"><b><img src="https://dunong.org/assets/strands/laro-128.png" alt="" width="20" height="20">Dunong Laro</b><span>Libreng Bible games para sa mga bata at kabataan</span></a></li><li style="--dfc:#d9684f"><a class="dfam-c" href="https://bantay.dunong.org/"><b><img src="https://dunong.org/assets/strands/bantay-128.png" alt="" width="20" height="20">Dunong Bantay</b><span>Libreng gabay laban sa scam para sa bawat Pilipino</span></a></li><li style="--dfc:#1b6b3a"><a class="dfam-c" href="https://asenso.dunong.org/"><b><img src="https://asenso.dunong.org/strand-128.png" alt="" width="20" height="20">Dunong Asenso</b><span>Libreng tools para sa negosyo, ipon at pera</span></a></li></ul><p class="dfam-fb">May mali o suggestion? <a href="https://dunong.org/feedback/?page=https%3A%2F%2Fpresyo.dunong.org%2Fkrudo%2F">Sabihin sa amin ›</a></p></div></nav><!-- /dunong-family -->
 <script src="/assets/config.js?v=d657d15a7a"></script>
-<script src="/assets/presyo.js?v=e72b7fec20"></script>
+<script src="/assets/presyo.js?v=1cd2683509"></script>
 <script src="/assets/brands.js?v=d7ac43c5f3"></script>
 <script src="/assets/board.js?v=f8e42ca4af"></script>
 <script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script>
-<script src="/assets/map.js?v=c2eb0c3f73"></script>
-<script src="/assets/app.js?v=3a3ddd337b"></script>
+<script src="/assets/map.js?v=01501142b1"></script>
+<script src="/assets/app.js?v=6e55ea9ae5"></script>
 </body>
 </html>

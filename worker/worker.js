@@ -149,6 +149,8 @@ const GROUP = { 'RON 100': 'gasoline', 'RON 97': 'gasoline', 'RON 95': 'gasoline
 const MAX_ADJ = 25, ADJ_KEEP = 8;
 /* Tuesday 6 AM Manila of the given date = 22:00 UTC the day before */
 const weekEff = week => Date.parse(week + 'T06:00:00+08:00');
+/* DOE monitors early in its week (Mon to Thu), after that week's Tuesday change, so only changes after that Tuesday move its range */
+const doeBase = week => { const t = weekEff(week), dow = new Date(t + 8 * 3600e3).getUTCDay(); return t + ((2 - dow + 7) % 7) * 864e5; };
 async function adjustments(env) {
   return (await env.DB.prepare('SELECT week, eff, gasoline, diesel, kerosene, note FROM adjust ORDER BY week DESC LIMIT ?').bind(ADJ_KEEP).all()).results;
 }
@@ -158,11 +160,11 @@ function adjSince(adj, fuel, from, now) {
   for (const a of adj) if (a.eff > from && a.eff <= now && a[g] != null) t += a[g];
   return Math.round(t * 100) / 100;
 }
-/* last week's DOE range moved by the changes announced since that DOE week began */
+/* last week's DOE range moved by the changes announced after that DOE week's Tuesday */
 function doeRangeNow(d, adj, city, brand, fuel) {
   const r = doeRange(d, city, brand, fuel);
   if (!r || !d || !d.week || !adj.length) return r;
-  const t = adjSince(adj, fuel, weekEff(d.week), Date.now());
+  const t = adjSince(adj, fuel, doeBase(d.week), Date.now());
   if (!t) return r;
   return { range: [Math.round((r.range[0] + t) * 100) / 100, Math.round((r.range[1] + t) * 100) / 100], what: r.what + ', kasama ang lingguhang adjustment ' + (t > 0 ? '+' : '') + t.toFixed(2) };
 }
@@ -195,7 +197,7 @@ async function board(req, env, url, ctx) {
     if (t) { x.reported = r.price; x.adj = t; x.price = Math.round((r.price + t) * 100) / 100; x.est = true; }
     (by[r.station] = by[r.station] || {})[r.fuel] = x;
   }
-  const data = { city, updated: now, photos: !!env.IMG, adjust: adj.filter(a => a.eff <= now).slice(0, 2).map(a => ({ week: a.week, eff: a.eff, gasoline: a.gasoline, diesel: a.diesel, kerosene: a.kerosene })),
+  const data = { city, updated: now, photos: !!env.IMG, adjust: adj.filter(a => a.eff <= now).map(a => ({ week: a.week, eff: a.eff, gasoline: a.gasoline, diesel: a.diesel, kerosene: a.kerosene })),
     stations: st.results.map(s => ({ ...s, p: by[s.id] || {} })) };
   const res = json(req, data, 200, { 'Cache-Control': 'public, max-age=' + BOARD_TTL });
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + BOARD_TTL } })));
