@@ -1,10 +1,10 @@
-# Dunong Presyo guides for Utang Check, ₱20 na Bigas, Padala Check and Presyo ng Papeles.
+# Dunong Presyo guides for ₱20 na Bigas, Padala Check and Presyo ng Papeles.
+# The loan guides moved to Dunong Asenso (Hiram); their old Presyo addresses forward there (REDIRECTS).
 # Each guide has a Tagalog page (/guides/<tl slug>/) and an English page (/en/guides/<en slug>/). Built by tools/build.py.
 # Facts as of December 17, 2026; every guide lists its sources, official ones first.
 
 TOPICS = [
   # key, icon, Tagalog name, English name, tool url, tool button (tl, en)
-  ('utang', '🧾', 'Utang at interest', 'Loans and interest', '/utang/', ('Buksan ang Utang Check ›', 'Open Loan Check ›')),
   ('bigas', '🍚', '₱20 na bigas', '₱20 rice', '/bigas/', ('Buksan ang ₱20 na Bigas ›', 'Open ₱20 Rice ›')),
   ('padala', '💸', 'Padala', 'Sending money', '/padala/', ('Buksan ang Padala Check ›', 'Open Padala Check ›')),
   ('papeles', '📄', 'Papeles sa gobyerno', 'Government documents', '/papeles/', ('Buksan ang Presyo ng Papeles ›', 'Open Document Fees ›')),
@@ -68,272 +68,6 @@ S_DILG = ("DILG Citizen's Charter, contact information of ARTA, the 8888 complai
 
 
 GUIDES = [
-# ================================================================ UTANG 1
-dict(key='utang-limit', topic='utang', icon='⚖️', updated='2026-12-17',
- sources=[S_MC14, S_BWMC14, S_GMAMC14, S_CC, S_OLP],
- tl=dict(slug='limit-ng-interest-sa-maliit-na-utang',
-  title='Limit ng interest sa maliit na utang: ang bagong ceiling ng SEC (2026)',
-  desc='Simula Abril 1, 2026: 6% nominal, 12% effective kada buwan, 5% na multa, at hindi lalampas sa 100% ang kabuuang gastos ng utang na ₱10,000 pababa sa lending company at loan app.',
-  h1='Hanggang magkano lang ang puwedeng ipatong sa maliit na utang?',
-  lead='May limit na ang patong ng lending company at loan app sa maliliit na utang. Narito kung ano ang sakop, magkano ang limit, at ano ang parusa sa lalabag.',
-  body='''
-<h2>Ano ang SEC MC No. 14, s. 2025</h2>
-<p>Noong Disyembre 10, 2025, naglabas ang Securities and Exchange Commission (SEC) ng <b>Memorandum Circular No. 14, Series of 2025</b>. Itinatakda nito ang pinakamataas na interest at fees na puwedeng singilin ng <b>lending company, financing company at ng kanilang online lending apps</b>. Ipinatupad ito simula <b>Abril 1, 2026</b>.</p>
-<p>Dati, 15% kada buwan ang ceiling sa effective interest. Ibinaba ito sa 12%.</p>
-
-<h2>Anong utang ang sakop</h2>
-<ul>
-<li>Utang na <b>walang collateral</b> at pang-araw-araw na gamit (general-purpose), gaya ng pambayad ng bills o gastusin.</li>
-<li><b>₱10,000 pababa</b> ang halaga.</li>
-<li><b>Hanggang 4 na buwan</b> ang haba.</li>
-<li>Ginawa, ni-renew o ni-restructure <b>simula Abril 1, 2026</b>.</li>
-</ul>
-
-<h2>Ang apat na limit</h2>
-<table>
-<tr><th>Singil</th><th>Limit</th></tr>
-<tr><td>Nominal interest rate (ang nakasulat na interest)</td><td>6% kada buwan, mga 0.2% kada araw</td></tr>
-<tr><td>Effective interest rate (interest kasama ang processing, service, notarial, documentary stamp at iba pang fees)</td><td>12% kada buwan, mga 0.4% kada araw</td></tr>
-<tr><td>Multa kapag late o hindi nakabayad</td><td>5% kada buwan ng halagang dapat bayaran</td></tr>
-<tr><td>Kabuuang gastos: interest, fees at multa</td><td>Hindi lalampas sa 100% ng inutang, gaano man ito katagal hindi nababayaran</td></tr>
-</table>
-<p>Halimbawa: umutang ka ng ₱5,000 na babayaran sa loob ng isang buwan. Hanggang ₱600 lang ang puwedeng kabuuang interest at fees (12%), kaya hanggang ₱5,600 ang babayaran. At kahit ma-late ka nang matagal, hindi dapat lumampas sa ₱5,000 ang lahat ng interest, fees at multa.</p>
-
-<h2>Bawal ang paikot</h2>
-<p>Ayon sa circular, paglabag din ang pag-iwas sa limit sa pamamagitan ng paghahati ng utang, pag-restructure, pagpapalit ng tawag sa fees, paglilipat ng haba ng utang, pekeng collateral o pekeng guarantor, at iba pang nakatagong singil.</p>
-
-<h2>Parusa sa lalabag</h2>
-<ul>
-<li><b>Unang paglabag:</b> multang ₱50,000.</li>
-<li><b>Ikalawa:</b> multang hindi bababa sa doble nito at hanggang ₱1,000,000, at puwedeng suspindihin ang pagpapautang nang 60 araw.</li>
-<li><b>Ikatlo:</b> pagbawi ng Certificate of Authority at Certificate of Incorporation ng kumpanya.</li>
-</ul>
-
-<h2>Hindi sakop</h2>
-<p>Hindi sakop ng circular na ito ang bangko, pawnshop, kooperatiba at indibidwal na nagpapautang. Ang credit card ay may sariling limit mula sa BSP: <b>3% kada buwan</b> sa interest. Kahit hindi sakop, mabuting ikumpara ang tunay na interest bago mangutang. <a href="/utang/">Kuwentahin sa Utang Check</a>.</p>
-<p class="note">Batay sa SEC MC No. 14, s. 2025, as of Disyembre 2026. Hindi ito legal advice. Para sa sarili mong kaso, sumangguni sa SEC o sa abogado.</p>
-'''),
- en=dict(slug='interest-limits-on-small-loans',
-  title='Interest limits on small loans: the new SEC ceilings (2026)',
-  desc='From April 1, 2026: 6% nominal and 12% effective interest a month, a 5% penalty cap, and total costs capped at 100% for loans of ₱10,000 or less from lending companies and loan apps.',
-  h1='How much can a lender charge on a small loan?',
-  lead='Lending companies and loan apps now have a limit on what they can charge for small loans. Here is what is covered, what the limits are, and the penalties for breaking them.',
-  body='''
-<h2>What SEC MC No. 14, s. 2025 is</h2>
-<p>On December 10, 2025, the Securities and Exchange Commission (SEC) issued <b>Memorandum Circular No. 14, Series of 2025</b>. It sets the most that <b>lending companies, financing companies and their online lending apps</b> may charge in interest and fees. It took effect on <b>April 1, 2026</b>.</p>
-<p>The ceiling on effective interest used to be 15% a month. It is now 12%.</p>
-
-<h2>Which loans are covered</h2>
-<ul>
-<li><b>Unsecured</b>, general-purpose loans, such as money for bills or daily expenses.</li>
-<li>Amounts of <b>₱10,000 or less</b>.</li>
-<li>Terms of <b>up to 4 months</b>.</li>
-<li>Made, renewed or restructured <b>from April 1, 2026</b>.</li>
-</ul>
-
-<h2>The four limits</h2>
-<table>
-<tr><th>Charge</th><th>Limit</th></tr>
-<tr><td>Nominal interest rate (the stated interest)</td><td>6% a month, about 0.2% a day</td></tr>
-<tr><td>Effective interest rate (interest plus processing, service, notarial, documentary stamp and other fees)</td><td>12% a month, about 0.4% a day</td></tr>
-<tr><td>Penalty for late or missed payment</td><td>5% a month of the amount due</td></tr>
-<tr><td>Total cost: interest, fees and penalties</td><td>No more than 100% of the amount borrowed, however long it stays unpaid</td></tr>
-</table>
-<p>Example: you borrow ₱5,000 to pay back in one month. Interest and fees together can be at most ₱600 (12%), so you pay back at most ₱5,600. Even if you pay very late, all interest, fees and penalties together should not go above ₱5,000.</p>
-
-<h2>Workarounds are banned</h2>
-<p>The circular also counts as a violation any way around the limits, such as splitting a loan, restructuring it, renaming fees, shifting the loan term, fake collateral or guarantors, and other hidden charges.</p>
-
-<h2>Penalties for lenders</h2>
-<ul>
-<li><b>First offense:</b> a ₱50,000 fine.</li>
-<li><b>Second:</b> a fine of at least twice that, up to ₱1,000,000, and the lending business can be suspended for 60 days.</li>
-<li><b>Third:</b> the company's Certificate of Authority and Certificate of Incorporation are revoked.</li>
-</ul>
-
-<h2>Not covered</h2>
-<p>Banks, pawnshops, cooperatives and individual lenders are not covered by this circular. Credit cards have their own BSP limit: <b>3% a month</b> in interest. Even when a loan is not covered, it is worth working out the real interest before you borrow. <a href="/utang/">Try it in Loan Check</a>.</p>
-<p class="note">Based on SEC MC No. 14, s. 2025, as of December 2026. This is not legal advice. For your own case, ask the SEC or a lawyer.</p>
-''')),
-
-# ================================================================ UTANG 2
-dict(key='utang-compute', topic='utang', icon='🧮', updated='2026-12-17',
- sources=[S_MC14, S_TILA, S_BWMC14],
- tl=dict(slug='paano-kuwentahin-ang-totoong-interest',
-  title='Paano kuwentahin ang totoong interest ng utang: 5-6, loan app at hulugan',
-  desc='Bakit mas mataas ang tunay na interest kapag may binawas agad o araw-araw ang hulog. Simpleng formula at totoong halimbawa ng 5-6 at loan app.',
-  h1='Paano kuwentahin ang totoong interest ng utang',
-  lead='"20% lang" daw ang patong. Pero kapag binawasan agad ang pera mo o araw-araw kang naghuhulog, mas mataas ang tunay na interest. Ganito ito kuwentahin.',
-  body='''
-<h2>Nominal at effective interest</h2>
-<ul>
-<li><b>Nominal interest</b>: ang rate na nakasulat sa kontrata, batay sa halagang inutang.</li>
-<li><b>Effective interest</b>: ang tunay na gastos ng utang. Kasama rito ang lahat ng fees, at ang epekto ng binawas agad at ng maagang paghuhulog.</li>
-</ul>
-<p>Sa ilalim ng Truth in Lending Act, dapat ipaalam ng nagpapautang ang lahat ng singil bago matuloy ang utang. Sa ceiling ng SEC para sa maliliit na utang, ang effective interest ang may limit na 12% kada buwan.</p>
-
-<h2>Ang simpleng formula</h2>
-<p><b>Flat na rate kada buwan = (kabuuang babayaran − talagang natanggap) ÷ talagang natanggap ÷ bilang ng buwan</b></p>
-<p>Gamitin ang <b>talagang natanggap</b>, hindi ang nakasulat na inutang. Kung ₱3,000 ang inutang pero ₱2,400 lang ang pumasok sa GCash mo, ₱2,400 ang tunay na hiniram mo.</p>
-
-<h2>Halimbawa 1: loan app na may binawas agad</h2>
-<p>Inutang: ₱3,000. Natanggap: ₱2,400 (₱600 ang "service fee" na binawas). Babayaran: ₱3,000 pagkalipas ng 7 araw.</p>
-<ul>
-<li>Gastos ng utang: ₱3,000 − ₱2,400 = <b>₱600</b>.</li>
-<li>Sa isang linggo, 25% na ito ng natanggap mo.</li>
-<li>Katumbas ng mga <b>107% kada buwan</b> kung flat, at mas mataas pa kung effective. Malayo ito sa 12% na limit ng SEC.</li>
-</ul>
-
-<h2>Halimbawa 2: 5-6 na araw-araw ang hulog</h2>
-<p>Inutang at natanggap: ₱1,000. Babayaran: ₱1,200, hinuhulugan ng ₱40 araw-araw nang 30 araw.</p>
-<ul>
-<li>Flat na rate: 20% kada buwan.</li>
-<li>Pero simula ikalawang araw, nagbabalik ka na ng pera, kaya hindi mo nagagamit ang buong ₱1,000 nang isang buwan. Kapag isinama ito, ang effective interest ay mga <b>44% kada buwan</b>, ayon sa kuwenta ng Utang Check.</li>
-</ul>
-
-<h2>Halimbawa 3: pasok sa limit</h2>
-<p>Inutang at natanggap: ₱5,000. Babayaran: ₱5,600 pagkalipas ng 30 araw. Gastos: ₱600, o 12% ng natanggap sa isang buwan. Eksaktong nasa ceiling ng SEC.</p>
-
-<h2>Mga tanong bago pumirma</h2>
-<ol>
-<li>Magkano ang talagang matatanggap ko?</li>
-<li>Magkano lahat ang babayaran ko, at kailan?</li>
-<li>May fees bang binabawas agad o idinadagdag?</li>
-<li>Magkano ang multa kapag late?</li>
-<li>Puwede ko bang makita ang Disclosure Statement?</li>
-</ol>
-<p>Ilagay ang mga sagot sa <a href="/utang/">Utang Check</a> para makita ang flat at effective na rate.</p>
-<p class="note">Ang effective rate sa mga halimbawa ay kinuwenta ng Utang Check, gamit ang 30 araw bilang isang buwan. Hindi ito legal o financial advice.</p>
-'''),
- en=dict(slug='how-to-work-out-the-real-interest',
-  title='How to work out the real interest on a loan: 5-6, loan apps and installments',
-  desc='Why the real interest is higher when money is taken out up front or paid back daily. A simple formula and real examples for 5-6 and loan apps.',
-  h1='How to work out the real interest on a loan',
-  lead='The lender says it is "only 20%". But when money is taken out up front or you pay back every day, the real interest is higher. Here is how to work it out.',
-  body='''
-<h2>Nominal and effective interest</h2>
-<ul>
-<li><b>Nominal interest</b>: the rate written in the contract, based on the amount borrowed.</li>
-<li><b>Effective interest</b>: the real cost of the loan. It includes every fee, and the effect of deductions up front and of paying back early.</li>
-</ul>
-<p>Under the Truth in Lending Act, the lender must disclose every charge before the loan goes through. In the SEC ceilings for small loans, it is the effective interest that is capped at 12% a month.</p>
-
-<h2>The simple formula</h2>
-<p><b>Flat rate per month = (total you pay back − what you actually received) ÷ what you actually received ÷ number of months</b></p>
-<p>Use <b>what you actually received</b>, not the amount written in the contract. If you borrowed ₱3,000 but only ₱2,400 reached your GCash, you really borrowed ₱2,400.</p>
-
-<h2>Example 1: a loan app that takes fees up front</h2>
-<p>Borrowed: ₱3,000. Received: ₱2,400 (a ₱600 "service fee" was taken out). Pay back: ₱3,000 after 7 days.</p>
-<ul>
-<li>Cost of the loan: ₱3,000 − ₱2,400 = <b>₱600</b>.</li>
-<li>That is 25% of what you received, in one week.</li>
-<li>It works out to about <b>107% a month</b> flat, and more as an effective rate. That is far above the SEC's 12% limit.</li>
-</ul>
-
-<h2>Example 2: 5-6 paid daily</h2>
-<p>Borrowed and received: ₱1,000. Pay back: ₱1,200, at ₱40 a day for 30 days.</p>
-<ul>
-<li>Flat rate: 20% a month.</li>
-<li>But you start paying back on day two, so you never have the full ₱1,000 for the whole month. Counting that, the effective interest is about <b>44% a month</b>, as worked out by Loan Check.</li>
-</ul>
-
-<h2>Example 3: within the limit</h2>
-<p>Borrowed and received: ₱5,000. Pay back: ₱5,600 after 30 days. Cost: ₱600, or 12% of what you received in one month. That is right at the SEC ceiling.</p>
-
-<h2>Questions to ask before you sign</h2>
-<ol>
-<li>How much will I actually receive?</li>
-<li>How much will I pay back in total, and when?</li>
-<li>Are any fees taken out up front or added on?</li>
-<li>What is the penalty if I pay late?</li>
-<li>Can I see the Disclosure Statement?</li>
-</ol>
-<p>Put the answers into <a href="/utang/">Loan Check</a> to see the flat and effective rates.</p>
-<p class="note">The effective rates in the examples were worked out by Loan Check, counting 30 days as one month. This is not legal or financial advice.</p>
-''')),
-
-# ================================================================ UTANG 3
-dict(key='utang-legit', topic='utang', icon='🛡️', updated='2026-12-17',
- sources=[S_OLP, S_LCL, S_REV, S_ADV, S_MC18, S_MC14, S_INQ_OLA, S_CONST],
- tl=dict(slug='legit-ba-ang-lending-app',
-  title='Legit ba ang lending app? Paano i-check sa SEC at ano ang karapatan mo sa paniningil',
-  desc='Paano tingnan sa listahan ng SEC kung rehistrado o revoked ang lending app, at ano ang bawal sa paniningil ayon sa SEC MC No. 18, s. 2019. Saan magre-report.',
-  h1='Legit ba ang lending app, at ano ang karapatan mo kapag sinisingil?',
-  lead='Bago mangutang sa app, tingnan muna sa SEC. At kung hina-harass ka ng naniningil, may mga bawal na sila at may puwede kang gawin.',
-  body='''
-<h2>Paano i-check sa SEC</h2>
-<ol>
-<li><b>Hanapin ang app sa <a href="https://sec.gov.ph/lending-companies-and-financing-companies-2/list-of-recorded-online-lending-platforms/" target="_blank" rel="noopener">List of Recorded Online Lending Platforms</a>.</b> Nakalista rito ang lending at financing company, ang SEC number nila, at ang pangalan ng apps nila. Pindutin ang Ctrl+F (o "Find in page" sa phone) at i-type ang pangalan ng app.</li>
-<li><b>Tingnan ang kumpanya sa <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-lending-companies-2/" target="_blank" rel="noopener">List of Lending Companies</a></b>, kung saan nakalagay ang Certificate of Authority number nila.</li>
-<li><b>Siguraduhing wala sa <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-revoked-and-suspended-lending-companies/" target="_blank" rel="noopener">List of Revoked and Suspended Lending Companies</a></b>.</li>
-<li><b>Basahin ang <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/advisories-and-notices/" target="_blank" rel="noopener">Advisories and Notices</a></b> ng SEC tungkol sa lending companies.</li>
-</ol>
-<p>Kung wala ang app sa listahan, o revoked ang kumpanya, huwag mangutang dito.</p>
-
-<h2>Ano ang bawal sa paniningil</h2>
-<p>Sa ilalim ng <b>SEC Memorandum Circular No. 18, Series of 2019</b>, puwedeng maningil ang lending at financing company at ang collection agency nila sa makatwiran at legal na paraan. Pero bawal ang:</p>
-<ul>
-<li>Pananakot o paggamit ng dahas o krimen laban sa iyo, sa reputasyon mo o sa ari-arian mo.</li>
-<li>Pagmumura, pang-iinsulto o bastos na salita.</li>
-<li>Paglalathala ng pangalan mo at personal na impormasyon para ipahiya ka.</li>
-<li>Pagsisinungaling o panlilinlang para maningil o makakuha ng impormasyon.</li>
-<li><b>Pagkontak sa mga nasa contact list mo na hindi mo guarantor o co-maker</b>, kahit pumayag ka pa sa app.</li>
-</ul>
-<p>Pananagutan ng lending company ang ginagawa ng collection agency nila.</p>
-
-<h2>Makukulong ba ako kapag hindi nakabayad?</h2>
-<p>Ayon sa Saligang Batas (Article III, Section 20), walang makukulong dahil lang sa utang. Obligasyon pa rin ang utang at puwede kang kasuhan para singilin ito, pero ang banta na "ipapakulong ka bukas" dahil lang hindi ka nakabayad ay hindi totoo.</p>
-
-<h2>Kung hina-harass ka</h2>
-<ol>
-<li><b>I-screenshot ang lahat</b>: text, chat, tawag, numero at pangalan ng app.</li>
-<li><b>Sabihan ang pamilya at kaibigan</b> na huwag pansinin ang mga mensahe.</li>
-<li><b>I-report sa SEC</b> ang abusadong paniningil. Ayon sa mga ahensya, ang reklamo sa unfair debt collection ay puwedeng isampa sa SEC, at ang harassment, fraud o scam ay puwede ring i-report sa NBI at PNP.</li>
-<li><b>Kung ginamit ang contacts o personal data mo</b>, puwede ring magreklamo sa National Privacy Commission.</li>
-</ol>
-<p>Nasa <a href="https://bantay.dunong.org/saan-magreport">Dunong Bantay</a> ang mga contact ng SEC, NPC, PNP at NBI.</p>
-<p class="note">Batay sa SEC MC No. 18, s. 2019, SEC MC No. 14, s. 2025, mga listahan ng SEC at sa Saligang Batas, as of Disyembre 2026. Hindi ito legal advice.</p>
-'''),
- en=dict(slug='is-the-lending-app-legit',
-  title='Is the lending app legit? How to check with the SEC and your rights when a collector calls',
-  desc='How to check the SEC lists to see if a lending app is registered or revoked, and what collectors may not do under SEC MC No. 18, s. 2019. Where to report.',
-  h1='Is the lending app legit, and what are your rights when you are being collected from?',
-  lead='Before borrowing from an app, check with the SEC first. And if a collector is harassing you, there are things they are not allowed to do, and things you can do.',
-  body='''
-<h2>How to check with the SEC</h2>
-<ol>
-<li><b>Look for the app on the <a href="https://sec.gov.ph/lending-companies-and-financing-companies-2/list-of-recorded-online-lending-platforms/" target="_blank" rel="noopener">List of Recorded Online Lending Platforms</a>.</b> It lists lending and financing companies, their SEC numbers and the names of their apps. Press Ctrl+F (or "Find in page" on a phone) and type the app's name.</li>
-<li><b>Check the company on the <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-lending-companies-2/" target="_blank" rel="noopener">List of Lending Companies</a></b>, which shows their Certificate of Authority number.</li>
-<li><b>Make sure it is not on the <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-revoked-and-suspended-lending-companies/" target="_blank" rel="noopener">List of Revoked and Suspended Lending Companies</a></b>.</li>
-<li><b>Read the SEC's <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/advisories-and-notices/" target="_blank" rel="noopener">Advisories and Notices</a></b> on lending companies.</li>
-</ol>
-<p>If the app is not on the list, or the company is revoked, don't borrow from it.</p>
-
-<h2>What collectors may not do</h2>
-<p>Under <b>SEC Memorandum Circular No. 18, Series of 2019</b>, lending and financing companies and their collection agencies may collect by reasonable and legal means. They may not:</p>
-<ul>
-<li>Threaten or use violence or criminal means against you, your reputation or your property.</li>
-<li>Use obscene, insulting or profane language.</li>
-<li>Publish your name and personal information to shame you.</li>
-<li>Lie or use deception to collect or to get information.</li>
-<li><b>Contact people in your contact list who are not your guarantors or co-makers</b>, even if you agreed to it in the app.</li>
-</ul>
-<p>The lending company is responsible for what its collection agency does.</p>
-
-<h2>Can I go to jail for not paying?</h2>
-<p>Under the Constitution (Article III, Section 20), no one may be imprisoned for debt. A debt is still an obligation and you can be sued to collect it, but a threat that you will be "jailed tomorrow" just for not paying is false.</p>
-
-<h2>If you are being harassed</h2>
-<ol>
-<li><b>Screenshot everything</b>: texts, chats, calls, numbers and the app's name.</li>
-<li><b>Tell your family and friends</b> to ignore the messages.</li>
-<li><b>Report abusive collection to the SEC.</b> Government agencies say complaints about unfair debt collection can be filed with the SEC, and harassment, fraud or scams can also be reported to the NBI and PNP.</li>
-<li><b>If your contacts or personal data were misused</b>, you can also complain to the National Privacy Commission.</li>
-</ol>
-<p><a href="https://bantay.dunong.org/en/report">Dunong Bantay</a> lists the contacts of the SEC, NPC, PNP and NBI.</p>
-<p class="note">Based on SEC MC No. 18, s. 2019, SEC MC No. 14, s. 2025, SEC lists and the Constitution, as of December 2026. This is not legal advice.</p>
-''')),
-
 # ================================================================ BIGAS 1
 dict(key='bigas-who', topic='bigas', icon='🪪', updated='2026-12-17',
  sources=[S_DA_REG, S_GMA_30, S_DA_FISH, S_DA_FARM, S_TRIB_QR, S_TRIB_LIM, S_BENE, S_DA_ONL],
@@ -1042,3 +776,16 @@ dict(key='papeles-fixer', topic='papeles', icon='🚫', updated='2026-12-17',
 <p class="note">Based on RA 11032 and the contact list in the DILG's Citizen's Charter, as of December 2026. This is not legal advice.</p>
 ''')),
 ]
+
+
+# Old Presyo addresses that now live on Dunong Asenso (Utang Check merged into Hiram, December 17, 2026)
+A = 'https://asenso.dunong.org'
+REDIRECTS = {
+  '/utang/': A + '/hiram/',
+  '/guides/limit-ng-interest-sa-maliit-na-utang/': A + '/guides/tunay-na-interes-ng-online-loan/',
+  '/guides/paano-kuwentahin-ang-totoong-interest/': A + '/guides/tunay-na-interes-ng-online-loan/',
+  '/guides/legit-ba-ang-lending-app/': A + '/guides/paano-malaman-kung-legit-ang-online-lending-app/',
+  '/en/guides/interest-limits-on-small-loans/': A + '/guides/en/true-cost-of-online-loans/',
+  '/en/guides/how-to-work-out-the-real-interest/': A + '/guides/en/true-cost-of-online-loans/',
+  '/en/guides/is-the-lending-app-legit/': A + '/guides/en/how-to-check-if-an-online-lending-app-is-legit/',
+}

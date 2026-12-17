@@ -13,16 +13,17 @@ Krudo is the first Dunong Presyo app: gas prices in Metro Manila, at presyo.duno
 - Krudo's "Promos ng gas" section lists brand promos that are running or about to start, with the kind, dates, conditions and a link to the brand's, bank's or DOE's own page. A promo leaves the list the day after its end date. Promos are added and edited on the moderator page; `data/promos.json` holds the starting list, which the deploy job loads (it never overwrites moderator edits) and Krudo shows if the server can't be reached. No job fetches promos by itself, because DOE's summaries are PDFs and each brand's promo page is different.
 - `/pangako/` explains what is collected and how prices are checked. `/mod/` is Krudo's moderator page. Reporter links look like `presyo.dunong.org/krudo/?r=CODE`; an old `presyo.dunong.org/?r=CODE` link forwards to Krudo.
 
-## Utang Check, ₱20 na Bigas, Padala Check, Presyo ng Papeles
+## ₱20 na Bigas, Padala Check, Presyo ng Papeles
 
-Four tools that need no user reports, each a page built from `tools/apps.py` with its script in `assets/`:
+Three tools that need no user reports, each a page built from `tools/apps.py` with its script in `assets/`:
 
-- `/utang/` (`assets/utang.js`): compares a small loan with the SEC ceilings (SEC MC No. 14, s. 2025): 6% nominal and 12% effective interest a month, 5% penalty, 100% total cost. Worked out on the phone only.
 - `/bigas/` (`assets/bigas.js`): who can buy the DA's ₱20 rice, how to register for the QR, and the monthly saving.
 - `/padala/` (`assets/padala.js`): domestic padala fees from each company's official rate table (Cebuana, Palawan, LBC, Western Union, GCash), with a tip when splitting a send is cheaper. **Re-check the tables** in `PadalaData` when a company changes its rates, and update `checked`.
 - `/papeles/` (`assets/papeles.js`): official fees for common government documents, and which are free for first-time jobseekers under RA 11261.
 
 Their guides are in `tools/guides_topics.py`, three per tool, each with a Tagalog page under `/guides/` and an English page under `/en/guides/` (linked with hreflang; the page follows the visitor's saved language). Every guide lists its sources, official ones first. Facts are as of December 17, 2026.
+
+Utang Check was merged into Dunong Asenso's Hiram (asenso.dunong.org/hiram/) on December 17, 2026. Its old addresses (`/utang/` and its three guides in both languages) are forwarding pages written by the build from `REDIRECTS` in `tools/guides_topics.py`.
 
 ## Building
 

@@ -11,7 +11,7 @@ import os, re, sys, html, json, hashlib, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from guides import GUIDES
-from guides_topics import GUIDES as TGUIDES, TOPICS
+from guides_topics import GUIDES as TGUIDES, TOPICS, REDIRECTS
 import apps as APPMOD
 
 SITE = 'https://presyo.dunong.org'
@@ -334,8 +334,8 @@ def guides_index_lang(lang):
 <body>
 {DBAR}
 <header class="hero"><div class="hero-in"><div class="lsw" role="group" aria-label="Wika / Language"><a class="lgb" href="/guides/" hreflang="fil" lang="fil" data-l="tl" aria-pressed="{'true' if tl else 'false'}">Tagalog</a><a class="lgb" href="/en/guides/" hreflang="en" lang="en" data-l="en" aria-pressed="{'false' if tl else 'true'}">English</a></div><div class="nav"><a href="/">‹ Dunong Presyo</a></div><small>Dunong Presyo</small><h1>{W('Mga gabay', 'Guides')}</h1><p>{esc(W('Para alam mo ang tamang presyo at ang karapatan mo. Libre, sa simpleng salita, may opisyal na pinagkunan.', 'So you know the right price and your rights. Free, in plain words, with official sources.'))}</p></div></header>
-<main class="wrap">{grouped_cards(lang)}</main>
-<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/utang/">Utang Check</a><a href="/bigas/">{W('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{W('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
+<main class="wrap">{grouped_cards(lang)}<p class="muted" style="margin-top:28px">{W('Para sa utang at interest, gamitin ang <a href="https://asenso.dunong.org/hiram/">Hiram</a> at ang mga <a href="https://asenso.dunong.org/guides/">gabay sa Dunong Asenso</a>.', 'For loans and interest, use <a href="https://asenso.dunong.org/hiram/">Hiram</a> and the <a href="https://asenso.dunong.org/guides/en/">guides on Dunong Asenso</a>.')}</p></main>
+<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{W('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{W('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 <script>document.querySelectorAll('.lsw a').forEach(function(a){{a.addEventListener('click',function(){{try{{localStorage.setItem('presyo.lang',a.getAttribute('data-l'))}}catch(e){{}}}})}})</script>
 {dfam_for(path)}
 </body>
@@ -352,6 +352,16 @@ def app_page(app):
     ctx = dict(SITE=SITE, DBAR=DBAR, BEACON=BEACON, HEAD_FONTS=HEAD_FONTS, dfam_for=dfam_for)
     return APPMOD.render(app, ctx, tg)
 
+
+def redirect_page(url):
+    """A page that forwards an old address to its new home (GitHub Pages has no server-side redirects)."""
+    u = esc(url)
+    return f"""<!DOCTYPE html>
+<html lang="fil"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>Lumipat na · Moved</title><link rel="canonical" href="{u}"><meta http-equiv="refresh" content="0;url={u}">
+<script>location.replace({json.dumps(url)}+location.hash)</script></head>
+<body><p>Lumipat na ang page na ito sa Dunong Asenso: <a href="{u}">{u}</a></p><p lang="en">This page moved to Dunong Asenso: <a href="{u}">{u}</a></p></body></html>
+"""
 
 def not_found():
     return f'''<!DOCTYPE html>
@@ -397,6 +407,8 @@ def main():
             write(u + 'index.html', tguide_page(g, l))
             urls.append((u, g['updated']))
             if l == 'tl': tkeep.add(g['tl']['slug'])
+    for old, new in REDIRECTS.items():
+        write(old + 'index.html', redirect_page(new))
     for app in APPMOD.APPS:
         write('/%s/index.html' % app['slug'], app_page(app))
         urls.append(('/%s/' % app['slug'], today))

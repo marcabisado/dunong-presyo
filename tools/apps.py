@@ -1,4 +1,4 @@
-# Dunong Presyo tool pages: Utang Check, ₱20 na Bigas, Padala Check, Presyo ng Papeles.
+# Dunong Presyo tool pages: ₱20 na Bigas, Padala Check, Presyo ng Papeles. (Utang Check moved into Dunong Asenso's Hiram.)
 # Built by tools/build.py. Tagalog text is the page text; English sits in data-en and is swapped in by assets/presyo.js.
 # Facts as of December 17, 2026. Each page lists its official sources.
 import html
@@ -13,79 +13,6 @@ CHECKED = 'Disyembre 17, 2026'
 CHECKED_EN = 'December 17, 2026'
 
 APPS = []
-
-# ---------------------------------------------------------------- Utang Check
-APPS.append(dict(
- slug='utang', icon='🧾', topic='utang',
- title=('Utang Check: legal ba ang patong ng utang mo?', 'Loan Check: is your loan within the legal limit?'),
- desc=('Libreng calculator: ikumpara ang utang mo sa lending company o loan app sa ceiling ng SEC simula Abril 2026: 6% interest, 12% effective kada buwan, 100% total cost.',
-       'Free calculator: compare a loan from a lending company or loan app with the SEC ceilings from April 2026: 6% interest, 12% effective a month, 100% total cost.'),
- h1=('Utang Check', 'Loan Check'),
- lead=('Legal ba ang patong ng utang mo? Ikumpara sa ceiling ng SEC para sa maliliit na utang mula sa lending company at loan app. Sa phone mo lang ito kinukuwenta; walang ipinapadala.',
-       'Is the interest on your loan legal? Compare it with the SEC ceilings for small loans from lending companies and loan apps. It is worked out on your phone only; nothing is sent.'),
- main='''
-<section class="card tool" aria-labelledby="h-calc">
- <h2 class="sh" id="h-calc">''' + T('Ilagay ang detalye ng utang', 'Enter the loan details') + '''</h2>
- <form id="u-form" autocomplete="off">
-  <label class="f"><span>''' + T('Saan ka nangutang?', 'Who did you borrow from?') + '''</span>
-   <select class="in" id="u-type">
-    <option value="lc" data-en="Lending or financing company, or a loan app">Lending o financing company, o loan app</option>
-    <option value="person" data-en="A person (5-6, a neighbor, a friend)">Indibidwal (5-6, kapitbahay, kakilala)</option>
-    <option value="card" data-en="Credit card">Credit card</option>
-    <option value="bank" data-en="Bank (personal or salary loan)">Bangko (personal o salary loan)</option>
-    <option value="pawn" data-en="Pawnshop">Pawnshop (sanla)</option>
-    <option value="coop" data-en="Cooperative">Kooperatiba</option>
-   </select></label>
-  <div class="two">
-   <label class="f"><span>''' + T('Halagang inutang (nasa kontrata)', 'Amount borrowed (in the contract)') + '''</span><input class="in" id="u-principal" inputmode="decimal" placeholder="3000"></label>
-   <label class="f"><span>''' + T('Talagang natanggap mo <em>(kung may binawas agad)</em>', 'What you actually received <em>(if fees were taken out)</em>') + '''</span><input class="in" id="u-received" inputmode="decimal" data-en-ph="Same as borrowed if nothing was taken out" placeholder="Pareho sa inutang kung walang binawas"></label>
-  </div>
-  <label class="f"><span>''' + T('Kabuuang babayaran <em>(interest at fees, hindi kasama ang multa)</em>', 'Total you will pay back <em>(interest and fees, not penalties)</em>') + '''</span><input class="in" id="u-total" inputmode="decimal" placeholder="3600"></label>
-  <div class="two">
-   <label class="f"><span>''' + T('Gaano katagal ang utang?', 'How long is the loan?') + '''</span><input class="in" id="u-term" inputmode="decimal" placeholder="30"></label>
-   <label class="f"><span>&nbsp;</span><select class="in" id="u-unit"><option value="d" data-en="days">araw</option><option value="w" data-en="weeks">linggo</option><option value="m" data-en="months">buwan</option></select></label>
-  </div>
-  <div class="two">
-   <label class="f"><span>''' + T('Paano babayaran?', 'How is it paid back?') + '''</span><select class="in" id="u-pay"><option value="one" data-en="All at once at the end">Isang bagsakan sa dulo</option><option value="inst" data-en="Equal installments">Pantay-pantay na hulog</option></select></label>
-   <label class="f" id="u-count-row" hidden><span>''' + T('Ilang hulog?', 'How many payments?') + '''</span><input class="in" id="u-count" inputmode="numeric" placeholder="4"></label>
-  </div>
-  <label class="f"><span>''' + T('Kailan ka nangutang o nag-renew?', 'When did you borrow or renew?') + '''</span><input class="in" id="u-date" type="date"></label>
-  <details class="more-in"><summary>''' + T('Dagdag (kung nakasulat sa kontrata)', 'More (if written in the contract)') + '''</summary>
-   <div class="two">
-    <label class="f"><span>''' + T('Interest rate kada buwan (%)', 'Interest rate per month (%)') + '''</span><input class="in" id="u-nir" inputmode="decimal" placeholder="6"></label>
-    <label class="f"><span>''' + T('Multa kapag late, kada buwan (%)', 'Late penalty per month (%)') + '''</span><input class="in" id="u-pen" inputmode="decimal" placeholder="5"></label>
-   </div></details>
- </form>
- <div id="u-out" class="out" aria-live="polite"></div>
-</section>
-
-<h2 class="sh">''' + T('Ang ceiling ng SEC sa maliliit na utang', 'The SEC ceilings on small loans') + '''</h2>
-<p>''' + T('Sa ilalim ng <b>SEC Memorandum Circular No. 14, Series of 2025</b>, ito ang pinakamataas na puwedeng singilin ng lending at financing company at ng kanilang online lending apps:', 'Under <b>SEC Memorandum Circular No. 14, Series of 2025</b>, these are the most that lending and financing companies and their online lending apps may charge:') + '''</p>
-<table class="kv">
-<tr><th>''' + T('Nominal interest rate', 'Nominal interest rate') + '''</th><td>''' + T('6% kada buwan (mga 0.2% kada araw)', '6% a month (about 0.2% a day)') + '''</td></tr>
-<tr><th>''' + T('Effective interest rate (kasama ang processing, service, notarial at iba pang fees)', 'Effective interest rate (with processing, service, notarial and other fees)') + '''</th><td>''' + T('12% kada buwan (mga 0.4% kada araw)', '12% a month (about 0.4% a day)') + '''</td></tr>
-<tr><th>''' + T('Multa kapag late o hindi nakabayad', 'Penalty for late or missed payment') + '''</th><td>''' + T('5% kada buwan ng halagang dapat bayaran', '5% a month of the amount due') + '''</td></tr>
-<tr><th>''' + T('Kabuuang gastos (interest, fees at multa)', 'Total cost (interest, fees and penalties)') + '''</th><td>''' + T('Hindi lalampas sa 100% ng inutang, gaano man katagal', 'No more than 100% of the amount borrowed, however long it runs') + '''</td></tr>
-</table>
-<p class="muted">''' + T('Sakop: utang na walang collateral, pang-araw-araw na gamit, ₱10,000 pababa, at hanggang 4 na buwan ang haba, na ginawa, ni-renew o ni-restructure simula Abril 1, 2026.', 'Covered: unsecured, general-purpose loans of ₱10,000 or less, up to 4 months long, made, renewed or restructured from April 1, 2026.') + '''</p>
-
-<h2 class="sh">''' + T('Bago mangutang', 'Before you borrow') + '''</h2>
-<ol>
-<li>''' + T('Tingnan kung nasa <a href="https://sec.gov.ph/lending-companies-and-financing-companies-2/list-of-recorded-online-lending-platforms/" target="_blank" rel="noopener">listahan ng SEC ng recorded online lending platforms</a> ang app, at kung wala sa <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-revoked-and-suspended-lending-companies/" target="_blank" rel="noopener">listahan ng revoked at suspended</a>.', 'Check that the app is on the <a href="https://sec.gov.ph/lending-companies-and-financing-companies-2/list-of-recorded-online-lending-platforms/" target="_blank" rel="noopener">SEC list of recorded online lending platforms</a>, and not on the <a href="https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-revoked-and-suspended-lending-companies/" target="_blank" rel="noopener">revoked and suspended list</a>.', 'span') + '''</li>
-<li>''' + T('Hingin ang <b>Disclosure Statement</b> bago pumirma. Ayon sa Truth in Lending Act, dapat malinaw ang lahat ng singil bago matuloy ang utang.', 'Ask for the <b>Disclosure Statement</b> before you sign. Under the Truth in Lending Act, every charge must be made clear before the loan goes through.') + '''</li>
-<li>''' + T('Huwag payagan ang app na makita ang contacts at photos mo.', "Don't let the app see your contacts and photos.") + '''</li>
-</ol>
-<div class="call blue"><span class="i">🛡️</span><div>''' + T('<b>Hina-harass ka ng naniningil?</b><p>Bawal sa ilalim ng SEC MC No. 18, s. 2019 ang pananakot, pagmumura, pagpapahiya at pagkontak sa mga nasa contacts mo na hindi mo guarantor o co-maker. Basahin ang <a href="/guides/legit-ba-ang-lending-app/">gabay</a> at kung <a href="https://bantay.dunong.org/saan-magreport">saan magre-report</a>.</p>', '<b>Is a collector harassing you?</b><p>SEC MC No. 18, s. 2019 bans threats, insults, shaming, and contacting people in your contacts who are not your guarantors or co-makers. Read the <a href="/en/guides/is-the-lending-app-legit/">guide</a> and <a href="https://bantay.dunong.org/en/report">where to report</a>.</p>', 'div') + '''</div></div>
-''',
- sources=[
-  ('SEC Memorandum Circular No. 14, Series of 2025 (Recalibrated Ceilings on Interest Rates and Other Fees), December 10, 2025', 'https://www.sec.gov.ph/mc-2025/sec-mc-no-14-series-of-2025/'),
-  ('SEC, List of Recorded Online Lending Platforms', 'https://sec.gov.ph/lending-companies-and-financing-companies-2/list-of-recorded-online-lending-platforms/'),
-  ('SEC, List of Revoked and Suspended Lending Companies', 'https://www.sec.gov.ph/lending-companies-and-financing-companies-2/list-of-revoked-and-suspended-lending-companies/'),
-  ('SEC Memorandum Circular No. 18, Series of 2019 (Unfair Debt Collection Practices)', 'https://sec.gov.ph/reportorial-requirements/corporations-with-secondary-licenses/financing-companies/www.sec.gov.ph/mc-2019/mc-no-18-s-2019-prohibition-on-unfair-debt-collection-practices-of-financing-companiesfc-and-lending-companieslc'),
-  ('Republic Act No. 3765, Truth in Lending Act, Lawphil', 'https://lawphil.net/statutes/repacts/ra1963/ra_3765_1963.html'),
-  ('Manila Bulletin, BSP keeps the 3% monthly cap on credit card interest (November 12, 2026)', 'https://mb.com.ph/2026/11/12/bsp-raises-credit-card-installment-interest-cap-to-15-cash-advance-fee-to-300'),
- ],
- script='/assets/utang.js'))
 
 # ---------------------------------------------------------------- ₱20 na Bigas
 SECTORS = [('senior', 'Senior citizen', 'Senior citizen'), ('pwd', 'Person with disability (PWD)', 'Person with disability (PWD)'), ('solo', 'Solo parent', 'Solo parent'),
@@ -270,7 +197,7 @@ def render(app, ctx, topic_guides):
 <ul class="srcs">{srcs}</ul>
 <p class="tiny">{T('Hindi ito legal o financial advice. Impormasyon ito mula sa opisyal na pinagkunan, as of ' + CHECKED + '.', 'This is not legal or financial advice. It is information from official sources, as of ' + CHECKED_EN + '.')}</p>
 </main>
-<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/utang/">Utang Check</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
+<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {ctx['dfam_for'](path)}
 <script src="/assets/presyo.js"></script>
 <script src="{app['script']}"></script>
