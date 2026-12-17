@@ -1,0 +1,28 @@
+name: Krudo daily report
+on:
+  schedule:
+    - cron: '0 12 * * *'   # 8 PM Manila
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Post even if nothing is new, to check that the email arrives
+        type: boolean
+        default: false
+permissions:
+  issues: write
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secret
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+        run: '[ -n "$MOD_KEY" ] || { echo "::error::Missing repository secret MOD_KEY."; exit 1; }'
+      - name: Summarize and post
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST: ${{ inputs.test }}
+        run: python3 tools/daily_report.py $([ "$TEST" = true ] && echo --test)

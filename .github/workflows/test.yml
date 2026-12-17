@@ -41,6 +41,10 @@ jobs:
         run: python3 tests/api_test.py
       - name: Browser checks
         run: python3 tests/browser_test.py /tmp/shots
+      - name: Daily report summary (dry run)
+        env:
+          MOD_KEY: modkey-test-123
+        run: python3 tools/daily_report.py --api http://127.0.0.1:8787 --dry-run
       - name: Bot check (Turnstile test keys)
         run: |
           mkdir -p /tmp/w2 && cp /tmp/w/worker.js /tmp/w/wrangler.toml /tmp/w2/ && ln -s /tmp/w/node_modules /tmp/w2/node_modules
