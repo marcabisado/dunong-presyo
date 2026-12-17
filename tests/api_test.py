@@ -145,6 +145,8 @@ check('each fuel is checked against DOE on its own', res.get('Diesel Plus', {}).
 multi_id = j.get('id')
 bp = board()[P['id']]['p']
 check('board shows every fuel of the report', bp.get('RON 95', {}).get('price') == 72.0 and bp.get('Diesel', {}).get('price') == 84.0 and bp.get('Diesel Plus', {}).get('held') is True, bp)
+s, j = call('/api/mod', key=MOD)
+check('moderator sees the held fuel of the report', s == 200 and any(h['station'] == P['id'] and h['fuel'] == 'Diesel Plus' for h in j.get('held', [])), j.get('held', [])[:2] if s == 200 else j)
 s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 95', 'price': 72.5}, {'fuel': 'RON 91', 'price': 70.0}]}, dev=G)
 check('a fuel sent again within 3 h is skipped, the new one is saved', s == 200 and j.get('skipped') == ['RON 95'] and [x['fuel'] for x in j.get('results', [])] == ['RON 91'], (s, j))
 s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 95', 'price': 73.0}]}, dev=G)
@@ -163,8 +165,7 @@ check('the confirmed fuel counts one confirmation', board()[P['id']]['p']['RON 9
 s, j = call('/api/reports/%s/photo' % multi_id, dev=G, method='PUT', raw=jpeg)
 bp = board()[P['id']]['p']
 check('one photo covers every fuel of the report', s == 200 and bp['RON 95'].get('photo') and bp['RON 95']['photo'] == bp['Diesel Plus'].get('photo'), (s, j, bp))
-s, j = call('/api/mod', key=MOD)
-check('moderator sees the held fuel of the report', s == 200 and any(h['station'] == P['id'] and h['fuel'] == 'Diesel Plus' for h in j.get('held', [])), j.get('held', [])[:2] if s == 200 else j)
+check('the photo also backs the held fuel of the report', bp['Diesel Plus'].get('held') is False, bp.get('Diesel Plus'))
 s, j = call('/api/mod/report/%s' % multi_id, {'action': 'delete', 'all': True}, key=MOD)
 bp = board()[P['id']]['p']
 check('moderator deletes every fuel of one report at once', s == 200 and j.get('n') == 3 and 'Diesel Plus' not in bp and 'RON 95' not in bp, (s, j, bp))
