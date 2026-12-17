@@ -40,6 +40,8 @@
     board.stations.forEach(function (s) { if (!s.area && by[s.id]) s.area = by[s.id]; });
   }
   function boardBtn(s) { return '<button class="btn sm soft" type="button" data-pb="' + P.esc(s.id) + '">Price board</button>'; }
+  /* the line under a station's name: its own name if it differs from the brand, and the barangay */
+  function stMore(s) { var m = P.stationParts(s).more; return m.length ? '<div class="st">' + P.esc(m.join(' · ')) + '</div>' : ''; }
   function mapBtn(s) { return km && s.lat != null ? '<button class="btn sm soft" type="button" data-map="' + P.esc(s.id) + '">' + t('Sa mapa', 'On the map') + '</button>' : ''; }
 
   /* ---------- controls ---------- */
@@ -144,7 +146,7 @@
       var who = r.confirms ? (r.confirms + 1) + t(' phone ang nag-report', ' phones reported it') : '1 report';
       var estNote = r.est ? '<span>' + t('Na-report na ' + P.peso(r.reported) + ', ' + P.signed(r.adj) + ' ayon sa anunsiyo ng oil companies', 'Reported at ' + P.peso(r.reported) + ', ' + P.signed(r.adj) + ' per the oil companies\' announcement') + '</span>' : '';
       return '<li class="' + (x.rankable && rank === 1 ? 'top' : '') + '">' +
-        '<div><div class="nm">' + (x.rankable ? '<span class="rank">' + rank + '</span>' : '') + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div><div class="nm">' + (x.rankable ? '<span class="rank">' + rank + '</span>' : '') + P.stationHead(s) + '</div>' + stMore(s) + '</div>' +
         '<div class="pr">' + (r.est ? '≈ ' : '') + P.peso(r.price) + '<small>' + P.esc(P.fuelLabel(s.brand, fuel)) + ' · ' + P.esc(P.ago(r.at)) + '</small></div>' +
         '<div class="meta">' + badges.join('') + estNote + '<span>' + who + (r.nick ? t(', unang nag-report: ', ', first reported by ') + P.esc(r.nick) : '') + '</span>' + (d ? '<span>· DOE ' + P.esc(s.brand) + ': ' + P.range(d) + '</span>' : '') + '</div>' +
         '<div class="acts">' + (r.est ? '' : '<button class="btn sm" type="button" data-ok="' + r.id + '">' + t('Tama ito', "It's correct") + '</button>') + '<button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">' + t('Mali ang presyo', 'Wrong price') + '</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + boardBtn(s) + '</div></li>';
@@ -163,7 +165,7 @@
     list2.innerHTML = none.map(function (s) {
       var e = doeEst(s);
       var pr = !e ? t('Wala pang report', 'No report yet') : e.adj ? '≈ ' + P.range([e.lo, e.hi]) + '<small>' + t('Tantiya: DOE ', 'Estimate: DOE ') + P.esc(e.label) + ', ' + P.esc(P.signed(e.adj)) + t(' mula noon', ' since then') + '</small>' : 'DOE ' + P.range(e.raw) + '<small>' + P.esc(e.label) + '</small>';
-      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + pr + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + '</div></li>';
+      return '<li class="none"><div><div class="nm">' + P.stationHead(s) + '</div>' + stMore(s) + '</div><div class="pr">' + pr + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + '</div></li>';
     }).join('');
   }
   /* ---------- pin colors ----------
@@ -257,13 +259,13 @@
     var hits = all.filter(function (s) { return !q || (s.name + ' ' + s.brand + ' ' + (s.street || '')).toLowerCase().indexOf(q) >= 0; });
     if (near) hits.sort(function (a, b) { return a._km - b._km; });
     $('rp-list').innerHTML = hits.slice(0, 30).map(function (s) {
-      return '<button type="button" role="option" data-pick="' + P.esc(s.id) + '" aria-selected="' + (chosen === s.id) + '">' + P.esc(s.name) + '<small>' + P.esc([s.brand, s.street, near && s._km < 1e8 ? s._km.toFixed(1) + ' km' : ''].filter(Boolean).join(' · ')) + '</small></button>';
+      return '<button type="button" role="option" data-pick="' + P.esc(s.id) + '" aria-selected="' + (chosen === s.id) + '">' + P.stationHead(s, true) + '<small>' + P.esc(P.stationParts(s).more.concat(near && s._km < 1e8 ? [s._km.toFixed(1) + ' km'] : []).join(' · ')) + '</small></button>';
     }).join('') || '<p class="empty" style="padding:10px 12px">' + t('Walang tugma. <a href="#" id="rp-add">Idagdag ang station ›</a>', 'No match. <a href="#" id="rp-add">Add the station ›</a>') + '</p>';
   }
   function pick(id) {
     chosen = id; var s = findStation(id);
     fillReportFuels(s);
-    $('rp-chosen').hidden = !s; $('rp-chosen').textContent = s ? t('Napili: ', 'Chosen: ') + s.name + (s.street ? ', ' + s.street : '') : '';
+    $('rp-chosen').hidden = !s; $('rp-chosen').innerHTML = s ? '<span class="rp-lbl">' + t('Napili:', 'Chosen:') + '</span> ' + P.stationHead(s, true) : '';
     $('rp-list').hidden = !!s; $('rp-q').value = '';
   }
   $('rp-list').addEventListener('click', function (e) {
@@ -337,7 +339,7 @@
   var flagId = null, flagSt = null;
   function openFlag(id, st) {
     flagId = id; flagSt = st; var s = findStation(st), r = s && s.p[fuel];
-    $('fl-what').textContent = s ? s.name + ': ' + P.fuelLabel(s.brand, fuel) + ' ' + (r ? P.peso(r.price) : '') : '';
+    $('fl-what').textContent = s ? P.stationText(s) + ': ' + P.fuelLabel(s.brand, fuel) + ' ' + (r ? P.peso(r.price) : '') : '';
     $('fl-reason').value = ''; $('fl-err').textContent = ''; $('dlg-flag').showModal(); tsF.prime();
   }
   $('fl-report').addEventListener('click', function () { $('dlg-flag').close(); openReport(flagSt); });
@@ -371,7 +373,7 @@
     if (!board || boardCity !== city || !reportCity(city)) { sec.hidden = true; return; }
     sec.hidden = false;
     var now = Date.now(), all = [];
-    board.stations.forEach(function (s) { var r = s.p[fuel]; if (fresh(r, now)) all.push({ s: s, r: r, label: lbLabel(s) }); });
+    board.stations.forEach(function (s) { var r = s.p[fuel]; if (fresh(r, now)) all.push({ s: s, r: r, label: lbLabel(s), fuel: fuel }); });
     all.sort(function (a, b) { return a.r.price - b.r.price || b.r.at - a.r.at; });
     /* barangays: from the station list; shown once the list has them */
     var areas = {};
@@ -388,7 +390,7 @@
       : t('Wala pang bagong report ng ' + P.fuelName(fuel) + ' sa ' + place + ' ngayong linggo. I-report ang presyo na nakita mo para lumabas dito.', 'No new ' + P.fuelName(fuel) + ' reports in ' + place + ' this week yet. Report the price you saw so it shows here.');
     $('lb').innerHTML = lbRows.slice(0, 10).map(function (x, i) {
       var s = x.s, r = x.r;
-      return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="lb-n">' + (i + 1) + '</span><div class="lb-w"><b>' + P.esc(x.label) + '</b><span>' + P.esc([s.name !== s.brand ? s.name : '', s.street, lbArea ? '' : s.area].filter(Boolean).join(' · ')) + '</span>' +
+      return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="lb-n">' + (i + 1) + '</span><div class="lb-w">' + P.stationHead(s, true) + '<span>' + P.esc([P.fuelLabel(s.brand, fuel)].concat(P.stationParts(s).more.filter(function (m) { return !lbArea || m !== s.area; })).join(' · ')) + '</span>' +
         '<span class="lb-t"><i class="' + freshClass(r, now) + '"></i>' + P.esc(P.ago(r.at)) + (r.confirms ? ', ' + (r.confirms + 1) + t(' phone ang nag-report', ' phones reported it') : '') + '</span></div>' +
         '<div class="lb-p">' + P.peso(r.price) + '</div><div class="lb-a">' + boardBtn(s) + mapBtn(s) + '</div></li>';
     }).join('');
@@ -400,7 +402,7 @@
     $('lb-by').hidden = lbArea !== '' || !bn.length;
     $('lb-tbl').tBodies[0].innerHTML = bn.map(function (a) {
       var x = best[a];
-      return '<tr><td>' + P.esc(a) + '</td><td>' + P.esc(x.label) + '<br><small>' + P.esc([x.s.name !== x.s.brand ? x.s.name : '', x.s.street].filter(Boolean).join(' · ')) + '</small></td><td class="n">' + P.peso(x.r.price) + '<br><small>' + P.esc(P.ago(x.r.at)) + '</small></td></tr>';
+      return '<tr><td>' + P.esc(a) + '</td><td>' + P.stationHead(x.s, true) + '<small>' + P.esc([P.fuelLabel(x.s.brand, fuel)].concat(P.stationParts(x.s).more.filter(function (m) { return m !== x.s.area; })).join(' · ')) + '</small></td><td class="n">' + P.peso(x.r.price) + '<br><small>' + P.esc(P.ago(x.r.at)) + '</small></td></tr>';
     }).join('');
   }
   $('lb-area').addEventListener('change', function () { lbArea = this.value; renderLeader(); });
@@ -422,7 +424,7 @@
     if (!s || !window.KrudoBoard) { P.toast(t('Hindi makita ang station.', "Can't find the station.")); return; }
     var nm = [s.brand !== 'Independent' ? s.brand : '', s.name !== s.brand ? s.name : '', s.street].filter(Boolean).join(' ');
     showImage(window.KrudoBoard.station(s, cityName(city)), {
-      title: 'Price board: ' + (s.name || s.brand),
+      title: 'Price board: ' + P.stationText(s),
       file: 'krudo-' + window.KrudoBoard.slug(nm) + '.png',
       text: t('Presyo ng gas sa ' + nm + ', ' + cityName(city) + ', ayon sa report ng drivers sa Krudo.', 'Gas prices at ' + nm + ', ' + cityName(city) + ', from drivers\' reports on Krudo.'),
       url: (C.site || location.origin) + '/krudo/?s=' + encodeURIComponent(s.id)

@@ -55,6 +55,12 @@ with sync_playwright() as pw:
         check(name + ': DOE source line shown', 'Department of Energy' in pg.locator('#doe-src').inner_text())
         pg.wait_for_selector('#board li', timeout=15000)
         check(name + ': station board filled', pg.locator('#board li').count() >= 1)
+        # station names: the brand on a yellow tag with dark letters, the branch (street) big under it
+        tag = pg.locator('#board .sname .sbrand').first
+        tag_bg = tag.evaluate('e => getComputedStyle(e).backgroundColor')
+        br_size = pg.locator('#board .sname .sbranch').first.evaluate('e => parseFloat(getComputedStyle(e).fontSize)')
+        check(name + ': station names show the brand on a yellow tag and a big branch name', tag_bg == 'rgb(255, 214, 48)' and br_size >= 19, (tag_bg, br_size))
+        check(name + ': no-report stations use the same name style', pg.locator('#board2 .sname .sbrand').count() >= 1)
         check(name + ': estimate badge on older reports after the weekly change', pg.locator('#board .badge.est').count() >= 1 and 'Ngayong linggo' in pg.locator('#st-sum').inner_text(), pg.locator('#st-sum').inner_text())
         nr = pg.locator('#board2 li').first.text_content() if pg.locator('#board2 li').count() else ''
         check(name + ': stations with no report show a DOE-based estimate for this week', '≈' in nr and 'Tantiya: DOE' in nr, nr)
@@ -80,6 +86,7 @@ with sync_playwright() as pw:
         pop = pg.locator('#kmap .leaflet-popup .kpop').inner_text()
         check(name + ': pin shows the station and its price', '₱' in pop and 'Daan papunta' in pop, pop)
         check(name + ': pin says how its price compares with the average', 'average' in pop, pop)
+        check(name + ': pin shows the brand tag and the branch', pg.locator('#kmap .leaflet-popup .kpop .sbrand').count() == 1 and pg.locator('#kmap .leaflet-popup .kpop .sbranch').count() == 1, pop)
         check(name + ': zoomed-in pins show prices', pg.locator('#kmap .kmap-map.lo').count() == 0)
         pg.wait_for_timeout(600)
         pg.locator('#kmap').screenshot(path='%s/map-pin-%s.png' % (OUT, name))
@@ -98,6 +105,7 @@ with sync_playwright() as pw:
             pg.wait_for_selector('#rp-list [data-pick]')
             pg.locator('#rp-list [data-pick]').last.click()
             check('station picked', pg.locator('#rp-chosen').is_visible())
+            check('chosen station shows the brand tag and the branch', pg.locator('#rp-chosen .sbrand').inner_text().strip().lower() == 'shell' and pg.locator('#rp-chosen .sbranch').count() == 1, pg.locator('#rp-chosen').inner_text())
             rows = pg.locator('#rp-rows').inner_text()
             check('report form has a box for each fuel the station sells, by brand name', pg.locator('#rp-rows [data-g]').count() == 5 and 'V-Power Diesel' in rows and 'FuelSave Gasoline' in rows, rows)
             check('fuels the brand does not list are under "Iba pang gas"', pg.locator('#rp-more').is_visible() and pg.locator('#rp-rows2 [data-g]').count() == 2)
@@ -115,6 +123,11 @@ with sync_playwright() as pw:
             check('one report sends two fuels from the page', t.startswith('Salamat') and '2 presyo' in t, t)
             pg.wait_for_timeout(1500)
             pg.screenshot(path='%s/after-report.png' % OUT, full_page=True)
+            # the station list in dark mode (the yellow tag keeps its dark letters)
+            pg.emulate_media(color_scheme='dark'); pg.wait_for_timeout(200)
+            pg.locator('#board').screenshot(path='%s/stations-dark.png' % OUT)
+            pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(200)
+            pg.locator('#board').screenshot(path='%s/stations-light.png' % OUT)
             # brand fuel names, the leaderboard and the price board pictures
             check('fuel names line names the brands', 'Diesel Max (Petron)' in pg.locator('#fuel-names').inner_text(), pg.locator('#fuel-names').inner_text())
             pg.wait_for_selector('#leader:not([hidden]) #lb li', timeout=10000)

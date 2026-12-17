@@ -117,7 +117,7 @@
           : c.tone === 'hi' ? P.t(amt + ' mas mahal sa average (' + base + ')', amt + ' above the average (' + base + ')') : P.t('Malapit sa average (' + base + ')', 'Near the average (' + base + ')')) + '</p>';
       }
       var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
-      return '<div class="kpop"><b class="kpop-nm">' + P.esc(s.name) + '</b><div class="kpop-st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div>' +
+      return '<div class="kpop"><div class="kpop-nm">' + P.stationHead(s) + '</div>' + (P.stationParts(s).more.length ? '<div class="kpop-st">' + P.esc(P.stationParts(s).more.join(' · ')) + '</div>' : '') +
         (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">' + P.t('Wala pang report sa station na ito.', 'No report for this station yet.') + '</p>') + avg + note + doe +
         (opt.canReport ? '<div class="kpop-acts"><button class="btn sm" type="button" data-rep="' + P.esc(s.id) + '">' + P.t('I-report', 'Report') + '</button>' : '<div class="kpop-acts">') +
         '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">' + P.t('Daan papunta', 'Directions') + '</a></div></div>';
@@ -133,7 +133,7 @@
         seen[s.id] = 1;
         var icon = L.divIcon({ className: 'kpin-wrap', html: pinHtml(it), iconSize: null, iconAnchor: [0, 0], popupAnchor: [0, -30] });
         var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'est' ? 300 : it.kind === 'weak' ? 200 : 0;
-        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + (it.r.est ? P.t('mga ', 'about ') : '') + P.peso(it.r.price) + (it.r.est ? P.t(' (tantiya)', ' (estimate)') : '') : P.t(', wala pang report', ', no report yet') + (it.est && it.est.hi - it.est.lo <= 2 ? P.t(', tantiya mga ', ', estimate about ') + P.peso(mid(it.est)) : ''));
+        var title = P.stationText(s) + (it.r ? ', ' + P.fuelName(fuel) + ' ' + (it.r.est ? P.t('mga ', 'about ') : '') + P.peso(it.r.price) + (it.r.est ? P.t(' (tantiya)', ' (estimate)') : '') : P.t(', wala pang report', ', no report yet') + (it.est && it.est.hi - it.est.lo <= 2 ? P.t(', tantiya mga ', ', estimate about ') + P.peso(mid(it.est)) : ''));
         if (it.cmp) title += it.cmp.tone === 'lo' ? P.t(', mas mura sa average', ', below average') : it.cmp.tone === 'hi' ? P.t(', mas mahal sa average', ', above average') : P.t(', malapit sa average', ', near average');
         var m = marks[s.id];
         if (!m) {

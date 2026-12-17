@@ -224,6 +224,26 @@
   P.applyFuels();
   document.addEventListener('presyo:lang', P.applyFuels);
   P.fuelName = function (k) { for (var i = 0; i < P.FUELS.length; i++) if (P.FUELS[i][0] === k) return P.FUELS[i][1]; return k; };
+  /* ---- a station's name, split the way drivers say it: brand + branch ("Petron" + "Doña Soledad Avenue") ----
+     brand: the brand, or for an independent station its own name ("Aramco"), or "Independent" when it has none;
+     branch: the street, or the barangay when the street isn't known; more: the station's own name when it
+     differs from the brand ("Petron Gasul") and the barangay under a street. Plain text only, no logos. */
+  P.stationParts = function (s) {
+    s = s || {};
+    var ind = !s.brand || s.brand === 'Independent', nm = (s.name || '').trim();
+    var plain = !nm || /^gas station$/i.test(nm);
+    var brand = !ind ? s.brand : !plain ? nm : 'Independent';
+    var own = !ind && nm && nm.toLowerCase() !== s.brand.toLowerCase() ? nm : '';
+    var branch = s.street || s.area || '';
+    return { brand: brand, branch: branch, more: [own, s.street ? s.area : ''].filter(Boolean) };
+  };
+  P.stationText = function (s) { var p = P.stationParts(s); return [p.brand, p.branch].filter(Boolean).join(' '); };
+  /* the yellow brand tag and the big branch name (class sname); small: a smaller version for pickers */
+  P.stationHead = function (s, small) {
+    var p = P.stationParts(s);
+    return '<span class="sname' + (small ? ' sm' : '') + '"><span class="sbrand">' + P.esc(p.brand) + '</span>' +
+      (p.branch ? '<span class="sbranch">' + P.esc(p.branch) + '</span>' : '') + '</span>';
+  };
   /* page text in the chosen language once the page is read (scripts load at the end of the body) */
   P.applyLang();
 })();

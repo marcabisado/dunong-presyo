@@ -34,6 +34,16 @@
     var t = fit(x, text, maxW, size, min, weight); x.fillStyle = color; x.textAlign = align || 'left'; x.textBaseline = 'alphabetic'; x.fillText(t, px, py);
   }
 
+  /* a station's brand on a yellow tag (the same tag as on the page), left edge at px, text baseline at py; returns its width */
+  var TAG = '#ffd630', TAG_INK = '#1c1500';
+  function brandTag(x, brand, px, py, maxW, size, min) {
+    var t = fit(x, String(brand || '').toUpperCase(), maxW - size * 0.7, size, min, '700'), padX = Math.round(x.measureText('M').width * 0.45);
+    var w = x.measureText(t).width + padX * 2, h = Math.round(parseInt(x.font, 10) * 1.32), top = py - Math.round(h * 0.76);
+    rr(x, px, top, w, h, Math.round(h * 0.2)); x.fillStyle = TAG; x.fill();
+    x.fillStyle = TAG_INK; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(t, px + padX, py);
+    return w;
+  }
+
   /* ---------- seven-segment price, like the LED numbers on a station's price sign ---------- */
   var SEGS = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', '-': 'g' };
   function segPath(x, s, cx, cy, w, h, t) {
@@ -115,13 +125,13 @@
       frame(x);
       txt(x, P.t('KRUDO · PRESYO NG GAS', 'KRUDO · GAS PRICES'), 80, 118, 600, 28, 22, '700', '#9cc6f5');
       txt(x, 'as of ' + day(now), W - 80, 118, 380, 26, 20, '600', SOFT, 'right');
-      var brand = s.brand && s.brand !== 'Independent' ? s.brand.toUpperCase() : (s.name || 'Gas station').toUpperCase();
-      txt(x, brand, 80, 222, W - 160, 96, 56, '700', INK);
-      var name = s.brand && s.brand !== 'Independent' && s.name && s.name.toUpperCase() !== brand ? s.name : '';
-      txt(x, [name, s.street].filter(Boolean).join(' · ') || ' ', 80, 278, W - 160, 38, 26, '600', '#dfe7ee');
-      txt(x, [s.area, cityName].filter(Boolean).join(', '), 80, 322, W - 160, 32, 24, '500', SOFT);
+      /* the brand on a yellow tag, the branch (street) big under it, then the station's own name and the place */
+      var p = P.stationParts(s), own = p.more.filter(function (m) { return m !== s.area; });
+      brandTag(x, p.brand, 80, 214, W - 160, 58, 34);
+      txt(x, p.branch || ' ', 80, 296, W - 160, 64, 34, '700', INK);
+      txt(x, own.concat([[s.street ? s.area : '', cityName].filter(Boolean).join(', ')]).filter(Boolean).join(' · ') || ' ', 80, 342, W - 160, 30, 22, '500', SOFT);
 
-      var fuels = P.stationFuels(s, true).slice(0, 6), top = 360, bottom = H - 220, n = Math.max(fuels.length, 3);
+      var fuels = P.stationFuels(s, true).slice(0, 6), top = 372, bottom = H - 220, n = Math.max(fuels.length, 3);
       var gap = 16, rowH = Math.min(176, (bottom - top - gap * (n - 1)) / n);
       fuels.forEach(function (f, i) {
         var y = top + i * (rowH + gap), r = s.p && s.p[f.grade];
@@ -155,8 +165,10 @@
         x.beginPath(); x.arc(126, y + rowH / 2, 32, 0, 7); x.fillStyle = i === 0 ? '#8fd39a' : '#2a3a4c'; x.fill();
         x.font = '700 34px ' + FONT; x.textAlign = 'center'; x.fillStyle = i === 0 ? '#0b1118' : INK; x.fillText(String(i + 1), 126, y + rowH / 2 + 12);
         var left = ledPrice(x, it.r.price, W - 104, y + (rowH - 92) / 2, 92), tw = left - 180 - 50;
-        txt(x, it.label, 180, y + rowH * 0.36, tw, 40, 24, '700', INK);
-        txt(x, [it.s.name !== it.s.brand ? it.s.name : '', it.s.street, it.s.area].filter(Boolean).join(' · ') || ' ', 180, y + rowH * 0.36 + 38, tw, 26, 18, '500', '#dfe7ee');
+        /* brand tag + big branch on the first line, the fuel's own name and the rest under it */
+        var p = P.stationParts(it.s), ty = y + rowH * 0.36, bw = brandTag(x, p.brand, 180, ty, Math.min(tw, 260), 26, 18);
+        txt(x, p.branch || ' ', 180 + bw + 12, ty, Math.max(60, tw - bw - 12), 36, 20, '700', INK);
+        txt(x, [P.fuelLabel(it.s.brand, it.fuel)].concat(p.more.filter(function (m) { return m !== it.s.area; }), [it.s.street ? it.s.area : '']).filter(Boolean).join(' · '), 180, ty + 38, tw, 26, 18, '500', '#dfe7ee');
         txt(x, P.t('Na-report ', 'Reported ') + when(it.r.at), 180, y + rowH * 0.36 + 72, tw, 24, 18, '500', SOFT);
       });
       if (!rows.length) txt(x, P.t('Wala pang bagong report ngayong linggo.', 'No new reports this week yet.'), W / 2, top + 200, W - 200, 40, 26, '600', SOFT, 'center');
