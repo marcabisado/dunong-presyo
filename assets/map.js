@@ -1,0 +1,143 @@
+/* Krudo map: every station as a pin with its latest price, on OpenStreetMap, with an optional satellite view.
+   Made by Dunong (https://dunong.org). Uses Leaflet (assets/leaflet/, BSD-2-Clause).
+   Street map: OpenStreetMap's own tiles (free, credit shown on the map, see operations.osmfoundation.org/policies/tiles/).
+   Satellite: Esri World Imagery through the ArcGIS static basemap tiles service. It needs an API key from an
+   ArcGIS Location Platform account (window.PRESYO.esriKey). Without a key the Satellite button is not shown. */
+(function () {
+  var P = window.Py, C = window.PRESYO || {};
+  var OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  var OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+  var ESRI_BASE = 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/';
+  var ESRI_CREDIT = 'Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> | Esri, Maxar, Earthstar Geographics, TomTom, Garmin, GIS User Community';
+  var LO_ZOOM = 14; /* below this the pins shrink to dots so the prices don't pile up */
+
+  function init(box, opt) {
+    if (!window.L || !box) return null;
+    var L = window.L, el = box.querySelector('.kmap-map');
+    var map = L.map(el, { center: [14.48, 121.01], zoom: 13, minZoom: 10, maxZoom: 19, scrollWheelZoom: false, zoomControl: true });
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+    var street = L.tileLayer(OSM_URL, { maxZoom: 19, attribution: OSM_CREDIT }).addTo(map);
+    var sat = null, satKey = (C.esriKey || '').trim();
+    if (satKey) {
+      var q = '?token=' + encodeURIComponent(satKey);
+      /* the service uses 512px tiles, one zoom level below the usual 256px scheme */
+      sat = L.layerGroup([
+        L.tileLayer(ESRI_BASE + 'arcgis/imagery/static/tile/{z}/{y}/{x}' + q, { tileSize: 512, zoomOffset: -1, maxNativeZoom: 19, maxZoom: 19, attribution: ESRI_CREDIT }),
+        L.tileLayer(ESRI_BASE + 'arcgis/imagery/labels/static/tile/{z}/{y}/{x}' + q, { tileSize: 512, zoomOffset: -1, maxNativeZoom: 19, maxZoom: 19 })
+      ]);
+    }
+    var mode = 'street';
+
+    /* map / satellite switch and "Nasaan ako", drawn on the map like other map apps */
+    var Ctl = L.Control.extend({
+      options: { position: 'topright' },
+      onAdd: function () {
+        var d = L.DomUtil.create('div', 'kmap-ctl');
+        d.innerHTML = (sat ? '<div class="kmap-seg" role="group" aria-label="Klase ng mapa"><button type="button" data-layer="street" aria-pressed="true">Mapa</button><button type="button" data-layer="sat" aria-pressed="false">Satellite</button></div>' : '') +
+          '<button type="button" class="kmap-me" data-me aria-label="Ipakita kung nasaan ako">📍 Nasaan ako</button>';
+        L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+        return d;
+      }
+    });
+    var ctl = new Ctl(); map.addControl(ctl);
+    var ctlEl = ctl.getContainer();
+    function setMode(m) {
+      if (!sat || m === mode) return;
+      mode = m; P.pref('maplayer', m);
+      if (m === 'sat') { map.removeLayer(street); sat.addTo(map); } else { map.removeLayer(sat); street.addTo(map); }
+      box.classList.toggle('sat', m === 'sat');
+      ctlEl.querySelectorAll('[data-layer]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-layer') === m)); });
+    }
+    ctlEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-layer]'); if (b) { setMode(b.getAttribute('data-layer')); return; }
+      if (e.target.closest('[data-me]')) locate();
+    });
+    if (sat && P.pref('maplayer') === 'sat') setMode('sat');
+
+    /* the wheel zooms only after the map is tapped, so scrolling the page doesn't get stuck on it */
+    map.on('click focus', function () { map.scrollWheelZoom.enable(); });
+    el.addEventListener('mouseleave', function () { map.scrollWheelZoom.disable(); });
+    function zoomClass() { el.classList.toggle('lo', map.getZoom() < LO_ZOOM); }
+    map.on('zoomend', zoomClass); zoomClass();
+
+    /* "Nasaan ako": the location stays on this phone, the map only centers on it */
+    var me = null;
+    function locate() {
+      if (!navigator.geolocation) { P.toast('Walang location sa browser na ito.'); return; }
+      var b = ctlEl.querySelector('[data-me]'); b.disabled = true;
+      navigator.geolocation.getCurrentPosition(function (p) {
+        b.disabled = false;
+        var ll = [p.coords.latitude, p.coords.longitude];
+        if (me) me.remove();
+        me = L.layerGroup([
+          L.circle(ll, { radius: Math.min(p.coords.accuracy || 50, 500), color: '#1d5aa6', weight: 1, fillOpacity: 0.12, interactive: false }),
+          L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1d5aa6', fillOpacity: 1 }).bindTooltip('Nandito ka')
+        ]).addTo(map);
+        map.setView(ll, Math.max(map.getZoom(), 15));
+      }, function () { b.disabled = false; P.toast('Hindi makuha ang lokasyon. I-zoom at hanapin na lang sa mapa.'); }, { timeout: 10000, maximumAge: 120000 });
+    }
+
+    /* ---------- pins ---------- */
+    var layer = L.layerGroup().addTo(map), marks = {}, fitted = '';
+
+    function pinHtml(it) {
+      var label = it.r ? P.peso(it.r.price) : P.esc(it.s.brand || 'Station');
+      return '<span class="kpin k-' + it.kind + '">' + (it.rank && it.rank <= 3 ? '<i>' + it.rank + '</i>' : '') + '<b>' + label + '</b></span>';
+    }
+    function popupHtml(it, fuel) {
+      var s = it.s, rows = [];
+      P.FUELS.forEach(function (f) {
+        var r = s.p && s.p[f[0]]; if (!r) return;
+        rows.push('<tr' + (f[0] === fuel ? ' class="on"' : '') + '><td>' + P.esc(f[1]) + '</td><td class="n">' + P.peso(r.price) + '</td><td class="t">' + P.esc(P.ago(r.at)) + (r.held ? ' · hinihintay ang kumpirmasyon' : '') + '</td></tr>');
+      });
+      var note = '';
+      if (it.kind === 'weak' && it.r) note = '<p class="kpop-note">' + (it.r.held ? 'Hinihintay pa ang kumpirmasyon ng presyong ito.' : it.old ? 'Luma na ang report na ito.' : 'Na-report ito bago ang price change noong Martes.') + '</p>';
+      var doe = it.doe ? '<p class="kpop-doe">DOE ' + P.esc(s.brand) + ', ' + P.esc(P.fuelName(fuel)) + ': ' + P.range(it.doe) + '</p>' : '';
+      var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
+      return '<div class="kpop"><b class="kpop-nm">' + P.esc(s.name) + '</b><div class="kpop-st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div>' +
+        (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">Wala pang report sa station na ito.</p>') + note + doe +
+        (opt.canReport ? '<div class="kpop-acts"><button class="btn sm" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' : '<div class="kpop-acts">') +
+        '<a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">Daan papunta</a></div></div>';
+    }
+
+    /* items: [{s, r, kind: 'top'|'ok'|'weak'|'none', rank, doe, old}] for the chosen fuel */
+    function update(items, fuel, cityKey) {
+      opt.canReport = !!opt.reportOn();
+      var seen = {}, open = null;
+      items.forEach(function (it) {
+        var s = it.s; if (s.lat == null || s.lng == null) return;
+        seen[s.id] = 1;
+        var icon = L.divIcon({ className: 'kpin-wrap', html: pinHtml(it), iconSize: null, iconAnchor: [0, 0], popupAnchor: [0, -30] });
+        var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'weak' ? 200 : 0;
+        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + P.peso(it.r.price) : ', wala pang report');
+        var m = marks[s.id];
+        if (!m) {
+          m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);
+          m.bindPopup('', { maxWidth: 300, minWidth: 220, autoPanPadding: [16, 16] });
+        } else {
+          if (m.isPopupOpen()) open = m;
+          m.setLatLng([s.lat, s.lng]); m.setIcon(icon); m.setZIndexOffset(z);
+          if (m._icon) { m._icon.title = title; }
+        }
+        m.setPopupContent(popupHtml(it, fuel));
+      });
+      Object.keys(marks).forEach(function (id) { if (!seen[id]) { layer.removeLayer(marks[id]); delete marks[id]; } });
+      if (open) open.openPopup();
+      if (fitted !== cityKey) {
+        var pts = items.filter(function (it) { return it.s.lat != null; }).map(function (it) { return [it.s.lat, it.s.lng]; });
+        if (pts.length) { map.fitBounds(pts, { padding: [24, 24], maxZoom: 15 }); fitted = cityKey; }
+      }
+    }
+    function focus(id) {
+      var m = marks[id]; if (!m) return false;
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      map.setView(m.getLatLng(), Math.max(map.getZoom(), 16));
+      setTimeout(function () { m.openPopup(); }, 250);
+      return true;
+    }
+    function resize() { map.invalidateSize(); }
+    return { update: update, focus: focus, resize: resize, map: map, setMode: setMode, hasSat: !!sat };
+  }
+
+  window.KrudoMap = { init: init };
+})();

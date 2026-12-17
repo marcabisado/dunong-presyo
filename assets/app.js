@@ -10,6 +10,27 @@
 
   function reportCity(c) { return reports && C.reportCities.indexOf(c) >= 0; }
 
+  /* ---------- map (assets/map.js) ---------- */
+  var km = window.KrudoMap ? window.KrudoMap.init($('kmap'), { reportOn: function () { return reportCity(city) && board && boardCity === city; } }) : null;
+  var spots = {}; /* station lists from data/stations/<city>.json, shown on the map when reports can't load */
+  function showMap(items) {
+    var box = $('kmap'); if (!km || !box) return;
+    var was = box.hidden; box.hidden = !items;
+    if (!items) return;
+    if (was) km.resize();
+    km.update(items, fuel, city);
+  }
+  function staticItems() {
+    var sp = spots[city];
+    if (sp === undefined) {
+      var c = city; spots[c] = null;
+      P.json('/data/stations/' + c + '.json').then(function (d) { spots[c] = d.stations || []; if (c === city) renderBoard(); }).catch(function () { spots[c] = []; });
+      return null;
+    }
+    return sp && sp.length ? sp.map(function (s) { var x = Object.assign({ p: {} }, s); return { s: x, kind: 'none', doe: doeFor(x) }; }) : null;
+  }
+  function mapBtn(s) { return km && s.lat != null ? '<button class="btn sm soft" type="button" data-map="' + P.esc(s.id) + '">Sa mapa</button>' : ''; }
+
   /* ---------- controls ---------- */
   function fillFuels() {
     $('fuels').innerHTML = P.FUELS.map(function (f) {
@@ -62,12 +83,12 @@
     var on = reportCity(city);
     $('st-actions').hidden = !on; $('osm-credit').hidden = !on;
     if (!on) {
-      list.innerHTML = ''; $('noreport').hidden = true;
+      list.innerHTML = ''; $('noreport').hidden = true; showMap(staticItems());
       sum.innerHTML = reports ? 'Wala pang listahan ng stations para sa ' + P.esc(cityName(city)) + '. Nagsisimula kami sa Parañaque; malapit na ang ibang lungsod. Nasa ibaba ang DOE range.' : 'Malapit na ang report ng drivers. Nasa ibaba ang DOE range.';
       return;
     }
-    if (boardErr && (!board || boardCity !== city)) { list.innerHTML = ''; $('noreport').hidden = true; sum.textContent = boardErr + ' Nasa ibaba pa rin ang DOE range.'; return; }
-    if (!board || boardCity !== city) { sum.textContent = 'Kinukuha ang reports…'; list.innerHTML = ''; return; }
+    if (boardErr && (!board || boardCity !== city)) { list.innerHTML = ''; $('noreport').hidden = true; sum.textContent = boardErr + ' Nasa ibaba pa rin ang DOE range.'; showMap(staticItems()); return; }
+    if (!board || boardCity !== city) { sum.textContent = 'Kinukuha ang reports…'; list.innerHTML = ''; showMap(staticItems()); return; }
     var now = Date.now(), change = P.lastChange(now), rows = [], none = [];
     board.stations.forEach(function (s) {
       var r = s.p[fuel];
@@ -77,9 +98,9 @@
     });
     rows.sort(function (a, b) { return (b.rankable - a.rankable) || (a.r.held - b.r.held) || (a.old - b.old) || (a.r.price - b.r.price); });
     var rank = 0;
+    rows.forEach(function (x) { x.rank = x.rankable ? ++rank : 0; });
     list.innerHTML = rows.map(function (x) {
-      var s = x.s, r = x.r, badges = [];
-      if (x.rankable) rank++;
+      var s = x.s, r = x.r, badges = [], rank = x.rank;
       if (r.held) badges.push('<span class="badge held">Hinihintay ang kumpirmasyon</span>');
       else if (x.old) badges.push('<span class="badge old">Luma na ang report</span>');
       else if (x.before) badges.push('<span class="badge old">Bago ang price change</span>');
@@ -91,8 +112,11 @@
         '<div><div class="nm">' + (x.rankable ? '<span class="rank">' + rank + '</span>' : '') + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div>' +
         '<div class="pr">' + P.peso(r.price) + '<small>' + P.esc(P.ago(r.at)) + '</small></div>' +
         '<div class="meta">' + badges.join('') + '<span>' + who + (r.nick ? ', unang nag-report: ' + P.esc(r.nick) : '') + '</span>' + (d ? '<span>· DOE ' + P.esc(s.brand) + ': ' + P.range(d) + '</span>' : '') + '</div>' +
-        '<div class="acts"><button class="btn sm" type="button" data-ok="' + r.id + '">Tama ito</button><button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">Mali ang presyo</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button></div></li>';
+        '<div class="acts"><button class="btn sm" type="button" data-ok="' + r.id + '">Tama ito</button><button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">Mali ang presyo</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + '</div></li>';
     }).join('');
+    showMap(rows.map(function (x) {
+      return { s: x.s, r: x.r, kind: x.rankable ? (x.rank <= 3 ? 'top' : 'ok') : 'weak', rank: x.rank, old: x.old, doe: doeFor(x.s) };
+    }).concat(none.map(function (s) { return { s: s, kind: 'none', doe: doeFor(s) }; })));
     var fresh = rows.filter(function (x) { return x.rankable; }).length;
     sum.textContent = rows.length ? (fresh ? fresh + ' station ang may bagong report ng ' + P.fuelName(fuel) + ' ngayong linggo. Pinakamura ang nasa itaas.' : 'Wala pang bagong report ngayong linggo. Makakatulong ka: i-report ang presyo na nakita mo.')
       : 'Wala pang report ng ' + P.fuelName(fuel) + ' sa ' + cityName(city) + '. Ikaw na ang mauna!';
@@ -100,7 +124,7 @@
     $('noreport-sum').textContent = none.length + ' station na wala pang report ng ' + P.fuelName(fuel);
     list2.innerHTML = none.map(function (s) {
       var d = doeFor(s);
-      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + (d ? 'DOE ' + P.range(d) : 'Wala pang report') + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button></div></li>';
+      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + (d ? 'DOE ' + P.range(d) : 'Wala pang report') + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + '</div></li>';
     }).join('');
   }
   function render() { renderDoe(); renderBoard(); }
@@ -117,6 +141,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-close]'); if (t) { t.closest('dialog').close(); return; }
     t = e.target.closest('[data-rep]'); if (t) { openReport(t.getAttribute('data-rep')); return; }
+    t = e.target.closest('[data-map]'); if (t) { if (km) km.focus(t.getAttribute('data-map')); return; }
     t = e.target.closest('[data-ok]'); if (t) { confirmReport(t); return; }
     t = e.target.closest('[data-bad]'); if (t) { openFlag(t.getAttribute('data-bad'), t.getAttribute('data-st')); }
   });

@@ -15,8 +15,12 @@ SITE = sys.argv[3] if len(sys.argv) > 3 else 'http://127.0.0.1:8788'
 os.makedirs(OUT, exist_ok=True)
 fails, errors = [], []
 
-CONFIG = ("window.PRESYO={api:%s,site:%s,turnstile:'',reportCities:['paranaque'],email:'dunong.org@gmail.com'};"
-          % (json.dumps(API), json.dumps(SITE)))
+def config(api=API, esri=''):
+    return ("window.PRESYO={api:%s,site:%s,turnstile:'',reportCities:['paranaque'],esriKey:%s,email:'dunong.org@gmail.com'};"
+            % (json.dumps(api), json.dumps(SITE), json.dumps(esri)))
+
+
+CONFIG = config()
 
 
 def check(name, cond, detail=''):
@@ -24,11 +28,13 @@ def check(name, cond, detail=''):
     if not cond: fails.append(name)
 
 
-def local_only(ctx):
-    """Answer requests to other hosts (analytics beacon, fonts) with an empty reply, so the test needs no internet."""
-    ctx.route(lambda u: not u.startswith(('http://127.0.0.1', 'http://localhost', 'data:', 'blob:')),
-              lambda r: r.fulfill(status=204, body=''))
-    ctx.route('**/assets/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=CONFIG))
+def local_only(ctx, cfg=None, seen=None):
+    """Answer requests to other hosts (analytics beacon, fonts, map tiles) with an empty reply, so the test needs no internet."""
+    def other(r):
+        if seen is not None: seen.append(r.request.url)
+        r.fulfill(status=204, body='')
+    ctx.route(lambda u: not u.startswith(('http://127.0.0.1', 'http://localhost', 'data:', 'blob:')), other)
+    ctx.route('**/assets/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=cfg or CONFIG))
 
 
 def watch(page, label):
@@ -51,7 +57,25 @@ with sync_playwright() as pw:
         check(name + ': station board filled', pg.locator('#board li').count() >= 1)
         check(name + ': report button shown', pg.locator('#btn-report').is_visible())
         check(name + ': guide links listed', pg.locator('a[href*="/guides/"]').count() >= 8)
+        # the station map: a pin per station, OpenStreetMap credit, no Satellite button without a key
+        pg.wait_for_selector('#kmap:not([hidden]) .kpin', timeout=15000)
+        pins = pg.locator('#kmap .leaflet-marker-icon').count()
+        check(name + ': map shows a pin per station', pins >= 50, pins)
+        check(name + ': map credits OpenStreetMap', 'OpenStreetMap' in pg.locator('#kmap .leaflet-control-attribution').inner_text())
+        check(name + ': no Satellite button without a key', pg.locator('#kmap [data-layer="sat"]').count() == 0)
         pg.screenshot(path='%s/krudo-%s.png' % (OUT, name), full_page=True)
+        pg.locator('#kmap').screenshot(path='%s/map-%s.png' % (OUT, name))
+        # "Sa mapa" on a reported station zooms in and opens its pin
+        pg.locator('#board [data-map]').first.click()
+        pg.wait_for_selector('#kmap .leaflet-popup .kpop', timeout=8000)
+        pop = pg.locator('#kmap .leaflet-popup .kpop').inner_text()
+        check(name + ': pin shows the station and its price', '₱' in pop and 'Daan papunta' in pop, pop)
+        check(name + ': zoomed-in pins show prices', pg.locator('#kmap .kmap-map.lo').count() == 0)
+        pg.wait_for_timeout(600)
+        pg.locator('#kmap').screenshot(path='%s/map-pin-%s.png' % (OUT, name))
+        pg.locator('#kmap .leaflet-popup [data-rep]').click()
+        check(name + ': I-report from the map opens the form', pg.locator('#dlg-report[open]').count() == 1 and pg.locator('#rp-chosen').is_visible())
+        pg.keyboard.press('Escape')
 
         if name == 'phone':
             # switch fuel and check the table follows
@@ -84,6 +108,29 @@ with sync_playwright() as pw:
             check('add-station dialog opens', pg.locator('#dlg-add[open]').count() == 1)
             pg.keyboard.press('Escape')
         ctx.close()
+
+    # with an Esri key the Satellite button shows and switches the map to imagery tiles
+    seen = []
+    ctx = br.new_context(viewport={'width': 390, 'height': 844}, locale='fil-PH', timezone_id='Asia/Manila')
+    local_only(ctx, config(esri='test-key'), seen)
+    pg = ctx.new_page(); watch(pg, 'satellite')
+    pg.goto(SITE + '/krudo/', wait_until='networkidle')
+    pg.wait_for_selector('#kmap:not([hidden]) [data-layer="sat"]', timeout=15000)
+    pg.click('#kmap [data-layer="sat"]'); pg.wait_for_timeout(800)
+    check('Satellite switches to imagery', pg.locator('#kmap.sat').count() == 1 and any('static-map-tiles-api.arcgis.com' in u and '/arcgis/imagery/' in u and 'token=test-key' in u for u in seen))
+    check('Satellite credits Esri', 'Esri' in pg.locator('#kmap .leaflet-control-attribution').inner_text())
+    pg.click('#kmap [data-layer="street"]'); pg.wait_for_timeout(300)
+    check('Mapa switches back to the street map', pg.locator('#kmap.sat').count() == 0)
+    ctx.close()
+
+    # when the report server can't be reached, the map still shows the stations with DOE ranges
+    ctx = br.new_context(viewport={'width': 390, 'height': 844}, locale='fil-PH', timezone_id='Asia/Manila')
+    local_only(ctx, config(api='http://127.0.0.1:9'))
+    pg = ctx.new_page()
+    pg.goto(SITE + '/krudo/', wait_until='networkidle')
+    pg.wait_for_selector('#kmap:not([hidden]) .kpin', timeout=15000)
+    check('map works without the report server', pg.locator('#kmap .leaflet-marker-icon').count() >= 50)
+    ctx.close()
 
     ctx = br.new_context(viewport={'width': 390, 'height': 844})
     local_only(ctx)

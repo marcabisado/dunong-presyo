@@ -4,5 +4,6 @@ window.PRESYO = {
   site: 'https://presyo.dunong.org',
   turnstile: '',                          /* Cloudflare Turnstile site key; leave '' until you make one */
   reportCities: ['paranaque'],            /* cities with a station list and reports */
+  esriKey: '',                            /* ArcGIS Location Platform API key for the map's Satellite view; '' hides the Satellite button */
   email: 'dunong.org@gmail.com'
 };
