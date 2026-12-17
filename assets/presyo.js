@@ -82,7 +82,7 @@
     if (opt.key) h['Authorization'] = 'Bearer ' + opt.key;
     else if (opt.body) h['X-Device'] = P.device();
     return fetch(P.api + path, { method: opt.method || (opt.body ? 'POST' : 'GET'), headers: h, body: opt.body }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(serverMsg(j.error) || ('Error ' + r.status)); e.status = r.status; throw e; } return j; });
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(serverMsg(j.error) || ('Error ' + r.status)); e.status = r.status; e.retry = !!j.retry; e.bot = j.bot || ''; throw e; } return j; });
     }).catch(function (e) { if (e instanceof TypeError) throw new Error(P.t('Walang koneksyon sa server. Tingnan ang internet at subukan ulit.', "Can't reach the server. Check your internet and try again.")); throw e; });
   };
   P.json = function (url) { return fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
@@ -158,32 +158,58 @@
       sc.async = true; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc);
     }));
   }
-  P.turnstile = function (el) {
-    if (!C.turnstile || !el) return { token: function () { return Promise.resolve(''); }, reset: function () {} };
-    /* the token comes by callback; a send waits for it (up to 20 seconds) instead of going out without one */
-    var id = null, tok = '', waiting = [];
-    function give(t) { tok = t || ''; if (tok) waiting.splice(0).forEach(function (w) { w(tok); }); }
-    var ready = new Promise(function (res) {
-      function render() {
-        id = window.turnstile.render(el, { sitekey: C.turnstile, size: 'flexible', language: P.lang === 'en' ? 'en' : 'tl', appearance: 'interaction-only',
-          callback: give, 'expired-callback': function () { tok = ''; }, 'error-callback': function () { tok = ''; } });
-        res();
-      }
-      tsLoad().then(render, function () { res(); });
-    });
-    return {
-      token: function () {
-        return ready.then(function () {
-          if (id == null) return '';
-          tok = tok || window.turnstile.getResponse(id) || '';
-          if (tok) return tok;
-          return new Promise(function (res) {
-            waiting.push(res);
-            setTimeout(function () { var i = waiting.indexOf(res); if (i >= 0) { waiting.splice(i, 1); res(''); } }, 20000);
-          });
+  /* A token lasts 5 minutes and works once. The widget is drawn when its form opens (lazy) or at page load, a token older than
+     4.5 minutes is replaced before sending, and when the server says a token was old or used (retry), send() gets a new one
+     and sends once more. */
+  var TS_FRESH = 270e3, TS_WAIT = 30e3;
+  P.turnstile = function (el, opt) {
+    opt = opt || {};
+    var none = function (fn) { return Promise.resolve(fn('')); };
+    if (!C.turnstile || !el) return { token: function () { return Promise.resolve(''); }, reset: function () {}, prime: function () {}, send: none };
+    var id = null, tok = '', at = 0, err = '', waiting = [], ready = null;
+    function give(t) { tok = t || ''; at = Date.now(); err = ''; if (tok) waiting.splice(0).forEach(function (w) { w(tok); }); }
+    function render() {
+      return ready || (ready = new Promise(function (res) {
+        tsLoad().then(function () {
+          try {
+            id = window.turnstile.render(el, { sitekey: C.turnstile, size: 'flexible', language: P.lang === 'en' ? 'en' : 'tl', appearance: 'interaction-only',
+              callback: give, 'expired-callback': function () { tok = ''; }, 'error-callback': function (code) { tok = ''; err = String(code || 'error'); return true; } });
+          } catch (e) { err = 'render'; }
+          res();
+        }, function () { err = 'load'; res(); });
+      }));
+    }
+    function fresh() { return tok && Date.now() - at < TS_FRESH; }
+    function reset() { tok = ''; err = ''; if (id != null && window.turnstile) try { window.turnstile.reset(id); } catch (e) {} }
+    if (!opt.lazy) render();
+    function token() {
+      return render().then(function () {
+        if (id == null) throw new Error(P.t('Hindi ma-load ang bot check. Tingnan ang internet, o i-off ang ad blocker para sa site na ito, tapos subukan ulit.', "The bot check didn't load. Check your internet, or turn off the ad blocker for this site, then try again."));
+        if (fresh()) return tok;
+        if (tok) reset();   /* older than 4.5 minutes: start a new check */
+        else { var g = ''; try { g = window.turnstile.getResponse(id) || ''; } catch (e) {} if (g) { give(g); return g; } }
+        return new Promise(function (res, rej) {
+          waiting.push(res);
+          setTimeout(function () {
+            var i = waiting.indexOf(res); if (i < 0) return; waiting.splice(i, 1);
+            rej(new Error(P.t('Hindi pa natapos ang bot check' + (err ? ' (' + err + ')' : '') + '. Kung may kahon sa itaas ng button, pindutin ito, tapos i-send ulit.', "The bot check hasn't finished" + (err ? ' (' + err + ')' : '') + '. If there is a box above the button, tap it, then send again.')));
+          }, TS_WAIT);
         });
-      },
-      reset: function () { tok = ''; if (id != null && window.turnstile) window.turnstile.reset(id); }
+      });
+    }
+    return {
+      token: token,
+      reset: reset,
+      /* call when the form opens: draws the widget, or starts a new check if the old token is too old */
+      prime: function () { render().then(function () { if (id != null && !fresh() && (tok || err)) reset(); }); },
+      /* fn(token) returns the call's promise; a "retry" answer from the server gets one more try with a new token */
+      send: function (fn) {
+        return token().then(fn).catch(function (e) {
+          if (!e || !e.retry) throw e;
+          reset();
+          return token().then(fn).catch(function (e2) { if (e2 && e2.bot) e2.message += ' [' + e2.bot + ']'; throw e2; });
+        }).then(function (v) { reset(); return v; }, function (e) { reset(); throw e; });
+      }
     };
   };
 

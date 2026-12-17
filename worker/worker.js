@@ -113,15 +113,20 @@ async function rateHit(db, key, kind, limit) {
   const r = await db.prepare('INSERT INTO rate (key, day, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT (key, day, kind) DO UPDATE SET n = n + 1 RETURNING n').bind(key, today(), kind).first();
   return (r && r.n) > limit;
 }
+/* Turnstile: returns { ok, codes }. The codes (e.g. timeout-or-duplicate for an old or reused token) go back to the page,
+   which gets a fresh token and sends once more, and into the Worker log for the moderator. */
 async function turnstile(env, req, token) {
-  if (!env.TURNSTILE_SECRET) return true;
-  if (!token) return false;
+  if (!env.TURNSTILE_SECRET) return { ok: true };
+  if (!token) return { ok: false, codes: ['missing-input-response'] };
   try {
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ipOf(req) }) });
-    return !!(await r.json()).success;
-  } catch (e) { return false; }
+    const j = await r.json();
+    if (!j.success) console.log('turnstile failed', JSON.stringify({ codes: j['error-codes'], host: j.hostname || '' }));
+    return { ok: !!j.success, codes: j['error-codes'] || [] };
+  } catch (e) { console.log('turnstile error', String(e)); return { ok: false, codes: ['internal-error'] }; }
 }
+const botFail = (req, t) => json(req, { error: 'Hindi pumasa ang bot check. Subukan ulit.', bot: (t.codes || []).join(',') || 'unknown', retry: true }, 403);
 function authed(req, secret) {
   if (!secret) return false;
   const h = req.headers.get('Authorization') || '';
@@ -263,7 +268,7 @@ async function report(req, env) {
   if (pl.error) return fail(req, pl.error);
   const st = await env.DB.prepare("SELECT id, city, brand, name FROM stations WHERE id = ? AND status = 'active'").bind(station).first();
   if (!st) return fail(req, 'Hindi makita ang station.');
-  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  { const t = await turnstile(env, req, b.token); if (!t.ok) return botFail(req, t); }
   const w = await who(req, env);
   const lim = await limits(env, w, 'rep'); if (lim) return fail(req, lim, 429);
   /* a fuel this phone already reported or confirmed here in the last 3 hours is skipped; the rest still go in */
@@ -312,7 +317,7 @@ async function confirm(req, env, id) {
   if (!r) return fail(req, 'Hindi makita ang report.', 404);
   /* "Tama ito" means the same price the driver saw; after a weekly change the shown price is only an estimate, so ask for a fresh report */
   if (adjSince(await adjustments(env), r.fuel, Math.max(r.created, r.last_confirm || 0), Date.now())) return fail(req, 'Tantiya lang ang presyong ito dahil nagbago ang presyo ngayong linggo. Pakireport na lang ang presyong nakita mo.', 409);
-  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  { const t = await turnstile(env, req, b.token); if (!t.ok) return botFail(req, t); }
   const w = await who(req, env);
   if (r.dev === w.dev) return fail(req, 'Ikaw ang nag-report nito, kaya ibang phone ang kailangang kumumpirma.');
   const lim = await limits(env, w, 'rep'); if (lim) return fail(req, lim, 429);
@@ -326,7 +331,7 @@ async function flag(req, env, id) {
   const b = (await readJSON(req)) || {};
   const r = await env.DB.prepare("SELECT id, city, dev FROM reports WHERE id = ? AND status IN ('ok','held')").bind(id).first();
   if (!r) return fail(req, 'Hindi makita ang report.', 404);
-  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  { const t = await turnstile(env, req, b.token); if (!t.ok) return botFail(req, t); }
   const w = await who(req, env);
   if (await rateHit(env.DB, w.ipd, 'flag-ip', PER_IP_DAY)) return fail(req, 'Marami nang flag mula sa connection na ito ngayong araw.', 429);
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO flags (report, dev, reason, created) VALUES (?, ?, ?, ?)').bind(id, w.dev, str(b.reason, 200), Date.now()).run();
@@ -362,7 +367,7 @@ async function suggest(req, env) {
   const city = str(b.city, 30), name = str(b.name, 80), street = str(b.street, 120), brand = str(b.brand, 30), note = str(b.note, 300);
   if (!CITIES.includes(city)) return fail(req, 'Hindi kilala ang lungsod.');
   if (name.length < 3 || street.length < 3) return fail(req, 'Ilagay ang pangalan at kalye ng station.');
-  if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
+  { const t = await turnstile(env, req, b.token); if (!t.ok) return botFail(req, t); }
   const w = await who(req, env);
   if (await rateHit(env.DB, w.ipd, 'suggest', SUGGEST_PER_IP_DAY)) return fail(req, 'Marami nang mungkahi mula sa connection na ito ngayong araw.', 429);
   const now = Date.now();
@@ -622,7 +627,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
-      if (p === '/api/health') return json(req, { ok: true });
+      if (p === '/api/health') return json(req, { ok: true, bot: !!env.TURNSTILE_SECRET });
       if (p === '/api/adjust' && m === 'GET') { await ensureSchema(env.DB); return json(req, { adjust: await adjustments(env), next: nextTuesday() }); }
       if (p.startsWith('/img/') && m === 'GET') {
         if (!env.IMG) return new Response('Not found', { status: 404 });
