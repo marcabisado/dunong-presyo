@@ -33,6 +33,9 @@ with urllib.request.urlopen(API + '/api/board?city=paranaque') as r:
     st = [s for s in json.load(r)['stations'] if s['brand'] == 'Caltex'][0]
 s, j = post('/api/reports', {'station': st['id'], 'fuel': 'RON 91', 'price': 71.0})
 check('report without a bot check token is refused', s == 403, (s, j))
+check('the refusal says why and asks the page to retry', j.get('bot') == 'missing-input-response' and j.get('retry') is True, j)
+with urllib.request.urlopen(API + '/api/health') as r:
+    check('health says the bot check is on', json.load(r).get('bot') is True)
 
 cfg = ("window.PRESYO={api:%s,site:%s,turnstile:%s,reportCities:['paranaque'],esriKey:'',email:'dunong.org@gmail.com'};"
        % (json.dumps(API), json.dumps(SITE), json.dumps(TEST_SITEKEY)))
@@ -64,6 +67,26 @@ with sync_playwright() as pw:
     t = pg.locator('.toast').first.inner_text()
     check('report with the bot check goes through from the page', t.startswith('Salamat'), t)
     pg.screenshot(path='%s/turnstile-report.png' % OUT)
+    # an old or used token: the server says retry, and the page gets a new token and sends once more by itself
+    sent = []
+    def once_old(route):
+        if route.request.method != 'POST': return route.continue_()
+        sent.append(json.loads(route.request.post_data or '{}').get('token', ''))
+        if len(sent) == 1:
+            route.fulfill(status=403, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'},
+                          body=json.dumps({'error': 'Hindi pumasa ang bot check. Subukan ulit.', 'bot': 'timeout-or-duplicate', 'retry': True}))
+        else: route.continue_()
+    pg.route('**/api/reports', once_old)
+    pg.wait_for_selector('.toast', state='detached', timeout=15000)
+    pg.click('#btn-report'); pg.wait_for_selector('#dlg-report[open]')
+    pg.fill('#rp-q', 'Caltex'); pg.wait_for_selector('#rp-list [data-pick]')
+    pg.locator('#rp-list [data-pick]').last.click()
+    pg.select_option('#rp-fuel', 'Diesel')
+    pg.fill('#rp-price', '84.20')
+    pg.click('#rp-go')
+    pg.wait_for_selector('.toast', timeout=30000)
+    t = pg.locator('.toast').first.inner_text()
+    check('after an old-token refusal the page sends again with a new token', t.startswith('Salamat') and len(sent) == 2 and all(sent), (t, len(sent)))
     br.close()
 if fails: sys.exit('%d check(s) failed' % len(fails))
 print('all bot check tests passed')

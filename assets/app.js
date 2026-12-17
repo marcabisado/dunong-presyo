@@ -196,7 +196,8 @@
     t = e.target.closest('[data-bad]'); if (t) { openFlag(t.getAttribute('data-bad'), t.getAttribute('data-st')); }
   });
 
-  var tsR = P.turnstile($('rp-ts')), tsA = P.turnstile($('ad-ts')), tsF = P.turnstile($('fl-ts')), chosen = null, near = null, photo = null;
+  /* the report and add-station checks start when their form opens; the flag one also serves the "Tama ito" button, so it starts at load */
+  var tsR = P.turnstile($('rp-ts'), { lazy: true }), tsA = P.turnstile($('ad-ts'), { lazy: true }), tsF = P.turnstile($('fl-ts')), chosen = null, near = null, photo = null;
   /* the fuel list follows the chosen station: its brand's own names first, then the other grades */
   function fillReportFuels(s, want) {
     var sel = $('rp-fuel'), mine = s ? P.stationFuels(s, false) : [], have = {};
@@ -250,7 +251,7 @@
     $('rp-err').textContent = ''; $('rp-price').value = ''; $('rp-photo').value = ''; photo = null; $('rp-prev').style.display = 'none';
     fillReportFuels(null, fuel); chosen = null; $('rp-chosen').hidden = true; $('rp-list').hidden = false;
     if (stationId) pick(stationId); else stationList();
-    $('dlg-report').showModal();
+    $('dlg-report').showModal(); tsR.prime();
   }
   $('btn-report').addEventListener('click', function () { openReport(''); });
   $('rp-form').addEventListener('submit', function (e) {
@@ -260,7 +261,7 @@
     if (!(price >= 30 && price <= 200)) { err.textContent = t('Ilagay ang presyo kada litro, hal. 68.60.', 'Enter the price per liter, e.g. 68.60.'); return; }
     var nick = $('rp-nick').value.trim(); P.pref('nick', nick);
     var f = $('rp-fuel').value, btn = $('rp-go'); btn.disabled = true; err.textContent = '';
-    tsR.token().then(function (token) {
+    tsR.send(function (token) {
       return P.call('/api/reports', { body: { station: chosen, fuel: f, price: price, nick: nick, code: code, token: token } });
     }).then(function (j) {
       var up = photo && !j.confirmed ? P.call('/api/reports/' + j.id + '/photo', { method: 'PUT', body: photo }).catch(function (e) { P.toast(t('Na-send ang report, pero hindi ang larawan: ', 'The report was sent, but not the photo: ') + e.message, 5000); }) : Promise.resolve();
@@ -270,39 +271,39 @@
         if (f !== fuel) { fuel = f; P.pref('fuel', fuel); fillFuels(); renderDoe(); }
         loadBoard();
       });
-    }).catch(function (e) { err.textContent = e.message; }).then(function () { btn.disabled = false; tsR.reset(); });
+    }).catch(function (e) { err.textContent = e.message; }).then(function () { btn.disabled = false; });
   });
 
   function confirmReport(btn) {
     btn.disabled = true;
-    tsF.token().then(function (token) { return P.call('/api/reports/' + btn.getAttribute('data-ok') + '/confirm', { body: { token: token } }); })
+    tsF.send(function (token) { return P.call('/api/reports/' + btn.getAttribute('data-ok') + '/confirm', { body: { token: token } }); })
       .then(function () { P.toast(t('Salamat sa pagkumpirma!', 'Thanks for confirming!')); loadBoard(); })
-      .catch(function (e) { P.toast(e.message, 4500); btn.disabled = false; }).then(function () { tsF.reset(); });
+      .catch(function (e) { P.toast(e.message, 6000); btn.disabled = false; });
   }
   var flagId = null, flagSt = null;
   function openFlag(id, st) {
     flagId = id; flagSt = st; var s = findStation(st), r = s && s.p[fuel];
     $('fl-what').textContent = s ? s.name + ': ' + P.fuelLabel(s.brand, fuel) + ' ' + (r ? P.peso(r.price) : '') : '';
-    $('fl-reason').value = ''; $('fl-err').textContent = ''; $('dlg-flag').showModal();
+    $('fl-reason').value = ''; $('fl-err').textContent = ''; $('dlg-flag').showModal(); tsF.prime();
   }
   $('fl-report').addEventListener('click', function () { $('dlg-flag').close(); openReport(flagSt); });
   $('fl-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    tsF.token().then(function (token) { return P.call('/api/reports/' + flagId + '/flag', { body: { reason: $('fl-reason').value.trim(), token: token } }); })
+    tsF.send(function (token) { return P.call('/api/reports/' + flagId + '/flag', { body: { reason: $('fl-reason').value.trim(), token: token } }); })
       .then(function () { $('dlg-flag').close(); P.toast(t('Salamat. Titingnan ito.', "Thank you. We'll look into it.")); loadBoard(); })
-      .catch(function (e2) { $('fl-err').textContent = e2.message; }).then(function () { tsF.reset(); });
+      .catch(function (e2) { $('fl-err').textContent = e2.message; });
   });
 
-  function openAdd() { $('ad-err').textContent = ''; $('dlg-add').showModal(); }
+  function openAdd() { $('ad-err').textContent = ''; $('dlg-add').showModal(); tsA.prime(); }
   $('btn-add').addEventListener('click', openAdd);
   $('ad-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var name = $('ad-name').value.trim(), street = $('ad-street').value.trim();
     if (name.length < 3 || street.length < 3) { $('ad-err').textContent = t('Ilagay ang pangalan at kalye ng station.', "Enter the station's name and street."); return; }
-    tsA.token().then(function (token) {
+    tsA.send(function (token) {
       return P.call('/api/stations/suggest', { body: { city: city, name: name, brand: $('ad-brand').value, street: street, note: $('ad-note').value.trim(), token: token } });
     }).then(function () { $('dlg-add').close(); $('ad-form').reset(); P.toast(t('Salamat! Lalabas ito kapag natingnan na ng moderator.', 'Thank you! It will show once a moderator has checked it.'), 4500); })
-      .catch(function (e2) { $('ad-err').textContent = e2.message; }).then(function () { tsA.reset(); });
+      .catch(function (e2) { $('ad-err').textContent = e2.message; });
   });
 
   /* ---------- leaderboard: cheapest fresh prices in the city and in each barangay ---------- */
