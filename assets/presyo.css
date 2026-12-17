@@ -182,3 +182,15 @@ html[data-l=en] [data-ab=tl],html:not([data-l=en]) [data-ab=en]{display:none!imp
 .sname.sm{gap:2px 7px}.sname.sm .sbrand{font-size:12.5px;padding:1px 7px}.sname.sm .sbranch{font-size:17px}
 /* in the station list: rank and brand tag on one line, the branch on its own line under them, full width */
 .board .nm .sname{display:inline}.board .nm .sbranch{display:block;margin-top:3px}
+
+/* ── Laptop & tablet layout (Dec 2026). Phones stay the same. ──
+   App and home pages (main.wrap) use the wider screen; guide articles (.art) keep a
+   comfortable reading width on purpose. */
+@media (min-width:900px){
+  body:has(main.wrap) .top-in,body:has(main.wrap) .hero-in,body:has(main.wrap) footer.foot .in{max-width:1180px}
+  main.wrap{max-width:calc(1180px + 2*max(4vw,14px))}
+  .apps{grid-template-columns:repeat(auto-fill,minmax(460px,1fr))!important}
+  main.wrap>p,main.wrap section>p:not(.sumline),main.wrap section>ul:not([class]),main.wrap .call{max-width:52em}
+  main.wrap .tablewrap{max-width:760px}
+  .ggrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))!important}
+}

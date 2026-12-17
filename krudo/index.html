@@ -115,6 +115,20 @@ dialog#dlg-board{max-width:min(94vw,560px)}
 .pb img{display:block;width:100%;height:auto;max-height:62vh;object-fit:contain;border-radius:12px;background:#0b1118;aspect-ratio:4/5}
 .pb .actions .btn{flex:1 1 140px}
 @media(prefers-color-scheme:dark){.lb li.top .lb-n{background:#8fd39a;color:#0d1520}}
+/* Laptop & tablet: city/fuel picker beside the title, map beside the station list, leaderboard in two columns */
+@media(min-width:900px){
+.hero-in:has(.pick){display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);column-gap:48px;align-items:end}
+.hero-in:has(.pick)>*{grid-column:1}
+.hero-in:has(.pick)>.lsw{grid-column:1/-1}
+.hero-in:has(.pick)>.pick{grid-column:2;grid-row:2/span 4;align-self:end;margin-top:0}
+#stations:has(.kmap:not([hidden])){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:28px;align-items:start}
+#stations:has(.kmap:not([hidden]))>*{grid-column:1/-1}
+#stations:has(.kmap:not([hidden]))>.kmap{grid-column:1;grid-row:3/span 3;position:sticky;top:12px;margin-top:14px}
+#stations:has(.kmap:not([hidden]))>#board,#stations:has(.kmap:not([hidden]))>#noreport,#stations:has(.kmap:not([hidden]))>#st-actions{grid-column:2}
+#stations:has(.kmap:not([hidden])) .kmap-map{height:clamp(420px,72vh,680px)}
+.lb{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+.lb li:nth-child(2){border-top:0}
+}
 </style>
 <!--lan--><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "77a8cf904a3b4189ab30166551de8e02"}'></script><!--/lan-->
 </head>
