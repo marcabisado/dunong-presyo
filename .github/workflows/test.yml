@@ -41,6 +41,9 @@ jobs:
         run: python3 tests/api_test.py
       - name: Browser checks
         run: python3 tests/browser_test.py /tmp/shots
+
+      - name: Promos checks
+        run: python3 tests/promos_test.py /tmp/shots
       - name: Daily report summary (dry run)
         env:
           MOD_KEY: modkey-test-123

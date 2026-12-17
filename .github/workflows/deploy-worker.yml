@@ -13,7 +13,7 @@ on:
         default: true
   push:
     branches: [main]
-    paths: ['worker/worker.js', '.github/workflows/deploy-worker.yml']
+    paths: ['worker/worker.js', 'data/promos.json', '.github/workflows/deploy-worker.yml']
 
 permissions:
   contents: read
@@ -170,6 +170,17 @@ jobs:
             echo "$f: $r"
             echo "$r" | jq -e '.ok == true' >/dev/null || { echo "::error::Station import failed for $f"; exit 1; }
           done
+
+      - name: Load the promos
+        if: steps.check.outputs.ready == '1'
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+        run: |
+          # Adds promos from data/promos.json that the server does not have yet. Edits made on the moderator page stay.
+          body=$(jq -c '{promos: .promos}' data/promos.json)
+          r=$(curl -s -X POST -H "Authorization: Bearer $MOD_KEY" -H 'Content-Type: application/json' --data "$body" "$API/api/mod/promos/import")
+          echo "promos: $r"
+          echo "$r" | jq -e '.ok == true' >/dev/null || { echo "::error::Promo import failed"; exit 1; }
 
       - name: Send a test report
         id: rep

@@ -19,6 +19,7 @@
      PUT  /api/reports/:id/photo             JPEG bytes, from the same phone within 30 minutes of the report
      POST /api/stations/suggest              {city, name, brand, street, note, token?}
      GET  /img/:key                          a report photo
+     GET  /api/promos                        fuel brands' promos that haven't ended (Manila date), cached 5 minutes
    Every write sends the phone's random id in the X-Device header (kept on the phone; the Worker stores only a scrambled form).
    Moderator (Authorization: Bearer MOD_KEY)
      GET  /api/mod                           held and flagged reports, new stations, reporter codes, bans, totals
@@ -28,6 +29,10 @@
      POST /api/mod/codes                     {name, city}     → {code}
      POST /api/mod/codes/:code               {active: 0|1}
      POST /api/mod/unban/:dev
+     GET  /api/mod/promos                    every promo, ended and hidden ones too
+     POST /api/mod/promos                    {id?, brand, kind, title, what, who, area, start, end, until, src, srcname, checked}  add or edit
+     POST /api/mod/promo/:id                 {action: hide|show|delete}
+     POST /api/mod/promos/import             {promos: [...]}  from data/promos.json; never brings back an edited or deleted one
    Backups (Authorization: Bearer BACKUP_KEY): GET /api/backup, POST /api/backup/run
 */
 
@@ -59,6 +64,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS flags (report INTEGER NOT NULL, dev TEXT NOT NULL, reason TEXT, created INTEGER, PRIMARY KEY (report, dev))`,
   `CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, name TEXT, city TEXT, active INTEGER DEFAULT 1, n INTEGER DEFAULT 0, created INTEGER, last_used INTEGER)`,
   `CREATE TABLE IF NOT EXISTS bans (dev TEXT PRIMARY KEY, why TEXT, created INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY, brand TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, what TEXT, who TEXT, area TEXT,
+     start TEXT, end TEXT, until TEXT, src TEXT, srcname TEXT, checked TEXT, status TEXT DEFAULT 'active', created INTEGER, updated INTEGER)`,
   `CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER, PRIMARY KEY (key, day, kind))`,
 ];
 let schemaReady = false;
@@ -376,8 +383,92 @@ async function modCode(req, env, code) {
   return json(req, { ok: true, code: c, link: site(env) + '/krudo/?r=' + c });
 }
 
+/* ---------------- promos ---------------- */
+/* Brands' published promos (discounts, raffles, free PMS, points...). Only the moderator adds or edits them, each with
+   the official page it came from. A promo drops off the public list the day after its end date, Manila time. */
+const PROMO_KINDS = ['discount', 'card', 'raffle', 'service', 'freebie', 'points', 'other'];
+const PROMO_TTL = 300;
+function manilaToday() { return new Date(Date.now() + 8 * H).toISOString().slice(0, 10); }
+function isDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T00:00:00Z')); }
+function cleanPromo(b) {
+  const o = {
+    id: str(b.id, 60).toLowerCase(), brand: str(b.brand, 30), kind: str(b.kind, 12), title: str(b.title, 120), what: str(b.what, 500),
+    who: str(b.who, 700), area: str(b.area, 200), start: b.start || null, end: b.end || null, until: str(b.until, 80),
+    src: str(b.src, 400), srcname: str(b.srcname, 120), checked: b.checked || null,
+  };
+  if (!o.brand || !o.title) return { error: 'Ilagay ang brand at pangalan ng promo.' };
+  if (!PROMO_KINDS.includes(o.kind)) return { error: 'Hindi kilala ang uri ng promo.' };
+  for (const k of ['start', 'end', 'checked']) if (o[k] !== null && !isDate(o[k])) return { error: 'Mali ang petsa (' + k + '). Gamitin ang YYYY-MM-DD.' };
+  if (o.start && o.end && o.end < o.start) return { error: 'Mas maaga ang end kaysa start.' };
+  if (!/^https:\/\/[^\s"'<>]+$/.test(o.src)) return { error: 'Kailangan ang link ng opisyal na source (https://...).' };
+  if (o.id && !/^[a-z0-9-]{3,60}$/.test(o.id)) return { error: 'Mali ang id.' };
+  if (!o.end && !o.until) o.until = 'Tuloy-tuloy';
+  return { o };
+}
+async function purgePromos(req) {
+  try { await caches.default.delete(new Request(new URL('/api/promos', req.url).toString())); } catch (e) {}
+}
+async function promos(req, env, ctx) {
+  const cacheKey = new Request(new URL('/api/promos', req.url).toString());
+  const today = manilaToday();
+  const hit = await caches.default.match(cacheKey);
+  if (hit) { const j = await hit.json(); if (j.today === today) return json(req, j, 200, { 'Cache-Control': 'public, max-age=' + PROMO_TTL }); }
+  const rows = (await env.DB.prepare(`SELECT id, brand, kind, title, what, who, area, start, end, until, src, srcname, checked FROM promos
+     WHERE status = 'active' AND (end IS NULL OR end >= ?) ORDER BY (end IS NULL), end, brand, title`).bind(today).all()).results;
+  const data = { today, updated: Date.now(), promos: rows };
+  ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + PROMO_TTL } })));
+  return json(req, data, 200, { 'Cache-Control': 'public, max-age=' + PROMO_TTL });
+}
+async function modPromos(req, env) {
+  const rows = (await env.DB.prepare("SELECT * FROM promos WHERE status != 'deleted' ORDER BY (end IS NULL), end DESC, brand, title").all()).results;
+  return json(req, { today: manilaToday(), promos: rows });
+}
+async function modPromoSave(req, env) {
+  const c = cleanPromo((await readJSON(req)) || {});
+  if (c.error) return fail(req, c.error);
+  const o = c.o, now = Date.now();
+  if (!o.checked) o.checked = manilaToday();
+  if (o.id) {
+    const was = await env.DB.prepare('SELECT id FROM promos WHERE id = ?').bind(o.id).first();
+    if (!was) return fail(req, 'Wala ang promo.', 404);
+    await env.DB.prepare('UPDATE promos SET brand=?, kind=?, title=?, what=?, who=?, area=?, start=?, end=?, until=?, src=?, srcname=?, checked=?, updated=? WHERE id=?')
+      .bind(o.brand, o.kind, o.title, o.what, o.who, o.area, o.start, o.end, o.until, o.src, o.srcname, o.checked, now, o.id).run();
+  } else {
+    o.id = (o.brand + '-' + o.title).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 44) + '-' + rand(4).toLowerCase().replace(/[^a-z0-9]/g, 'x');
+    await env.DB.prepare("INSERT INTO promos (id, brand, kind, title, what, who, area, start, end, until, src, srcname, checked, status, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)")
+      .bind(o.id, o.brand, o.kind, o.title, o.what, o.who, o.area, o.start, o.end, o.until, o.src, o.srcname, o.checked, now, now).run();
+  }
+  await purgePromos(req);
+  return json(req, { ok: true, id: o.id });
+}
+async function modPromoAction(req, env, id) {
+  const b = (await readJSON(req)) || {};
+  const st = { hide: 'hidden', show: 'active', delete: 'deleted' }[b.action];
+  if (!st) return fail(req, 'Hindi kilalang action.');
+  const r = await env.DB.prepare('UPDATE promos SET status = ?, updated = ? WHERE id = ?').bind(st, Date.now(), id).run();
+  if (!r.meta.changes) return fail(req, 'Wala ang promo.', 404);
+  await purgePromos(req);
+  return json(req, { ok: true });
+}
+async function modPromoImport(req, env) {
+  const b = (await readJSON(req)) || {};
+  if (!Array.isArray(b.promos)) return fail(req, 'Kailangan ang promos.');
+  const now = Date.now();
+  let added = 0; const bad = [];
+  for (const x of b.promos.slice(0, 300)) {
+    const c = cleanPromo(x);
+    if (c.error || !c.o.id) { bad.push((x && x.id) + ': ' + (c.error || 'walang id')); continue; }
+    const o = c.o;
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO promos (id, brand, kind, title, what, who, area, start, end, until, src, srcname, checked, status, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?)")
+      .bind(o.id, o.brand, o.kind, o.title, o.what, o.who, o.area, o.start, o.end, o.until, o.src, o.srcname, o.checked || manilaToday(), now, now).run();
+    added += r.meta.changes;
+  }
+  await purgePromos(req);
+  return json(req, { ok: true, added, bad });
+}
+
 /* ---------------- backups and cleanup ---------------- */
-const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans'];
+const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans', 'promos'];
 async function backup(env) {
   if (!env.BACKUP) return { ok: false, error: 'no BACKUP bucket' };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13);  /* YYYYMMDDTHHMM */
@@ -426,6 +517,7 @@ export default {
         if (r[2] === 'photo' && m === 'PUT') return photo(req, env, id);
       }
       if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
+      if (p === '/api/promos' && m === 'GET') return promos(req, env, ctx);
       if (p.startsWith('/api/mod')) {
         if (!authed(req, env.MOD_KEY)) return fail(req, 'Mali ang moderator key.', 401);
         if (p === '/api/mod' && m === 'GET') return modList(req, env);
@@ -434,6 +526,10 @@ export default {
         if ((r = /^\/api\/mod\/station\/([a-z0-9_-]+)$/i.exec(p)) && m === 'POST') return modStation(req, env, r[1]);
         if (p === '/api/mod/codes' && m === 'POST') return modCode(req, env, '');
         if ((r = /^\/api\/mod\/codes\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'POST') return modCode(req, env, r[1]);
+        if (p === '/api/mod/promos' && m === 'GET') return modPromos(req, env);
+        if (p === '/api/mod/promos' && m === 'POST') return modPromoSave(req, env);
+        if (p === '/api/mod/promos/import' && m === 'POST') return modPromoImport(req, env);
+        if ((r = /^\/api\/mod\/promo\/([a-z0-9-]{3,60})$/.exec(p)) && m === 'POST') return modPromoAction(req, env, r[1]);
         if ((r = /^\/api\/mod\/unban\/([a-z0-9-]+)$/.exec(p)) && m === 'POST') { await env.DB.prepare('DELETE FROM bans WHERE dev = ?').bind(r[1]).run(); return json(req, { ok: true }); }
       }
       if (p.startsWith('/api/backup')) {

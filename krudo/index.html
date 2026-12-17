@@ -12,7 +12,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Krudo","url":"https://presyo.dunong.org/krudo/","inLanguage":"fil","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"PHP"},"description":"Presyo ng gas sa Metro Manila: DOE price range at report ng drivers.","isPartOf":{"@type":"WebSite","name":"Dunong Presyo","url":"https://presyo.dunong.org/"},"publisher":{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="/assets/presyo.css?v=45d027aaba">
+<link rel="stylesheet" href="/assets/presyo.css?v=b9ca5aab92">
 <link rel="stylesheet" href="/assets/leaflet/leaflet.css?v=ec929f1100">
 <style>
 .hero .mark{width:64px;height:64px;border-radius:16px;display:block;margin-bottom:10px}
@@ -95,6 +95,14 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
   <p class="src" id="osm-credit" hidden>Listahan ng stations mula sa <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL), dinagdagan ng mga user.</p>
  </section>
 
+ <section id="promos" aria-labelledby="h-pr" hidden>
+  <h2 class="sh" id="h-pr">Promos ng gas ngayon</h2>
+  <p class="sumline" id="pr-sum"></p>
+  <div class="fuels pr-kinds" id="pr-kinds" role="group" aria-label="Uri ng promo"></div>
+  <ul class="promos" id="pr-list"></ul>
+  <p class="src">Mula sa opisyal na page ng bawat brand o bangko at sa buod ng DOE ng oil company promos at discounts. Itanong pa rin sa station bago magpa-gas, dahil puwedeng magbago o maubos ang promo.</p>
+ </section>
+
  <section aria-labelledby="h-doe">
   <h2 class="sh" id="h-doe">DOE price range sa <span id="doe-city"></span></h2>
   <p class="sumline" id="doe-sum"></p>
@@ -167,5 +175,6 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
 <script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script>
 <script src="/assets/map.js?v=bdda7a6ad1"></script>
 <script src="/assets/app.js?v=4cebac3fb9"></script>
+<script src="/assets/promos.js?v=8a079454e7"></script>
 </body>
 </html>
