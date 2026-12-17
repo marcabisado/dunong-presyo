@@ -34,7 +34,7 @@ def local_only(ctx, cfg=None, seen=None):
         if seen is not None: seen.append(r.request.url)
         r.fulfill(status=204, body='')
     ctx.route(lambda u: not u.startswith(('http://127.0.0.1', 'http://localhost', 'data:', 'blob:')), other)
-    ctx.route('**/assets/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=cfg or CONFIG))
+    ctx.route('**/assets/config.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=cfg or CONFIG))
 
 
 def watch(page, label):

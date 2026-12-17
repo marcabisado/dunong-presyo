@@ -7,7 +7,7 @@ Dunong Presyo is the strand home at /, and Krudo (the gas price app) lives at /k
 - Writes 404.html, and sitemap.xml unless HIDE_FROM_SEARCH is on
 The DOE workflow runs this after each new week, so the trend guide stays current.
 """
-import os, re, sys, html, json, datetime
+import os, re, sys, html, json, hashlib, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from guides import GUIDES
@@ -252,6 +252,7 @@ def main():
         open(full, 'w', encoding='utf-8').write(insert_shared(t, path.replace('index.html', '')))
     write('/404.html', not_found())
     hide_from_search()
+    stamp_assets()
     if HIDE_FROM_SEARCH:
         if os.path.exists(os.path.join(ROOT, 'sitemap.xml')): os.remove(os.path.join(ROOT, 'sitemap.xml'))
         write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /mod/\n')
@@ -260,6 +261,29 @@ def main():
     write('/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, u, d) for u, d in urls) + '</urlset>\n')
     write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /mod/\nSitemap: %s/sitemap.xml\n' % SITE)
     print('built %d guides, index, 404, sitemap (%d urls)' % (len(GUIDES), len(urls)))
+
+
+ASSET_REF = re.compile(r'((?:src|href)=["\'])(/assets/[\w./-]+\.(?:js|css))(?:\?v=[0-9a-f]+)?(["\'])')
+
+
+def stamp_assets():
+    """Add ?v=<hash of the file> to every /assets/*.js and *.css link, so a changed file gets a new address.
+    Cloudflare tells browsers to keep files in /assets/ for 4 hours, so without this an update can show up
+    with old scripts (the pages themselves are kept only 10 minutes)."""
+    hashes = {}
+    def h(path):
+        if path not in hashes:
+            full = os.path.join(ROOT, path.lstrip('/'))
+            hashes[path] = hashlib.sha1(open(full, 'rb').read()).hexdigest()[:10] if os.path.exists(full) else ''
+        return hashes[path]
+    for d, dirs, files in os.walk(ROOT):
+        dirs[:] = [x for x in dirs if not x.startswith('.') and x not in ('tools', 'tests', 'worker', 'data', 'node_modules')]
+        for f in files:
+            if not f.endswith('.html'): continue
+            full = os.path.join(d, f)
+            t = open(full, encoding='utf-8').read()
+            new = ASSET_REF.sub(lambda m: m.group(1) + m.group(2) + ('?v=' + h(m.group(2)) if h(m.group(2)) else '') + m.group(3), t)
+            if new != t: open(full, 'w', encoding='utf-8').write(new)
 
 
 def hide_from_search():

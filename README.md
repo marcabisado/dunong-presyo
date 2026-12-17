@@ -14,4 +14,4 @@ Krudo is the first Dunong Presyo app: gas prices in Metro Manila, at presyo.duno
 
 ## Building
 
-Run `python3 tools/build.py` after editing a guide or the shared header and footer snippets in `tools/snippets/`. It fills in the home page, Krudo and the promise page, and keeps every page hidden from search while `HIDE_FROM_SEARCH` is on.
+Run `python3 tools/build.py` after editing a guide or the shared header and footer snippets in `tools/snippets/`. Also run it after changing any file in `assets/`: it adds `?v=<hash>` to every script and style link, because Cloudflare tells browsers to keep `/assets/` files for 4 hours and an unstamped change can show up with old scripts. It fills in the home page, Krudo and the promise page, and keeps every page hidden from search while `HIDE_FROM_SEARCH` is on.
