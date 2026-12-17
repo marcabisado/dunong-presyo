@@ -81,7 +81,7 @@
     var layer = L.layerGroup().addTo(map), marks = {}, fitted = '';
 
     function pinHtml(it) {
-      var label = it.r ? P.peso(it.r.price) : P.esc(it.s.brand || 'Station');
+      var label = it.r ? (it.r.est ? '≈ ' : '') + P.peso(it.r.price) : P.esc(it.s.brand || 'Station');
       return '<span class="kpin k-' + it.kind + '">' + (it.rank && it.rank <= 3 ? '<i>' + it.rank + '</i>' : '') + '<b>' + label + '</b></span>';
     }
     function popupHtml(it, fuel) {
@@ -89,9 +89,10 @@
       /* the station's own fuel names (Petron's XCS, Shell's V-Power Gasoline); grades without a report are left out */
       (P.stationFuels ? P.stationFuels(s, true).map(function (f) { return [f.grade, f.name]; }) : P.FUELS).forEach(function (f) {
         var r = s.p && s.p[f[0]]; if (!r) return;
-        rows.push('<tr' + (f[0] === fuel ? ' class="on"' : '') + '><td>' + P.esc(f[1]) + '</td><td class="n">' + P.peso(r.price) + '</td><td class="t">' + P.esc(P.ago(r.at)) + (r.held ? ' · hinihintay ang kumpirmasyon' : '') + '</td></tr>');
+        rows.push('<tr' + (f[0] === fuel ? ' class="on"' : '') + '><td>' + P.esc(f[1]) + '</td><td class="n">' + (r.est ? '≈ ' : '') + P.peso(r.price) + '</td><td class="t">' + P.esc(P.ago(r.at)) + (r.held ? ' · hinihintay ang kumpirmasyon' : r.est ? ' · tantiya' : '') + '</td></tr>');
       });
       var note = '';
+      if (it.kind === 'est' && it.r) note = '<p class="kpop-note">Tantiya: na-report na ' + P.peso(it.r.reported) + ', ' + P.esc(P.signed(it.r.adj)) + ' ayon sa anunsiyo ng oil companies ngayong linggo.</p>';
       if (it.kind === 'weak' && it.r) note = '<p class="kpop-note">' + (it.r.held ? 'Hinihintay pa ang kumpirmasyon ng presyong ito.' : it.old ? 'Luma na ang report na ito.' : 'Na-report ito bago ang price change noong Martes.') + '</p>';
       var doe = it.doe ? '<p class="kpop-doe">DOE ' + P.esc(s.brand) + ', ' + P.esc(P.fuelName(fuel)) + ': ' + P.range(it.doe) + '</p>' : '';
       var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
@@ -101,7 +102,7 @@
         '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">Daan papunta</a></div></div>';
     }
 
-    /* items: [{s, r, kind: 'top'|'ok'|'weak'|'none', rank, doe, old}] for the chosen fuel */
+    /* items: [{s, r, kind: 'top'|'ok'|'est'|'weak'|'none', rank, doe, old}] for the chosen fuel; est = older report moved by the week's announced change */
     function update(items, fuel, cityKey) {
       opt.canReport = !!opt.reportOn();
       var seen = {}, open = null;
@@ -109,8 +110,8 @@
         var s = it.s; if (s.lat == null || s.lng == null) return;
         seen[s.id] = 1;
         var icon = L.divIcon({ className: 'kpin-wrap', html: pinHtml(it), iconSize: null, iconAnchor: [0, 0], popupAnchor: [0, -30] });
-        var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'weak' ? 200 : 0;
-        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + P.peso(it.r.price) : ', wala pang report');
+        var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'est' ? 300 : it.kind === 'weak' ? 200 : 0;
+        var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + (it.r.est ? 'mga ' : '') + P.peso(it.r.price) + (it.r.est ? ' (tantiya)' : '') : ', wala pang report');
         var m = marks[s.id];
         if (!m) {
           m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);

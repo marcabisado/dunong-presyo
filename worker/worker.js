@@ -12,6 +12,7 @@
 
    Routes
      GET  /api/health
+     GET  /api/adjust                        the last 8 weekly adjustments and the coming Tuesday's date
      GET  /api/board?city=paranaque          stations with each fuel's latest report (cached 60 s)
      POST /api/reports                       {station, fuel, price, nick?, code?, token?}  → {id, status, confirmed?}
      POST /api/reports/:id/confirm           {token?}         "Tama ito": same price, from another phone
@@ -28,6 +29,11 @@
      POST /api/mod/codes                     {name, city}     → {code}
      POST /api/mod/codes/:code               {active: 0|1}
      POST /api/mod/unban/:dev
+     POST /api/mod/adjust                    {week: 'YYYY-MM-DD' (the Tuesday), gasoline, diesel, kerosene, note?, eff?}  the week's announced change
+     POST /api/mod/adjust/:week              {action: 'delete'}
+   Weekly adjustment: oil companies announce each Monday how much prices move on Tuesday (usually 6 AM).
+   Once the moderator enters it, the board shows older reports moved by that amount, marked as an estimate (est),
+   until a driver reports or confirms the price again. Nothing in the reports table changes, so a wrong entry is undone by fixing it.
    Backups (Authorization: Bearer BACKUP_KEY): GET /api/backup, POST /api/backup/run
 */
 
@@ -60,6 +66,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, name TEXT, city TEXT, active INTEGER DEFAULT 1, n INTEGER DEFAULT 0, created INTEGER, last_used INTEGER)`,
   `CREATE TABLE IF NOT EXISTS bans (dev TEXT PRIMARY KEY, why TEXT, created INTEGER)`,
   `CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER, PRIMARY KEY (key, day, kind))`,
+  `CREATE TABLE IF NOT EXISTS adjust (week TEXT PRIMARY KEY, eff INTEGER NOT NULL, gasoline REAL, diesel REAL, kerosene REAL, note TEXT, created INTEGER, updated INTEGER)`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -137,6 +144,29 @@ function doeRange(d, city, brand, fuel) {
   return null;
 }
 
+/* ---------------- weekly adjustment ---------------- */
+const GROUP = { 'RON 100': 'gasoline', 'RON 97': 'gasoline', 'RON 95': 'gasoline', 'RON 91': 'gasoline', 'Diesel': 'diesel', 'Diesel Plus': 'diesel', 'Kerosene': 'kerosene' };
+const MAX_ADJ = 25, ADJ_KEEP = 8;
+/* Tuesday 6 AM Manila of the given date = 22:00 UTC the day before */
+const weekEff = week => Date.parse(week + 'T06:00:00+08:00');
+async function adjustments(env) {
+  return (await env.DB.prepare('SELECT week, eff, gasoline, diesel, kerosene, note FROM adjust ORDER BY week DESC LIMIT ?').bind(ADJ_KEEP).all()).results;
+}
+/* total announced change for this fuel between time `from` (a report's last check) and now */
+function adjSince(adj, fuel, from, now) {
+  const g = GROUP[fuel]; let t = 0;
+  for (const a of adj) if (a.eff > from && a.eff <= now && a[g] != null) t += a[g];
+  return Math.round(t * 100) / 100;
+}
+/* last week's DOE range moved by the changes announced since that DOE week began */
+function doeRangeNow(d, adj, city, brand, fuel) {
+  const r = doeRange(d, city, brand, fuel);
+  if (!r || !d || !d.week || !adj.length) return r;
+  const t = adjSince(adj, fuel, weekEff(d.week), Date.now());
+  if (!t) return r;
+  return { range: [Math.round((r.range[0] + t) * 100) / 100, Math.round((r.range[1] + t) * 100) / 100], what: r.what + ', kasama ang lingguhang adjustment ' + (t > 0 ? '+' : '') + t.toFixed(2) };
+}
+
 async function purgeBoard(req, city) {
   try { await caches.default.delete(new Request(new URL('/api/board?city=' + city, req.url).toString())); } catch (e) {}
 }
@@ -154,12 +184,19 @@ async function board(req, env, url, ctx) {
   const rp = await env.DB.prepare(`SELECT r.id, r.station, r.fuel, r.price, r.nick, r.code, r.status, r.confirms, r.photo, r.created, r.last_confirm
      FROM reports r JOIN (SELECT station, fuel, MAX(created) AS mc FROM reports WHERE city = ? AND created > ? AND status IN ('ok','held') GROUP BY station, fuel) m
      ON r.station = m.station AND r.fuel = m.fuel AND r.created = m.mc WHERE r.city = ? AND r.status IN ('ok','held')`).bind(city, since, city).all();
+  const adj = await adjustments(env), now = Date.now();
   const by = {};
   for (const r of rp.results) {
-    (by[r.station] = by[r.station] || {})[r.fuel] = { id: r.id, price: r.price, at: Math.max(r.created, r.last_confirm || 0), first: r.created, confirms: r.confirms,
+    const at = Math.max(r.created, r.last_confirm || 0);
+    const x = { id: r.id, price: r.price, at, first: r.created, confirms: r.confirms,
       held: r.status === 'held', trusted: !!r.code, photo: r.photo || null, nick: r.nick || '' };
+    /* the price the driver saw, moved by the changes announced since: an estimate until someone reports again */
+    const t = adjSince(adj, r.fuel, at, now);
+    if (t) { x.reported = r.price; x.adj = t; x.price = Math.round((r.price + t) * 100) / 100; x.est = true; }
+    (by[r.station] = by[r.station] || {})[r.fuel] = x;
   }
-  const data = { city, updated: Date.now(), photos: !!env.IMG, stations: st.results.map(s => ({ ...s, p: by[s.id] || {} })) };
+  const data = { city, updated: now, photos: !!env.IMG, adjust: adj.filter(a => a.eff <= now).slice(0, 2).map(a => ({ week: a.week, eff: a.eff, gasoline: a.gasoline, diesel: a.diesel, kerosene: a.kerosene })),
+    stations: st.results.map(s => ({ ...s, p: by[s.id] || {} })) };
   const res = json(req, data, 200, { 'Cache-Control': 'public, max-age=' + BOARD_TTL });
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + BOARD_TTL } })));
   return res;
@@ -215,7 +252,7 @@ async function report(req, env) {
   }
   let status = 'ok', why = code ? 'reporter' : '';
   if (!code) {
-    const d = doeRange(await doe(env), st.city, st.brand, fuel);
+    const d = doeRangeNow(await doe(env), await adjustments(env), st.city, st.brand, fuel);
     const margin = Number(env.HOLD_MARGIN || 3);
     if (d && (price < d.range[0] - margin || price > d.range[1] + margin)) { status = 'held'; why = 'Malayo sa DOE range (' + d.range[0] + '–' + d.range[1] + ', ' + d.what + ')'; }
   }
@@ -227,8 +264,10 @@ async function report(req, env) {
 
 async function confirm(req, env, id) {
   const b = (await readJSON(req)) || {};
-  const r = await env.DB.prepare("SELECT id, station, city, fuel, dev, status FROM reports WHERE id = ? AND status IN ('ok','held')").bind(id).first();
+  const r = await env.DB.prepare("SELECT id, station, city, fuel, dev, status, created, last_confirm FROM reports WHERE id = ? AND status IN ('ok','held')").bind(id).first();
   if (!r) return fail(req, 'Hindi makita ang report.', 404);
+  /* "Tama ito" means the same price the driver saw; after a weekly change the shown price is only an estimate, so ask for a fresh report */
+  if (adjSince(await adjustments(env), r.fuel, Math.max(r.created, r.last_confirm || 0), Date.now())) return fail(req, 'Tantiya lang ang presyong ito dahil nagbago ang presyo ngayong linggo. Pakireport na lang ang presyong nakita mo.', 409);
   if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
   const w = await who(req, env);
   if (r.dev === w.dev) return fail(req, 'Ikaw ang nag-report nito, kaya ibang phone ang kailangang kumumpirma.');
@@ -290,7 +329,7 @@ async function suggest(req, env) {
 
 /* ---------------- moderator ---------------- */
 async function modList(req, env) {
-  const db = env.DB, d = await doe(env);
+  const db = env.DB, d = await doe(env), adj = await adjustments(env);
   const held = (await db.prepare(`SELECT r.*, s.name AS sname, s.brand, s.street FROM reports r JOIN stations s ON s.id = r.station WHERE r.status = 'held' ORDER BY r.created DESC LIMIT 200`).all()).results;
   const flagged = (await db.prepare(`SELECT r.*, s.name AS sname, s.brand, s.street, (SELECT GROUP_CONCAT(reason, ' | ') FROM flags f WHERE f.report = r.id) AS reasons
      FROM reports r JOIN stations s ON s.id = r.station WHERE r.flags > 0 AND r.status != 'deleted' ORDER BY r.status = 'hidden' DESC, r.created DESC LIMIT 200`).all()).results;
@@ -303,8 +342,8 @@ async function modList(req, env) {
      (SELECT COUNT(DISTINCT r.station) FROM reports r WHERE r.city = s.city AND r.created > ? AND r.status = 'ok') AS fresh,
      (SELECT COUNT(*) FROM reports r WHERE r.city = s.city AND r.created > ?) AS reports
      FROM stations s WHERE s.status = 'active' GROUP BY s.city`).bind(week, week).all()).results;
-  for (const r of held) r.doe = doeRange(d, r.city, r.brand, r.fuel);
-  return json(req, { held, flagged, pending, codes, bans, photos, cities, doeWeek: d && d.label });
+  for (const r of held) r.doe = doeRangeNow(d, adj, r.city, r.brand, r.fuel);
+  return json(req, { held, flagged, pending, codes, bans, photos, cities, doeWeek: d && d.label, adjust: adj, nextWeek: nextTuesday() });
 }
 
 async function modReport(req, env, id) {
@@ -363,6 +402,43 @@ async function modImport(req, env) {
   return json(req, { ok: true, added });
 }
 
+/* the coming Tuesday (or today, if today is Tuesday), Manila date */
+function nextTuesday() {
+  const m = new Date(Date.now() + 8 * H);
+  m.setUTCDate(m.getUTCDate() + ((2 - m.getUTCDay() + 7) % 7));
+  return m.toISOString().slice(0, 10);
+}
+async function purgeAll(req) { for (const c of CITIES) await purgeBoard(req, c); }
+async function modAdjust(req, env, week) {
+  const b = (await readJSON(req)) || {}, now = Date.now();
+  if (week) {
+    if (b.action !== 'delete') return fail(req, 'Hindi kilalang action.');
+    await env.DB.prepare('DELETE FROM adjust WHERE week = ?').bind(week).run();
+    await purgeAll(req);
+    return json(req, { ok: true });
+  }
+  week = str(b.week, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || isNaN(weekEff(week))) return fail(req, 'Ilagay ang petsa ng Martes (YYYY-MM-DD).');
+  const v = {};
+  for (const g of ['gasoline', 'diesel', 'kerosene']) {
+    const raw = b[g];
+    if (raw === '' || raw == null) { v[g] = null; continue; }
+    const n = Math.round(Number(raw) * 100) / 100;
+    if (!isFinite(n) || Math.abs(n) > MAX_ADJ) return fail(req, 'Ang adjustment ay dapat nasa -' + MAX_ADJ + ' hanggang +' + MAX_ADJ + ' piso kada litro.');
+    v[g] = n;
+  }
+  if (v.gasoline == null && v.diesel == null && v.kerosene == null) return fail(req, 'Ilagay kahit isang adjustment (0 kung walang galaw).');
+  /* usually 6 AM that Tuesday; a different start time may be given in eff (ms), within 2 days of it */
+  let eff = weekEff(week);
+  if (b.eff != null && b.eff !== '') { const e = Number(b.eff); if (!isFinite(e) || Math.abs(e - eff) > 2 * DAY) return fail(req, 'Mali ang oras ng adjustment.'); eff = e; }
+  if (eff > now + 8 * DAY) return fail(req, 'Masyadong malayo pa ang petsang iyan.');
+  await env.DB.prepare(`INSERT INTO adjust (week, eff, gasoline, diesel, kerosene, note, created, updated) VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT (week) DO UPDATE SET eff = excluded.eff, gasoline = excluded.gasoline, diesel = excluded.diesel, kerosene = excluded.kerosene, note = excluded.note, updated = excluded.updated`)
+    .bind(week, eff, v.gasoline, v.diesel, v.kerosene, str(b.note, 300), now, now).run();
+  await purgeAll(req);
+  return json(req, { ok: true, week, eff, ...v });
+}
+
 async function modCode(req, env, code) {
   const b = (await readJSON(req)) || {};
   if (code) {
@@ -377,7 +453,7 @@ async function modCode(req, env, code) {
 }
 
 /* ---------------- backups and cleanup ---------------- */
-const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans'];
+const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans', 'adjust'];
 async function backup(env) {
   if (!env.BACKUP) return { ok: false, error: 'no BACKUP bucket' };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13);  /* YYYYMMDDTHHMM */
@@ -409,6 +485,7 @@ export default {
     const url = new URL(req.url), p = url.pathname, m = req.method;
     try {
       if (p === '/api/health') return json(req, { ok: true });
+      if (p === '/api/adjust' && m === 'GET') { await ensureSchema(env.DB); return json(req, { adjust: await adjustments(env), next: nextTuesday() }); }
       if (p.startsWith('/img/') && m === 'GET') {
         if (!env.IMG) return new Response('Not found', { status: 404 });
         const o = await env.IMG.get(decodeURIComponent(p.slice(5)));
@@ -433,6 +510,8 @@ export default {
         if (p === '/api/mod/stations/import' && m === 'POST') return modImport(req, env);
         if ((r = /^\/api\/mod\/station\/([a-z0-9_-]+)$/i.exec(p)) && m === 'POST') return modStation(req, env, r[1]);
         if (p === '/api/mod/codes' && m === 'POST') return modCode(req, env, '');
+        if (p === '/api/mod/adjust' && m === 'POST') return modAdjust(req, env, '');
+        if ((r = /^\/api\/mod\/adjust\/(\d{4}-\d{2}-\d{2})$/.exec(p)) && m === 'POST') return modAdjust(req, env, r[1]);
         if ((r = /^\/api\/mod\/codes\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'POST') return modCode(req, env, r[1]);
         if ((r = /^\/api\/mod\/unban\/([a-z0-9-]+)$/.exec(p)) && m === 'POST') { await env.DB.prepare('DELETE FROM bans WHERE dev = ?').bind(r[1]).run(); return json(req, { ok: true }); }
       }

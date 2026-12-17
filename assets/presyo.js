@@ -35,6 +35,8 @@
     var t = new Date(ms); return MON3[t.getMonth()] + ' ' + t.getDate();
   };
   /* The weekly price change takes effect Tuesday 6 AM, Manila time (UTC+8, no daylight saving). */
+  /* +₱1.20 / −₱4.00 */
+  P.signed = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + '₱' + Math.abs(v).toFixed(2); };
   P.lastChange = function (now) {
     now = now || Date.now();
     var m = new Date(now + 8 * 3600e3);           /* Manila wall clock in UTC fields */

@@ -9,6 +9,8 @@ so GitHub emails it to them. Nothing is posted on a day with nothing new.
 
 Only data that is already public on the map (station, fuel, price, time) goes into the issue, because the repo is public.
 Held, flagged and new-station items are counted, not listed: the moderator page has the details.
+On Monday and Tuesday evenings it also reminds the owner to enter the week's announced price change (the weekly adjustment)
+on the moderator page, if it isn't there yet, and posts even if nothing else is new.
 """
 import json, os, sys, time, urllib.request, datetime
 
@@ -59,7 +61,7 @@ for c in mod.get('cities') or []:
     for s in b['stations']:
         for fuel, p in (s.get('p') or {}).items():
             if p.get('first', 0) > since:
-                new.append((p['first'], s['name'] + (', ' + s['street'] if s.get('street') else ''), city_name(c['city']), fuel, p['price'], p.get('held')))
+                new.append((p['first'], s['name'] + (', ' + s['street'] if s.get('street') else ''), city_name(c['city']), fuel, p.get('reported', p['price']), p.get('held')))
 new.sort(reverse=True)
 
 today = datetime.datetime.fromtimestamp(now / 1000, MANILA).strftime('%B %d, %Y').replace(' 0', ' ')
@@ -76,13 +78,24 @@ if held: waits.append('%d report%s held for checking' % (held, '' if held == 1 e
 if flagged: waits.append('%d flagged report%s' % (flagged, '' if flagged == 1 else 's'))
 if pending: waits.append('%d new station%s to approve' % (pending, '' if pending == 1 else 's'))
 if waits: lines += ['', 'Waiting for you on the moderator page: ' + ', '.join(waits) + '. ' + SITE + '/mod/']
+# weekly adjustment reminder: Monday (announcement day) and Tuesday (change day), Manila time
+remind = False
+if datetime.datetime.fromtimestamp(now / 1000, MANILA).weekday() in (0, 1) or '--remind' in args:
+    try:
+        adj = get(API + '/api/adjust')
+        remind = not any(a.get('week') == adj.get('next') for a in adj.get('adjust') or [])
+    except Exception as e:
+        print('could not read the weekly adjustment:', e)
+    if remind:
+        lines += ['', "Reminder: this week's price change (effective Tuesday %s) isn't on Krudo yet. When the oil companies' announcement is out, "
+                  'enter the gasoline, diesel and kerosene change under "Lingguhang adjustment" on the moderator page, and older reports will show as estimates: %s/mod/' % (adj.get('next'), SITE)]
 lines += ['', 'Map: ' + SITE + '/krudo/', '', '@' + OWNER]
 text = '\n'.join(lines)
 print(text)
 
 if TEST:
     text = 'Test: this is how the daily Krudo summary arrives.\n\n' + text
-elif not new and not waits:
+elif not new and not waits and not remind:
     print('\nNothing new; no email today.')
     sys.exit(0)
 if DRY:

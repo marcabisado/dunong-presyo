@@ -12,7 +12,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Krudo","url":"https://presyo.dunong.org/krudo/","inLanguage":"fil","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"PHP"},"description":"Presyo ng gas sa Metro Manila: DOE price range at report ng drivers.","isPartOf":{"@type":"WebSite","name":"Dunong Presyo","url":"https://presyo.dunong.org/"},"publisher":{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="/assets/presyo.css?v=45d027aaba">
+<link rel="stylesheet" href="/assets/presyo.css?v=e0b825b3f4">
 <link rel="stylesheet" href="/assets/leaflet/leaflet.css?v=ec929f1100">
 <style>
 .hero .mark{width:64px;height:64px;border-radius:16px;display:block;margin-bottom:10px}
@@ -37,6 +37,7 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
 .kpin i{font-style:normal;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#fff;color:#1f6b3a;font-size:11.5px}
 .kpin.k-top{background:#1f6b3a;font-size:14.5px}
 .kpin.k-weak{background:#8a6d3b}
+.kpin.k-est{background:#4f7fb8;border-style:dashed}
 .kpin.k-none{background:#fff;color:#56657a;border-color:#9aa7b6;font-weight:600;font-size:12px}
 .kmap-map.lo .kpin{width:16px;height:16px;padding:0;transform:translate(-50%,-50%);font-size:0;gap:0}
 .kmap-map.lo .kpin:after,.kmap-map.lo .kpin i{display:none}
@@ -148,6 +149,7 @@ dialog#dlg-board{max-width:min(94vw,560px)}
    <li><b>Bago ang price change.</b> Karaniwang nagbabago ang presyo tuwing Martes. Ang report bago ang Martes ay may tatak na ganito.</li>
    <li><b>Pangalan ng gas.</b> Nakalista ang gas ng bawat station sa pangalang gamit ng brand nito, tulad ng XCS ng Petron o V-Power Gasoline ng Shell. Hindi pa namin na-check ang listahan ng Unioil, Total at Jetti, kaya Gasolina 91, 95 at iba pa ang nakalagay sa kanila.</li>
    <li><b>Leaderboard at price board.</b> Ang leaderboard ay ang pinakamurang presyo ngayong linggo sa buong lungsod at sa bawat barangay. Ang price board ng bawat station ay larawan na puwedeng i-share sa Facebook at iba pa.</li>
+   <li><b>Tantiya.</b> Tuwing Lunes, inaanunsiyo ng oil companies kung magkano ang galaw ng presyo sa Martes. Kapag nailagay na namin ito, ang lumang report ay inuusog ayon sa anunsiyo at may tatak na "Tantiya" (may ≈ sa presyo). Hindi ito kasama sa ranking ng "pinakamura", at napapalitan ito agad kapag may bagong report.</li>
    <li><b>DOE range.</b> Galing sa lingguhang monitoring ng Department of Energy, kaya presyo ito ng nakaraang linggo.</li>
   </ul>
   <p><a href="/pangako/">Ang pangako namin sa privacy</a></p>
