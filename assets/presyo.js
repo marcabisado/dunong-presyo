@@ -83,6 +83,14 @@
   };
 
   /* ---- Turnstile (bot check). Without a site key nothing is shown and the server skips the check. ---- */
+  var tsScript = null;   /* one script for all the widgets on a page */
+  function tsLoad() {
+    if (window.turnstile) return Promise.resolve();
+    return tsScript || (tsScript = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      sc.async = true; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc);
+    }));
+  }
   P.turnstile = function (el) {
     if (!C.turnstile || !el) return { token: function () { return Promise.resolve(''); }, reset: function () {} };
     /* the token comes by callback; a send waits for it (up to 20 seconds) instead of going out without one */
@@ -94,11 +102,12 @@
           callback: give, 'expired-callback': function () { tok = ''; }, 'error-callback': function () { tok = ''; } });
         res();
       }
-      if (window.turnstile) render(); else { var sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; sc.onload = render; document.head.appendChild(sc); }
+      tsLoad().then(render, function () { res(); });
     });
     return {
       token: function () {
         return ready.then(function () {
+          if (id == null) return '';
           tok = tok || window.turnstile.getResponse(id) || '';
           if (tok) return tok;
           return new Promise(function (res) {

@@ -44,11 +44,11 @@ with sync_playwright() as pw:
     ctx.route('**/assets/config.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=cfg))
     pg = ctx.new_page()
     pg.on('pageerror', lambda e: print('page error:', e))
-    pg.on('console', lambda m: m.type in ('error', 'warning') and print('console:', m.text[:300]))
+    pg.on('console', lambda m: m.type == 'error' and print('console:', m.text[:300]))
     pg.on('requestfailed', lambda r: print('request failed:', r.url[:120], r.failure))
     pg.goto(SITE + '/krudo/', wait_until='networkidle')
     try:
-        pg.wait_for_selector('#board li', timeout=20000)
+        pg.wait_for_function("document.getElementById('board').children.length || /Wala pang report/.test(document.body.innerText)", timeout=20000)
     except Exception:
         pg.screenshot(path='%s/turnstile-noboard.png' % OUT, full_page=True)
         print(pg.locator('body').inner_text()[:1500])
