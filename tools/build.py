@@ -302,3 +302,5 @@ def hide_from_search():
 
 if __name__ == '__main__':
     main()
+    import dunong_follow  # follow strip under the Dunong bar; channels live in dunong.org/assets/follow.js
+    print('follow strip: %d pages updated' % dunong_follow.apply_all(ROOT, 'presyo'))
