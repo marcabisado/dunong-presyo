@@ -159,7 +159,7 @@ async function board(req, env, url, ctx) {
     (by[r.station] = by[r.station] || {})[r.fuel] = { id: r.id, price: r.price, at: Math.max(r.created, r.last_confirm || 0), first: r.created, confirms: r.confirms,
       held: r.status === 'held', trusted: !!r.code, photo: r.photo || null, nick: r.nick || '' };
   }
-  const data = { city, updated: Date.now(), stations: st.results.map(s => ({ ...s, p: by[s.id] || {} })) };
+  const data = { city, updated: Date.now(), photos: !!env.IMG, stations: st.results.map(s => ({ ...s, p: by[s.id] || {} })) };
   const res = json(req, data, 200, { 'Cache-Control': 'public, max-age=' + BOARD_TTL });
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + BOARD_TTL } })));
   return res;

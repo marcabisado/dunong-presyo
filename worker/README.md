@@ -2,6 +2,24 @@
 
 Krudo is the gas price app of Dunong Presyo, at presyo.dunong.org/krudo/. Its driver price reports, confirmations, "Mali ang presyo" flags, station suggestions and the moderator tools live in one small Worker with a D1 database and two R2 buckets. The DOE price ranges do not need the Worker: a GitHub Action saves them into `data/doe/` every week and the page reads them directly.
 
+## Easiest: let GitHub set it up
+
+The workflow `.github/workflows/deploy-worker.yml` ("Deploy the report server") does sections 1, 2 and 4 below by itself: it makes the D1 database, puts `worker.js` on Cloudflare as `presyo-api` at presyo-api.dunong.org with the nightly job, sets the secrets, loads the station lists, and can send one test report, check that it shows on the live map, and delete it. After that it runs again by itself whenever `worker/worker.js` changes on `main`. It never wipes data, so it is safe to run again.
+
+What it needs from you, once:
+
+1. **A Cloudflare API token.** Cloudflare › your profile › API Tokens › Create Token › template **Edit Cloudflare Workers** › Use template. Under Permissions press **+ Add more** and pick **Account › D1 › Edit**. Under Account Resources pick your account; under Zone Resources pick **Specific zone › dunong.org**. Continue to summary › Create Token, then copy it.
+2. **Two repository secrets** (GitHub › this repo › Settings › Secrets and variables › Actions › New repository secret):
+   - `CLOUDFLARE_API_TOKEN`: the token from step 1.
+   - `MOD_KEY`: a long password of your own (16 characters or more). It opens presyo.dunong.org/mod/. Keep it on your own devices only.
+3. **Run it:** Actions › Deploy the report server › Run workflow.
+
+Optional secrets: `CLOUDFLARE_ACCOUNT_ID` (only if the token can see more than one account), `BACKUP_KEY` (to list or run backups by curl; otherwise a random one is made), `TURNSTILE_SECRET` (section 5). `SALT` is made once, the first time, and never changed.
+
+**R2 (photos and nightly backups):** Cloudflare asks you to turn R2 on with a checkout in the dashboard before any bucket can be made, even on the free tier. If R2 is not on, the workflow skips the two buckets: reports, confirmations, flags and the moderator page all work, the photo field is hidden on Krudo, and there are no nightly copies (D1's own Time Travel can still restore the database). Turn R2 on later and run the workflow again to add them.
+
+## By hand in the Cloudflare dashboard
+
 Setup in the Cloudflare dashboard (same account as dunong.org, songs-api and damayan-api), about 20 minutes. Do the steps in order.
 
 ## 1. Database and buckets

@@ -1,0 +1,218 @@
+name: Deploy the report server
+
+# Puts worker/worker.js on Cloudflare as "presyo-api" at presyo-api.dunong.org, with its D1
+# database, the nightly job and (if R2 is turned on in the account) the photo and backup buckets.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN and MOD_KEY (see worker/README.md).
+# Safe to run again: it only creates what is missing and never wipes data.
+on:
+  workflow_dispatch:
+    inputs:
+      test_report:
+        description: 'Send one test price report, check it shows on the live map, then delete it'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ['worker/worker.js', '.github/workflows/deploy-worker.yml']
+
+permissions:
+  contents: read
+
+concurrency: worker-deploy
+
+env:
+  API: https://presyo-api.dunong.org
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check the secrets
+        id: check
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+        run: |
+          miss=''
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || miss="$miss CLOUDFLARE_API_TOKEN"
+          [ -n "$MOD_KEY" ] || miss="$miss MOD_KEY"
+          if [ -n "$miss" ]; then
+            msg="Missing repository secret(s):$miss. Add them in Settings > Secrets and variables > Actions (see worker/README.md)."
+            if [ "${{ github.event_name }}" = "push" ]; then echo "::notice::$msg Skipping the deploy."; echo "ready=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "::error::$msg"; exit 1
+          fi
+          [ ${#MOD_KEY} -ge 16 ] || echo "::warning::MOD_KEY is shorter than 16 characters. A longer one is safer."
+          echo "ready=1" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == '1'
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == '1'
+        with:
+          node-version: '22'
+
+      - name: Check the Cloudflare token and find the account
+        if: steps.check.outputs.ready == '1'
+        env:
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          v=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
+          if [ "$(echo "$v" | jq -r '.result.status')" != "active" ]; then echo "::error::Cloudflare did not accept CLOUDFLARE_API_TOKEN: $(echo "$v" | jq -c '.errors')"; exit 1; fi
+          if [ -z "$ACC" ]; then
+            r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts?per_page=50")
+            n=$(echo "$r" | jq '.result | length')
+            if [ "$n" != "1" ]; then echo "::error::The token can see $n Cloudflare accounts. Add the repository secret CLOUDFLARE_ACCOUNT_ID, or limit the token to one account. $(echo "$r" | jq -c '.errors')"; exit 1; fi
+            ACC=$(echo "$r" | jq -r '.result[0].id')
+          fi
+          echo "::add-mask::$ACC"
+          echo "CLOUDFLARE_ACCOUNT_ID=$ACC" >> "$GITHUB_ENV"
+          mkdir -p /tmp/w && cd /tmp/w && npm init -y >/dev/null && npm i wrangler@4 >/dev/null 2>&1
+          npx wrangler --version
+
+      - name: Database (D1)
+        if: steps.check.outputs.ready == '1'
+        working-directory: /tmp/w
+        run: |
+          list() { npx wrangler d1 list --json 2>/tmp/d1err | jq -r '.[] | select(.name == "presyo") | .uuid'; }
+          id=$(list) || { echo "::error::The token can't use D1. In the token, add the permission Account > D1 > Edit. $(tail -5 /tmp/d1err)"; exit 1; }
+          if [ -z "$id" ]; then
+            npx wrangler d1 create presyo --location apac || { echo "::error::Could not create the D1 database."; exit 1; }
+            id=$(list)
+          else echo "D1 database presyo already exists."; fi
+          [ -n "$id" ] || { echo "::error::Could not find the D1 database presyo."; exit 1; }
+          echo "DB_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Photo and backup buckets (R2, only if R2 is on)
+        if: steps.check.outputs.ready == '1'
+        working-directory: /tmp/w
+        run: |
+          if npx wrangler r2 bucket list >/tmp/r2.txt 2>&1; then
+            for b in presyo-photos presyo-backup; do
+              if grep -Eq "^name:\s+$b\s*$" /tmp/r2.txt; then echo "R2 bucket $b already exists."; else npx wrangler r2 bucket create "$b"; fi
+            done
+            echo "R2=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::R2 is not available to this token or account, so price board photos and nightly backups stay off. Reports, confirmations, flags and the moderator page still work. Details: $(grep -v '^$' /tmp/r2.txt | tail -3 | tr '\n' ' ')"
+            echo "R2=0" >> "$GITHUB_ENV"
+          fi
+
+      - name: Deploy the Worker
+        if: steps.check.outputs.ready == '1'
+        working-directory: /tmp/w
+        run: |
+          cp "$GITHUB_WORKSPACE/worker/worker.js" .
+          {
+            echo 'name = "presyo-api"'
+            echo 'main = "worker.js"'
+            echo 'compatibility_date = "2026-12-01"'
+            echo 'workers_dev = false'
+            echo 'preview_urls = false'
+            echo 'routes = [ { pattern = "presyo-api.dunong.org", custom_domain = true } ]'
+            echo
+            echo '[[d1_databases]]'
+            echo 'binding = "DB"'
+            echo 'database_name = "presyo"'
+            echo "database_id = \"$DB_ID\""
+            if [ "$R2" = 1 ]; then
+              printf '\n[[r2_buckets]]\nbinding = "IMG"\nbucket_name = "presyo-photos"\n'
+              printf '\n[[r2_buckets]]\nbinding = "BACKUP"\nbucket_name = "presyo-backup"\n'
+            fi
+            printf '\n[triggers]\ncrons = ["0 19 * * *"]\n'
+            printf '\n[vars]\nSITE = "https://presyo.dunong.org"\nHOLD_MARGIN = "3"\n'
+          } > wrangler.toml
+          npx wrangler deploy
+
+      - name: Secrets
+        if: steps.check.outputs.ready == '1'
+        working-directory: /tmp/w
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+          BACKUP_KEY_IN: ${{ secrets.BACKUP_KEY }}
+          TURNSTILE_IN: ${{ secrets.TURNSTILE_SECRET }}
+        run: |
+          have=$(npx wrangler secret list --format json 2>/dev/null | jq -r '.[].name' 2>/dev/null || true)
+          umask 077
+          HAVE="$have" python3 - > /tmp/sec.json <<'PY'
+          import json, os, secrets
+          have = set(os.environ.get('HAVE', '').split())
+          s = {'MOD_KEY': os.environ['MOD_KEY']}
+          # SALT must never change once reports exist, so it is only made the first time
+          if 'SALT' not in have: s['SALT'] = secrets.token_hex(32)
+          if os.environ.get('BACKUP_KEY_IN'): s['BACKUP_KEY'] = os.environ['BACKUP_KEY_IN']
+          elif 'BACKUP_KEY' not in have: s['BACKUP_KEY'] = secrets.token_hex(24)
+          if os.environ.get('TURNSTILE_IN'): s['TURNSTILE_SECRET'] = os.environ['TURNSTILE_IN']
+          print(json.dumps(s))
+          PY
+          echo "Setting: $(jq -r 'keys | join(", ")' /tmp/sec.json)"
+          npx wrangler secret bulk /tmp/sec.json
+          rm -f /tmp/sec.json
+
+      - name: Wait for presyo-api.dunong.org
+        if: steps.check.outputs.ready == '1'
+        run: |
+          for i in $(seq 1 40); do
+            if curl -sf "$API/api/health" | grep -q '"ok":true'; then echo "The report server answers."; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$API/api/health did not answer after about 7 minutes. Check Workers & Pages > presyo-api > Settings > Domains & Routes in Cloudflare."; exit 1
+
+      - name: Load the station lists
+        if: steps.check.outputs.ready == '1'
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+        run: |
+          for f in data/stations/*.json; do
+            body=$(jq -c '{city: .city, stations: .stations}' "$f")
+            r=$(curl -s -X POST -H "Authorization: Bearer $MOD_KEY" -H 'Content-Type: application/json' --data "$body" "$API/api/mod/stations/import")
+            echo "$f: $r"
+            echo "$r" | jq -e '.ok == true' >/dev/null || { echo "::error::Station import failed for $f"; exit 1; }
+          done
+
+      - name: Send a test report
+        id: rep
+        if: steps.check.outputs.ready == '1' && inputs.test_report
+        run: |
+          b=$(curl -s "$API/api/board?city=paranaque")
+          st=$(echo "$b" | jq -r '[.stations[] | select(.brand == "Petron" and .lat != null)][0].id')
+          [ -n "$st" ] && [ "$st" != null ] || { echo "::error::No Petron station on the board."; exit 1; }
+          dev=$(openssl rand -hex 16)
+          r=$(curl -s -X POST -H 'Content-Type: application/json' -H "X-Device: $dev" \
+              --data "{\"station\":\"$st\",\"fuel\":\"Diesel\",\"price\":83.3,\"nick\":\"TEST (buburahin)\"}" "$API/api/reports")
+          echo "report: $r"
+          id=$(echo "$r" | jq -r '.id // empty')
+          [ -n "$id" ] || { echo "::error::The test report was refused: $r"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"; echo "station=$st" >> "$GITHUB_OUTPUT"
+          got=$(curl -s "$API/api/board?city=paranaque" | jq -c --arg s "$st" '.stations[] | select(.id == $s) | .p.Diesel')
+          echo "board: $got"
+          echo "$got" | jq -e --argjson id "$id" '.id == $id and .price == 83.3' >/dev/null || { echo "::error::The test report is not on the board."; exit 1; }
+
+      - uses: actions/setup-python@v5
+        if: steps.rep.outputs.id
+        with:
+          python-version: '3.12'
+
+      - name: Check the live map shows it
+        if: steps.rep.outputs.id
+        run: |
+          pip install -q playwright==1.* && python -m playwright install --with-deps chromium >/dev/null
+          mkdir -p /tmp/shots
+          python3 tests/live_check.py "${{ steps.rep.outputs.station }}" 83.3 /tmp/shots
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.rep.outputs.id
+        with:
+          name: live-map
+          path: /tmp/shots
+          if-no-files-found: ignore
+
+      - name: Delete the test report
+        if: always() && steps.rep.outputs.id
+        env:
+          MOD_KEY: ${{ secrets.MOD_KEY }}
+        run: |
+          id="${{ steps.rep.outputs.id }}"; st="${{ steps.rep.outputs.station }}"
+          curl -s -X POST -H "Authorization: Bearer $MOD_KEY" -H 'Content-Type: application/json' --data '{"action":"delete"}' "$API/api/mod/report/$id"; echo
+          left=$(curl -s "$API/api/board?city=paranaque" | jq -c --arg s "$st" '.stations[] | select(.id == $s) | .p.Diesel // empty')
+          [ -z "$left" ] && echo "Test report deleted; the station is gray again." || { echo "::error::The test report still shows: $left"; exit 1; }

@@ -132,9 +132,11 @@
   function loadBoard() {
     if (!reportCity(city)) return;
     var c = city;
-    P.call('/api/board?city=' + encodeURIComponent(c)).then(function (j) { if (c !== city) return; board = j; boardCity = c; boardErr = ''; renderBoard(); })
+    P.call('/api/board?city=' + encodeURIComponent(c)).then(function (j) { if (c !== city) return; board = j; boardCity = c; boardErr = ''; photoField(j.photos !== false); renderBoard(); })
       .catch(function (e) { if (c !== city) return; boardErr = 'Hindi ma-load ang reports ngayon (' + e.message + ').'; renderBoard(); });
   }
+  /* the price board photo field shows only when the report server can keep photos */
+  function photoField(on) { var f = $('rp-photo'); if (!f) return; f.closest('label').style.display = on ? '' : 'none'; if (!on) { f.value = ''; photo = null; $('rp-prev').style.display = 'none'; } }
   function findStation(id) { return board && board.stations.filter(function (s) { return s.id === id; })[0]; }
 
   /* ---------- dialogs ---------- */

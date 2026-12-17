@@ -55,6 +55,7 @@ s, j = call('/api/mod/stations/import', {'city': 'paranaque', 'stations': statio
 check('import again adds nothing', s == 200 and j.get('added') == 0, j)
 b = board()
 check('board lists the stations', len(b) == len(stations), len(b))
+check('board says photos are on when R2 is bound', call('/api/board?city=paranaque')[1].get('photos') is True)
 petron = next(x for x in stations if x['brand'] == 'Petron')
 shell = next(x for x in stations if x['brand'] == 'Shell')
 A, B, Cc, D = dev(), dev(), dev(), dev()
