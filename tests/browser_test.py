@@ -105,6 +105,7 @@ with sync_playwright() as pw:
             pg.wait_for_selector('#rp-list [data-pick]')
             pg.locator('#rp-list [data-pick]').last.click()
             check('station picked', pg.locator('#rp-chosen').is_visible())
+            pg.locator('#rp-chosen').screenshot(path='%s/report-chosen.png' % OUT)
             check('chosen station shows the brand tag and the branch', pg.locator('#rp-chosen .sbrand').inner_text().strip().lower() == 'shell' and pg.locator('#rp-chosen .sbranch').count() == 1, pg.locator('#rp-chosen').inner_text())
             rows = pg.locator('#rp-rows').inner_text()
             check('report form has a box for each fuel the station sells, by brand name', pg.locator('#rp-rows [data-g]').count() == 5 and 'V-Power Diesel' in rows and 'FuelSave Gasoline' in rows, rows)

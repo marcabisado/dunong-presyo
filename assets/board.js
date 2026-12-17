@@ -38,7 +38,7 @@
   var TAG = '#ffd630', TAG_INK = '#1c1500';
   function brandTag(x, brand, px, py, maxW, size, min) {
     var t = fit(x, String(brand || '').toUpperCase(), maxW - size * 0.7, size, min, '700'), padX = Math.round(x.measureText('M').width * 0.45);
-    var w = x.measureText(t).width + padX * 2, h = Math.round(parseInt(x.font, 10) * 1.32), top = py - Math.round(h * 0.76);
+    var w = x.measureText(t).width + padX * 2, h = Math.round(parseFloat(/(\d+(?:\.\d+)?)px/.exec(x.font)[1]) * 1.32), top = py - Math.round(h * 0.76);
     rr(x, px, top, w, h, Math.round(h * 0.2)); x.fillStyle = TAG; x.fill();
     x.fillStyle = TAG_INK; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(t, px + padX, py);
     return w;
