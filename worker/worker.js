@@ -14,17 +14,18 @@
      GET  /api/health
      GET  /api/adjust                        the last 8 weekly adjustments and the coming Tuesday's date
      GET  /api/board?city=paranaque          stations with each fuel's latest report (cached 60 s)
-     POST /api/reports                       {station, fuel, price, nick?, code?, token?}  → {id, status, confirmed?}
+     POST /api/reports                       {station, prices: [{fuel, price}...], nick?, code?, token?}  → {id, status, confirmed, results: [{fuel, id, status, confirmed?}], skipped}
+                                             (the older {station, fuel, price} still works)
      POST /api/reports/:id/confirm           {token?}         "Tama ito": same price, from another phone
      POST /api/reports/:id/flag              {reason, token?} "Mali ang presyo"; 3 phones hide it until the moderator looks
-     PUT  /api/reports/:id/photo             JPEG bytes, from the same phone within 30 minutes of the report
+     PUT  /api/reports/:id/photo             JPEG bytes, from the same phone within 30 minutes of the report; covers every fuel of that report
      POST /api/stations/suggest              {city, name, brand, street, note, token?}
      GET  /img/:key                          a report photo
      GET  /api/promos                        fuel brands' promos that haven't ended (Manila date), cached 5 minutes
    Every write sends the phone's random id in the X-Device header (kept on the phone; the Worker stores only a scrambled form).
    Moderator (Authorization: Bearer MOD_KEY)
      GET  /api/mod                           held and flagged reports, new stations, reporter codes, bans, totals
-     POST /api/mod/report/:id                {action: approve|hide|delete|ban|unflag}
+     POST /api/mod/report/:id                {action: approve|hide|delete|ban|unflag, all?}  all: every fuel sent in the same report
      POST /api/mod/station/:id               {action: approve|hide|delete|edit, name?, brand?, street?, lat?, lng?}
      POST /api/mod/stations/import           {city, stations: [{id, name, brand, street, lat, lng}]}
      POST /api/mod/codes                     {name, city}     → {code}
@@ -234,41 +235,75 @@ async function addConfirm(env, r, w) {
   return true;
 }
 
+/* One report can carry the prices of several fuels at the station, as one list: {station, prices: [{fuel, price}, ...]}.
+   The older form {station, fuel, price} still works. Each fuel is saved as its own row (so it is confirmed, flagged,
+   held and moderated by itself); the rows of one report share the same phone, station and time. One bot check and
+   one count against the phone's daily limit cover the whole report. */
+const MAX_FUELS = FUELS.length;
+function priceList(b) {
+  const raw = Array.isArray(b.prices) ? b.prices : [{ fuel: b.fuel, price: b.price }];
+  if (!raw.length) return { error: 'Ilagay kahit isang presyo.' };
+  if (raw.length > MAX_FUELS) return { error: 'Sobra ang dami ng presyo sa isang report.' };
+  const out = [], seen = {};
+  for (const x of raw) {
+    const fuel = str(x && x.fuel, 20), price = Math.round(Number(x && x.price) * 100) / 100;
+    if (!FUELS.includes(fuel)) return { error: 'Piliin ang klase ng gas.' };
+    if (seen[fuel]) return { error: 'Dalawang beses ang ' + fuel + ' sa report.' };
+    if (!(price >= MIN_PRICE && price <= MAX_PRICE)) return { error: 'Ang presyo ay dapat nasa ₱' + MIN_PRICE + ' hanggang ₱' + MAX_PRICE + ' kada litro (' + fuel + ').' };
+    seen[fuel] = 1; out.push({ fuel, price });
+  }
+  return { list: out };
+}
+
 async function report(req, env) {
   const b = await readJSON(req);
   if (!b) return fail(req, 'Walang laman ang report.');
-  const station = str(b.station, 60), fuel = str(b.fuel, 20), price = Math.round(Number(b.price) * 100) / 100;
-  if (!FUELS.includes(fuel)) return fail(req, 'Piliin ang klase ng gas.');
-  if (!(price >= MIN_PRICE && price <= MAX_PRICE)) return fail(req, 'Ang presyo ay dapat nasa ₱' + MIN_PRICE + ' hanggang ₱' + MAX_PRICE + ' kada litro.');
+  const station = str(b.station, 60);
+  const pl = priceList(b);
+  if (pl.error) return fail(req, pl.error);
   const st = await env.DB.prepare("SELECT id, city, brand, name FROM stations WHERE id = ? AND status = 'active'").bind(station).first();
   if (!st) return fail(req, 'Hindi makita ang station.');
   if (!(await turnstile(env, req, b.token))) return fail(req, 'Hindi pumasa ang bot check. Subukan ulit.', 403);
   const w = await who(req, env);
   const lim = await limits(env, w, 'rep'); if (lim) return fail(req, lim, 429);
-  if (await recentSame(env, w, st.id, fuel)) return fail(req, 'Naka-report ka na sa station na ito para sa ' + fuel + ' sa nakaraang 3 oras. Salamat!', 429);
+  /* a fuel this phone already reported or confirmed here in the last 3 hours is skipped; the rest still go in */
+  const todo = [], skipped = [];
+  for (const x of pl.list) (await recentSame(env, w, st.id, x.fuel) ? skipped : todo).push(x);
+  if (!todo.length) return fail(req, 'Naka-report ka na sa station na ito para sa ' + skipped.map(x => x.fuel).join(', ') + ' sa nakaraang 3 oras. Salamat!', 429);
   const now = Date.now();
-  /* the same price from another phone within 2 hours is a confirmation, not a new report */
-  const same = await env.DB.prepare("SELECT id, dev FROM reports WHERE station = ? AND fuel = ? AND price = ? AND created > ? AND status IN ('ok','held') ORDER BY created DESC LIMIT 1").bind(st.id, fuel, price, now - SAME_PRICE_WINDOW).first();
-  if (same && same.dev !== w.dev) {
-    await addConfirm(env, same, w);
-    await purgeBoard(req, st.city);
-    return json(req, { id: same.id, status: 'ok', confirmed: true });
-  }
   let code = '';
   if (b.code) {
     const c = await env.DB.prepare('SELECT code FROM codes WHERE code = ? AND active = 1').bind(str(b.code, 40)).first();
-    if (c) { code = c.code; await env.DB.prepare('UPDATE codes SET n = n + 1, last_used = ? WHERE code = ?').bind(now, code).run(); }
+    if (c) code = c.code;
   }
-  let status = 'ok', why = code ? 'reporter' : '';
-  if (!code) {
-    const d = doeRangeNow(await doe(env), await adjustments(env), st.city, st.brand, fuel);
-    const margin = Number(env.HOLD_MARGIN || 3);
-    if (d && (price < d.range[0] - margin || price > d.range[1] + margin)) { status = 'held'; why = 'Malayo sa DOE range (' + d.range[0] + '–' + d.range[1] + ', ' + d.what + ')'; }
+  const d = code ? null : doeRangeNow.bind(null, await doe(env), await adjustments(env));
+  const margin = Number(env.HOLD_MARGIN || 3);
+  const nick = str(b.nick, 30), results = [];
+  let saved = 0;
+  for (const x of todo) {
+    /* the same price from another phone within 2 hours is a confirmation, not a new report */
+    const same = await env.DB.prepare("SELECT id, dev FROM reports WHERE station = ? AND fuel = ? AND price = ? AND created > ? AND status IN ('ok','held') ORDER BY created DESC LIMIT 1").bind(st.id, x.fuel, x.price, now - SAME_PRICE_WINDOW).first();
+    if (same && same.dev !== w.dev) {
+      await addConfirm(env, same, w);
+      results.push({ fuel: x.fuel, id: same.id, status: 'ok', confirmed: true });
+      continue;
+    }
+    let status = 'ok', why = code ? 'reporter' : '';
+    if (d) {
+      const r = d(st.city, st.brand, x.fuel);
+      if (r && (x.price < r.range[0] - margin || x.price > r.range[1] + margin)) { status = 'held'; why = 'Malayo sa DOE range (' + r.range[0] + '–' + r.range[1] + ', ' + r.what + ')'; }
+    }
+    const r = await env.DB.prepare('INSERT INTO reports (station, city, fuel, price, nick, code, dev, ipd, status, why, created) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
+      .bind(st.id, st.city, x.fuel, x.price, nick, code, w.dev, w.ipd, status, why, now).first();
+    results.push({ fuel: x.fuel, id: r.id, status });
+    saved++;
   }
-  const r = await env.DB.prepare('INSERT INTO reports (station, city, fuel, price, nick, code, dev, ipd, status, why, created) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
-    .bind(st.id, st.city, fuel, price, str(b.nick, 30), code, w.dev, w.ipd, status, why, now).first();
+  if (code && saved) await env.DB.prepare('UPDATE codes SET n = n + ?, last_used = ? WHERE code = ?').bind(saved, now, code).run();
   await purgeBoard(req, st.city);
-  return json(req, { id: r.id, status, trusted: !!code });
+  /* the first fields keep the older one-fuel answer: id (the first new report, for the photo), status and confirmed */
+  const own = results.find(x => !x.confirmed);
+  return json(req, { id: (own || results[0]).id, status: results.some(x => x.status === 'held') ? 'held' : 'ok', confirmed: !own, trusted: !!code,
+    results, skipped: skipped.map(x => x.fuel) });
 }
 
 async function confirm(req, env, id) {
@@ -305,7 +340,7 @@ async function flag(req, env, id) {
 async function photo(req, env, id) {
   if (!env.IMG) return fail(req, 'Hindi pa bukas ang pag-upload ng larawan.', 503);
   const w = await who(req, env);
-  const r = await env.DB.prepare('SELECT id, city, dev, created, photo, status FROM reports WHERE id = ?').bind(id).first();
+  const r = await env.DB.prepare('SELECT id, city, dev, station, created, photo, status FROM reports WHERE id = ?').bind(id).first();
   if (!r || r.dev !== w.dev) return fail(req, 'Ang nag-report lang ang puwedeng maglagay ng larawan.', 403);
   if (Date.now() - r.created > PHOTO_WINDOW) return fail(req, 'Lumampas na ang 30 minuto para sa larawan.');
   if (r.photo) return fail(req, 'May larawan na ang report na ito.');
@@ -315,8 +350,8 @@ async function photo(req, env, id) {
   if (!(u[0] === 0xFF && u[1] === 0xD8)) return fail(req, 'JPEG lang ang tinatanggap.');
   const key = 'r/' + id + '-' + rand(9) + '.jpg';
   await env.IMG.put(key, buf, { httpMetadata: { contentType: 'image/jpeg', cacheControl: 'public, max-age=86400' } });
-  /* a photo of the price board backs a held report; the moderator still sees it */
-  await env.DB.prepare("UPDATE reports SET photo = ?, status = CASE WHEN status = 'held' THEN 'ok' ELSE status END, why = CASE WHEN status = 'held' THEN 'may larawan' ELSE why END WHERE id = ?").bind(key, id).run();
+  /* a photo of the price board backs a held report; the moderator still sees it. One photo covers every fuel sent in the same report. */
+  await env.DB.prepare("UPDATE reports SET photo = ?, status = CASE WHEN status = 'held' THEN 'ok' ELSE status END, why = CASE WHEN status = 'held' THEN 'may larawan' ELSE why END WHERE dev = ? AND station = ? AND created = ? AND photo IS NULL AND status != 'deleted'").bind(key, r.dev, r.station, r.created).run();
   await purgeBoard(req, r.city);
   return json(req, { ok: true, photo: key });
 }
@@ -360,20 +395,29 @@ async function modReport(req, env, id) {
   const r = await env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(id).first();
   if (!r) return fail(req, 'Wala na ang report.', 404);
   const a = b.action;
-  if (a === 'approve') await env.DB.prepare("UPDATE reports SET status = 'ok', why = 'moderator' WHERE id = ?").bind(id).run();
-  else if (a === 'hide') await env.DB.prepare("UPDATE reports SET status = 'hidden', why = 'moderator' WHERE id = ?").bind(id).run();
-  else if (a === 'unflag') { await env.DB.prepare('DELETE FROM flags WHERE report = ?').bind(id).run(); await env.DB.prepare("UPDATE reports SET flags = 0, status = CASE WHEN status = 'hidden' THEN 'ok' ELSE status END WHERE id = ?").bind(id).run(); }
-  else if (a === 'delete' || a === 'ban') {
-    if (r.photo && env.IMG) await env.IMG.delete(r.photo);
-    await env.DB.prepare("UPDATE reports SET status = 'deleted', photo = NULL WHERE id = ?").bind(id).run();
-    if (a === 'ban' && r.dev) {
-      await env.DB.prepare('INSERT OR REPLACE INTO bans (dev, why, created) VALUES (?, ?, ?)').bind(r.dev, str(b.why || 'report ' + id, 200), Date.now()).run();
-      /* that phone's other recent reports go too */
-      await env.DB.prepare("UPDATE reports SET status = 'hidden', why = 'banned' WHERE dev = ? AND created > ? AND status IN ('ok','held')").bind(r.dev, Date.now() - 30 * DAY).run();
+  if (!['approve', 'hide', 'unflag', 'delete', 'ban'].includes(a)) return fail(req, 'Hindi kilalang action.');
+  /* all: every fuel sent in the same report (same phone, station and time) */
+  const rows = b.all ? (await env.DB.prepare("SELECT * FROM reports WHERE dev = ? AND station = ? AND created = ? AND status != 'deleted'").bind(r.dev, r.station, r.created).all()).results : [r];
+  if (!rows.length) rows.push(r);
+  const gone = new Set();
+  for (const x of rows) {
+    if (a === 'approve') await env.DB.prepare("UPDATE reports SET status = 'ok', why = 'moderator' WHERE id = ?").bind(x.id).run();
+    else if (a === 'hide') await env.DB.prepare("UPDATE reports SET status = 'hidden', why = 'moderator' WHERE id = ?").bind(x.id).run();
+    else if (a === 'unflag') { await env.DB.prepare('DELETE FROM flags WHERE report = ?').bind(x.id).run(); await env.DB.prepare("UPDATE reports SET flags = 0, status = CASE WHEN status = 'hidden' THEN 'ok' ELSE status END WHERE id = ?").bind(x.id).run(); }
+    else {
+      await env.DB.prepare("UPDATE reports SET status = 'deleted', photo = NULL WHERE id = ?").bind(x.id).run();
+      if (x.photo) gone.add(x.photo);
     }
-  } else return fail(req, 'Hindi kilalang action.');
+  }
+  /* a photo shared by other fuels of the report stays until none of them uses it */
+  for (const key of gone) if (env.IMG && !(await env.DB.prepare('SELECT 1 FROM reports WHERE photo = ?').bind(key).first())) await env.IMG.delete(key);
+  if (a === 'ban' && r.dev) {
+    await env.DB.prepare('INSERT OR REPLACE INTO bans (dev, why, created) VALUES (?, ?, ?)').bind(r.dev, str(b.why || 'report ' + id, 200), Date.now()).run();
+    /* that phone's other recent reports go too */
+    await env.DB.prepare("UPDATE reports SET status = 'hidden', why = 'banned' WHERE dev = ? AND created > ? AND status IN ('ok','held')").bind(r.dev, Date.now() - 30 * DAY).run();
+  }
   await purgeBoard(req, r.city);
-  return json(req, { ok: true });
+  return json(req, { ok: true, n: rows.length });
 }
 
 function num(v) { const n = Number(v); return isFinite(n) && v !== '' && v != null ? n : null; }
@@ -565,6 +609,7 @@ async function backup(env) {
 }
 async function cleanup(env) {
   const old = await env.DB.prepare('SELECT id, photo FROM reports WHERE photo IS NOT NULL AND created < ?').bind(Date.now() - PHOTO_KEEP).all();
+  /* the rows of one report can share a photo; deleting the same key twice is harmless */
   for (const r of old.results) { if (env.IMG) await env.IMG.delete(r.photo); await env.DB.prepare('UPDATE reports SET photo = NULL WHERE id = ?').bind(r.id).run(); }
   const d3 = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
   await env.DB.prepare('DELETE FROM rate WHERE day < ?').bind(d3).run();

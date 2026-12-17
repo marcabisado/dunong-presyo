@@ -38,12 +38,35 @@ details.more{margin-top:12px}details.more summary{cursor:pointer;font-weight:600
 .kpin:after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:6px solid transparent;border-top-color:#fff}
 .kpin i{font-style:normal;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#fff;color:#1f6b3a;font-size:11.5px}
 .kpin.k-top{background:#1f6b3a;font-size:14.5px}
-.kpin.k-weak{background:#8a6d3b}
 .kpin.k-est{background:#4f7fb8;border-style:dashed}
 .kpin.k-none{background:#fff;color:#56657a;border-color:#9aa7b6;font-weight:600;font-size:12px}
 .kmap-map.lo .kpin{width:16px;height:16px;padding:0;transform:translate(-50%,-50%);font-size:0;gap:0}
 .kmap-map.lo .kpin:after,.kmap-map.lo .kpin i{display:none}
 .kmap-map.lo .kpin.k-none{width:11px;height:11px;background:#9aa7b6;border-color:#fff}
+/* pin colors: price compared with this week's average for the chosen fuel (green below, yellow near, red above) */
+.kpin.t-lo{background:#1f7a3d;color:#fff}
+.kpin.t-mid{background:#f2b632;color:#2b2100}
+.kpin.t-hi{background:#c0392b;color:#fff}
+.kpin.t-mid i{color:#7a5a00}.kpin.t-hi i{color:#a12c20}
+.kpin.k-est.t-lo,.kpin.k-none.t-lo{background:#e3f3e8;color:#155c2d;border:2px dashed #1f7a3d}
+.kpin.k-est.t-mid,.kpin.k-none.t-mid{background:#fdf1d4;color:#5c4300;border:2px dashed #c98a00}
+.kpin.k-est.t-hi,.kpin.k-none.t-hi{background:#fbe3e0;color:#8f2418;border:2px dashed #c0392b}
+.kpin.k-weak{background:#7d8794;color:#fff}
+.kmap-map.lo .kpin.k-est.t-lo,.kmap-map.lo .kpin.k-none.t-lo{background:#8fcaa1}
+.kmap-map.lo .kpin.k-est.t-mid,.kmap-map.lo .kpin.k-none.t-mid{background:#f6d27e}
+.kmap-map.lo .kpin.k-est.t-hi,.kmap-map.lo .kpin.k-none.t-hi{background:#ec9a90}
+.kpop-avg{margin:6px 0 0;font-size:13.5px;font-weight:600}
+.kpop-avg.t-lo{color:#1f7a3d}.kpop-avg.t-mid{color:#8a6400}.kpop-avg.t-hi{color:#b03224}
+.kmap-avg{margin:6px 0 0;font-size:13.5px;color:var(--soft)}
+/* report form: one price box for each fuel the station sells */
+.rp-fuels{border:0;padding:0;margin:0 0 12px}
+.rp-fuels legend{padding:0;margin-bottom:6px;font-weight:600}
+.rp-fuels legend em{display:block;font-weight:400;font-style:normal;font-size:13.5px;color:var(--soft)}
+.rp-row{display:grid;grid-template-columns:1fr 8.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rp-row span{font-weight:600;line-height:1.2}.rp-row small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.rp-row .in{margin:0;text-align:right}
+.rp-row.bad .in{border-color:var(--red)}
+.rp-more{margin-top:8px}.rp-more summary{cursor:pointer;color:var(--soft);font-size:14.5px;padding:4px 0}
 .kmap-ctl{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .kmap-seg{display:flex;background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.35);overflow:hidden}
 .kmap-seg button,.kmap-me{min-height:40px;padding:6px 12px;border:0;background:#fff;color:#13233a;font:600 14px/1 Outfit,system-ui,sans-serif;cursor:pointer}
@@ -116,12 +139,14 @@ dialog#dlg-board{max-width:min(94vw,560px)}
   <div class="kmap" id="kmap" hidden>
    <div class="kmap-map" role="region" aria-label="Mapa ng gas stations at presyo" data-en-al="Map of gas stations and prices"></div>
    <ul class="kmap-key" aria-label="Kahulugan ng kulay" data-en-al="What the colors mean">
-    <li><i style="background:#1f6b3a"></i><span data-en="Cheapest (1 to 3)">Pinakamura (1 hanggang 3)</span></li>
-    <li><i style="background:#1d5aa6"></i><span data-en="New report">May bagong report</span></li>
-    <li><i style="background:#4f7fb8;outline:1px dashed #4f7fb8;outline-offset:1px"></i><span data-en="Estimate (moved by this week&#39;s announcement)">Tantiya (inusog ayon sa anunsiyo ngayong linggo)</span></li>
-    <li><i style="background:#8a6d3b"></i><span data-en="Old or waiting for confirmation">Luma o hinihintay ang kumpirmasyon</span></li>
-    <li><i style="background:#9aa7b6"></i><span data-en="No report yet (≈ estimate from the DOE; tap for details)">Wala pang report (≈ tantiya mula sa DOE; i-tap para sa detalye)</span></li>
+    <li><i style="background:#1f7a3d"></i><span data-en="↓ Below average">↓ Mas mura sa average</span></li>
+    <li><i style="background:#f2b632"></i><span data-en="Near average (within ₱0.50)">Malapit sa average (±₱0.50)</span></li>
+    <li><i style="background:#c0392b"></i><span data-en="↑ Above average">↑ Mas mahal sa average</span></li>
+    <li><i style="background:#fdf1d4;outline:1px dashed #c98a00;outline-offset:1px"></i><span data-en="Light and dashed, with ≈: an estimate (moved by this week&#39;s announcement, or from the DOE when there&#39;s no report)">Maputla at putol-putol ang gilid, may ≈: tantiya (inusog ayon sa anunsiyo ngayong linggo, o mula sa DOE kung wala pang report)</span></li>
+    <li><i style="background:#7d8794"></i><span data-en="Gray with a price: old or waiting for confirmation, not compared">Gray na may presyo: luma o hinihintay ang kumpirmasyon, hindi kinukumpara</span></li>
+    <li><i style="background:#fff;outline:1px solid #9aa7b6"></i><span data-en="White: no report and no estimate">Puti: walang report at walang tantiya</span></li>
    </ul>
+   <p class="kmap-avg" id="kmap-avg"></p>
   </div>
   <ol class="board" id="board"></ol>
   <details class="more" id="noreport" hidden><summary id="noreport-sum"></summary><ul class="board" id="board2"></ul></details>
@@ -159,6 +184,8 @@ dialog#dlg-board{max-width:min(94vw,560px)}
   <h2 class="sh" id="h-how" data-en="How Krudo works">Paano gumagana ang Krudo</h2>
   <ul>
    <li data-en="&lt;b&gt;Drivers&#39; reports.&lt;/b&gt; Anyone can report the price they saw on the price board. A report is more trustworthy when a second phone reports the same price, someone taps &quot;It&#39;s correct&quot;, or it has a photo."><b>Report ng drivers.</b> Kahit sino ay puwedeng mag-report ng presyo na nakita sa price board. Mas kapani-paniwala ang report kapag may pangalawang phone na nag-report ng parehong presyo, may nag-tap ng "Tama ito", o may larawan.</li>
+   <li data-en="&lt;b&gt;All the fuels in one report.&lt;/b&gt; When you report a station, there is a box for each fuel it sells. Fill in only the prices you saw; the blank ones are left out."><b>Lahat ng gas sa isang report.</b> Kapag nag-report ka ng station, may box para sa bawat gas na tinitinda nito. Lagyan lang ang presyong nakita mo; hindi kasama ang blangko.</li>
+   <li data-en="&lt;b&gt;Map colors.&lt;/b&gt; Each pin is compared with this week&#39;s average for the fuel you chose: green (↓) is more than ₱0.50 below it, yellow is within ₱0.50, red (↑) is more than ₱0.50 above it. The average comes from this week&#39;s new reports once there are at least 3; before that, from the DOE&#39;s common price. Estimates get the same colors, but pale and dashed. Old prices and prices waiting for confirmation stay gray."><b>Kulay sa mapa.</b> Kinukumpara ang bawat pin sa average ngayong linggo ng gas na pinili mo: berde (↓) kung mas mura nang higit ₱0.50, dilaw kung nasa loob ng ₱0.50, pula (↑) kung mas mahal nang higit ₱0.50. Galing ang average sa mga bagong report ngayong linggo kapag may 3 na o higit pa; bago noon, sa common price ng DOE. Ganoon din ang kulay ng tantiya, pero maputla at putol-putol ang gilid. Gray ang lumang presyo at ang hinihintay pa ang kumpirmasyon.</li>
    <li data-en="&lt;b&gt;Waiting for confirmation.&lt;/b&gt; When a price is far from last week&#39;s DOE range, it is not counted among the &quot;cheapest&quot; until someone else confirms it."><b>Hinihintay ang kumpirmasyon.</b> Kapag malayo ang presyo sa DOE range ng nakaraang linggo, hindi muna ito isinasama sa "pinakamura" hangga't walang ibang nagkumpirma.</li>
    <li data-en="&lt;b&gt;Before the price change.&lt;/b&gt; Prices usually change every Tuesday. A report from before Tuesday is marked that way."><b>Bago ang price change.</b> Karaniwang nagbabago ang presyo tuwing Martes. Ang report bago ang Martes ay may tatak na ganito.</li>
    <li data-en="&lt;b&gt;Fuel names.&lt;/b&gt; Each station&#39;s fuels are listed under its brand&#39;s own names, like Petron&#39;s XCS or Shell&#39;s V-Power Gasoline. We haven&#39;t checked the lists of Unioil, Total and Jetti yet, so they show Gasoline 91, 95 and so on."><b>Pangalan ng gas.</b> Nakalista ang gas ng bawat station sa pangalang gamit ng brand nito, tulad ng XCS ng Petron o V-Power Gasoline ng Shell. Hindi pa namin na-check ang listahan ng Unioil, Total at Jetti, kaya Gasolina 91, 95 at iba pa ang nakalagay sa kanila.</li>
@@ -176,8 +203,10 @@ dialog#dlg-board{max-width:min(94vw,560px)}
  <button class="btn sm line" type="button" id="rp-near" data-en="Nearest to me">Pinakamalapit sa akin</button>
  <div class="stsearch" id="rp-list" role="listbox" aria-label="Stations"></div>
  <p id="rp-chosen" class="ok" hidden></p>
- <label class="f"><span data-en="Fuel">Klase ng gas</span><select class="in" id="rp-fuel"></select></label>
- <label class="f"><span data-en="Price per liter (₱)">Presyo kada litro (₱)</span><input class="in" id="rp-price" inputmode="decimal" placeholder="hal. 68.60" data-en-ph="e.g. 68.60" autocomplete="off"></label>
+ <fieldset class="f rp-fuels"><legend><span data-en="Price per liter (₱)">Presyo kada litro (₱)</span> <em data-en="Fill in only the ones you saw. Leave the rest blank.">Lagyan lang ang nakita mo. Iwanang blangko ang iba.</em></legend>
+  <div id="rp-rows"></div>
+  <details class="rp-more" id="rp-more"><summary data-en="Other fuels (if not on the list)">Iba pang gas (kung wala sa listahan)</summary><div id="rp-rows2"></div></details>
+ </fieldset>
  <label class="f"><span data-en="Name or nickname &lt;em&gt;(optional, others will see it)&lt;/em&gt;">Pangalan o palayaw <em>(opsyonal, makikita ng iba)</em></span><input class="in" id="rp-nick" maxlength="30" autocomplete="nickname"></label>
  <label class="f"><span data-en="Photo of the price board &lt;em&gt;(optional)&lt;/em&gt;">Larawan ng price board <em>(opsyonal)</em></span><input class="in" id="rp-photo" type="file" accept="image/*" capture="environment"></label>
  <img class="preview" id="rp-prev" alt="">
@@ -224,8 +253,8 @@ dialog#dlg-board{max-width:min(94vw,560px)}
 <script src="/assets/brands.js?v=d7ac43c5f3"></script>
 <script src="/assets/board.js?v=cf6fd2840e"></script>
 <script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script>
-<script src="/assets/map.js?v=c372a2b9b4"></script>
-<script src="/assets/app.js?v=7de4b0922b"></script>
+<script src="/assets/map.js?v=4e1f2c6632"></script>
+<script src="/assets/app.js?v=5688f1c6b1"></script>
 <script src="/assets/promos.js?v=b1a46553e5"></script>
 </body>
 </html>

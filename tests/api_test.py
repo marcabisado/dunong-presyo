@@ -135,6 +135,43 @@ for i, st in enumerate(stations[:17]):
     n429 += s == 429
 check('15 reports per phone per day', n429 == 2, n429)
 
+# ---------- one report, many fuels ----------
+P = next(x for x in stations[17:] if x['brand'] == 'Phoenix')
+G, H = dev(), dev()
+s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 95', 'price': 72.0}, {'fuel': 'Diesel', 'price': 84.0}, {'fuel': 'Diesel Plus', 'price': 70.0}]}, dev=G)
+res = {x['fuel']: x for x in j.get('results', [])} if s == 200 else {}
+check('one report saves three fuels', s == 200 and len(res) == 3 and j.get('skipped') == [], (s, j))
+check('each fuel is checked against DOE on its own', res.get('Diesel Plus', {}).get('status') == 'held' and res.get('RON 95', {}).get('status') == 'ok' and res.get('Diesel', {}).get('status') == 'ok' and j.get('status') == 'held', j)
+multi_id = j.get('id')
+bp = board()[P['id']]['p']
+check('board shows every fuel of the report', bp.get('RON 95', {}).get('price') == 72.0 and bp.get('Diesel', {}).get('price') == 84.0 and bp.get('Diesel Plus', {}).get('held') is True, bp)
+s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 95', 'price': 72.5}, {'fuel': 'RON 91', 'price': 70.0}]}, dev=G)
+check('a fuel sent again within 3 h is skipped, the new one is saved', s == 200 and j.get('skipped') == ['RON 95'] and [x['fuel'] for x in j.get('results', [])] == ['RON 91'], (s, j))
+s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 95', 'price': 73.0}]}, dev=G)
+check('a report with only repeated fuels is refused', s == 429, (s, j))
+s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 97', 'price': 75.0}, {'fuel': 'RON 97', 'price': 76.0}]}, dev=dev())
+check('the same fuel twice in one report is refused', s == 400, (s, j))
+s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 97', 'price': 75.0}, {'fuel': 'RON 100', 'price': 5}]}, dev=dev())
+check('one silly price refuses the whole report and names the fuel', s == 400 and 'RON 100' in str(j.get('error', '')), (s, j))
+check('nothing from a refused report is saved', 'RON 97' not in board()[P['id']]['p'])
+s, j = call('/api/reports', {'station': P['id'], 'prices': []}, dev=dev())
+check('a report with no prices is refused', s == 400, (s, j))
+s, j = call('/api/reports', {'station': P['id'], 'prices': [{'fuel': 'RON 95', 'price': 72.0}, {'fuel': 'Diesel', 'price': 84.5}]}, dev=H)
+res = {x['fuel']: x for x in j.get('results', [])} if s == 200 else {}
+check('in a report from another phone, a same price confirms and a new price is saved', s == 200 and res.get('RON 95', {}).get('confirmed') and res['RON 95']['id'] == multi_id and not res.get('Diesel', {}).get('confirmed') and j.get('id') == res.get('Diesel', {}).get('id') and j.get('confirmed') is False, j)
+check('the confirmed fuel counts one confirmation', board()[P['id']]['p']['RON 95']['confirms'] == 1)
+s, j = call('/api/reports/%s/photo' % multi_id, dev=G, method='PUT', raw=jpeg)
+bp = board()[P['id']]['p']
+check('one photo covers every fuel of the report', s == 200 and bp['RON 95'].get('photo') and bp['RON 95']['photo'] == bp['Diesel Plus'].get('photo'), (s, j, bp))
+s, j = call('/api/mod', key=MOD)
+check('moderator sees the held fuel of the report', s == 200 and any(h['station'] == P['id'] and h['fuel'] == 'Diesel Plus' for h in j.get('held', [])), j.get('held', [])[:2] if s == 200 else j)
+s, j = call('/api/mod/report/%s' % multi_id, {'action': 'delete', 'all': True}, key=MOD)
+bp = board()[P['id']]['p']
+check('moderator deletes every fuel of one report at once', s == 200 and j.get('n') == 3 and 'Diesel Plus' not in bp and 'RON 95' not in bp, (s, j, bp))
+check('the other phone\'s price and the later report stay', bp.get('Diesel', {}).get('price') == 84.5 and bp.get('RON 91', {}).get('price') == 70.0, bp)
+s, j = call('/api/mod/report/%s' % multi_id, {'action': 'dance'}, key=MOD)
+check('unknown moderator action is refused', s == 400, (s, j))
+
 # ---------- weekly adjustment (announced price change applied to older reports as an estimate) ----------
 import time, datetime
 petrons = [x for x in stations if x['brand'] == 'Petron' and x['id'] != petron['id']]

@@ -94,7 +94,9 @@
     function mid(e) { return Math.round((e.lo + e.hi) / 2 * 100) / 100; }
     function pinHtml(it) {
       var e = it.est, label = it.r ? (it.r.est ? '≈ ' : '') + P.peso(it.r.price) : e && e.hi - e.lo <= 2 ? '≈ ' + P.peso(mid(e)) : P.esc(it.s.brand || 'Station');
-      return '<span class="kpin k-' + it.kind + '">' + (it.rank && it.rank <= 3 ? '<i>' + it.rank + '</i>' : '') + '<b>' + label + '</b></span>';
+      /* the color says how the price compares with this week's average (assets/app.js); the arrow says it for those who can't tell the colors apart */
+      var c = it.cmp, arrow = c && c.tone === 'lo' ? '↓' : c && c.tone === 'hi' ? '↑' : '';
+      return '<span class="kpin k-' + it.kind + (c ? ' t-' + c.tone : '') + '">' + (it.rank && it.rank <= 3 ? '<i>' + it.rank + '</i>' : '') + '<b>' + (arrow ? arrow + ' ' : '') + label + '</b></span>';
     }
     function popupHtml(it, fuel) {
       var s = it.s, rows = [];
@@ -108,14 +110,21 @@
       if (it.kind === 'weak' && it.r) note = '<p class="kpop-note">' + (it.r.held ? P.t('Hinihintay pa ang kumpirmasyon ng presyong ito.', 'This price is still waiting for confirmation.') : it.old ? P.t('Luma na ang report na ito.', 'This report is old.') : P.t('Na-report ito bago ang price change noong Martes.', 'This was reported before Tuesday\'s price change.')) + '</p>';
       var e = it.est, doe = e && e.adj ? '<p class="kpop-doe">' + P.t('Tantiya ngayong linggo, ', 'Estimate this week, ') + P.esc(P.fuelName(fuel)) + ': ' + P.range([e.lo, e.hi]) + ' (DOE ' + P.esc(s.brand) + P.t(' noong ', ', ') + P.esc(e.label) + ', ' + P.esc(P.signed(e.adj)) + P.t(' mula noon)', ' since then)') + '</p>'
         : it.doe ? '<p class="kpop-doe">DOE ' + P.esc(s.brand) + ', ' + P.esc(P.fuelName(fuel)) + ': ' + P.range(it.doe) + (e ? ' (' + P.esc(e.label) + ')' : '') + '</p>' : '';
+      var c = it.cmp, avg = '';
+      if (c) {
+        var amt = P.peso(Math.abs(c.d)), base = P.peso(c.avg), est = it.kind === 'est' || it.kind === 'none';
+        avg = '<p class="kpop-avg t-' + c.tone + '">' + (est ? '≈ ' : '') + (c.tone === 'lo' ? P.t(amt + ' mas mura sa average (' + base + ')', amt + ' below the average (' + base + ')')
+          : c.tone === 'hi' ? P.t(amt + ' mas mahal sa average (' + base + ')', amt + ' above the average (' + base + ')') : P.t('Malapit sa average (' + base + ')', 'Near the average (' + base + ')')) + '</p>';
+      }
       var dir = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
       return '<div class="kpop"><b class="kpop-nm">' + P.esc(s.name) + '</b><div class="kpop-st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div>' +
-        (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">' + P.t('Wala pang report sa station na ito.', 'No report for this station yet.') + '</p>') + note + doe +
+        (rows.length ? '<table class="kpop-t">' + rows.join('') + '</table>' : '<p class="kpop-none">' + P.t('Wala pang report sa station na ito.', 'No report for this station yet.') + '</p>') + avg + note + doe +
         (opt.canReport ? '<div class="kpop-acts"><button class="btn sm" type="button" data-rep="' + P.esc(s.id) + '">' + P.t('I-report', 'Report') + '</button>' : '<div class="kpop-acts">') +
         '<button class="btn sm line" type="button" data-pb="' + P.esc(s.id) + '">Price board</button><a class="btn sm line" href="' + P.esc(dir) + '" target="_blank" rel="noopener">' + P.t('Daan papunta', 'Directions') + '</a></div></div>';
     }
 
-    /* items: [{s, r, kind: 'top'|'ok'|'est'|'weak'|'none', rank, doe, old}] for the chosen fuel; est = older report moved by the week's announced change */
+    /* items: [{s, r, kind: 'top'|'ok'|'est'|'weak'|'none', rank, doe, old, cmp}] for the chosen fuel; est = older report moved by the week's announced change;
+       cmp = {d, avg, tone: 'lo'|'mid'|'hi'} against this week's average, or null for prices that aren't compared */
     function update(items, fuel, cityKey) {
       opt.canReport = !!opt.reportOn();
       var seen = {}, open = null;
@@ -125,6 +134,7 @@
         var icon = L.divIcon({ className: 'kpin-wrap', html: pinHtml(it), iconSize: null, iconAnchor: [0, 0], popupAnchor: [0, -30] });
         var z = it.kind === 'top' ? 1000 - (it.rank || 0) : it.kind === 'ok' ? 500 : it.kind === 'est' ? 300 : it.kind === 'weak' ? 200 : 0;
         var title = s.name + (it.r ? ', ' + P.fuelName(fuel) + ' ' + (it.r.est ? P.t('mga ', 'about ') : '') + P.peso(it.r.price) + (it.r.est ? P.t(' (tantiya)', ' (estimate)') : '') : P.t(', wala pang report', ', no report yet') + (it.est && it.est.hi - it.est.lo <= 2 ? P.t(', tantiya mga ', ', estimate about ') + P.peso(mid(it.est)) : ''));
+        if (it.cmp) title += it.cmp.tone === 'lo' ? P.t(', mas mura sa average', ', below average') : it.cmp.tone === 'hi' ? P.t(', mas mahal sa average', ', above average') : P.t(', malapit sa average', ', near average');
         var m = marks[s.id];
         if (!m) {
           m = marks[s.id] = L.marker([s.lat, s.lng], { icon: icon, zIndexOffset: z, title: title, alt: title, keyboard: true, riseOnHover: true }).addTo(layer);

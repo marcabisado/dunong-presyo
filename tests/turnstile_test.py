@@ -57,8 +57,7 @@ with sync_playwright() as pw:
     pg.fill('#rp-q', 'Caltex')
     pg.wait_for_selector('#rp-list [data-pick]')
     pg.locator('#rp-list [data-pick]').first.click()
-    pg.select_option('#rp-fuel', 'RON 91')
-    pg.fill('#rp-price', '71.20')
+    pg.fill('#rp-rows [data-g="RON 91"]', '71.20')
     pg.click('#rp-go')   # sent right away: the page must wait for the token, not send without one
     pg.wait_for_selector('.toast', timeout=30000)
     t = pg.locator('.toast').first.inner_text()
