@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Moderator · Krudo · Dunong Presyo</title><meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/presyo.css?v=161c8be239">
+<link rel="stylesheet" href="/assets/presyo.css?v=a00241dc7f">
 <style>.it{padding:12px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}.it .actions{margin-top:6px}.it img{max-width:220px;border-radius:8px;display:block;margin-top:6px}.kv{color:var(--soft);font-size:14px}</style>
 </head>
 <body>
@@ -14,6 +14,9 @@
  <form class="card" id="login"><label class="f"><span>Moderator key</span><input class="in" id="key" type="password" autocomplete="current-password"></label><div class="actions"><button class="btn">Buksan</button></div><p class="err" id="lerr"></p></form>
  <div id="app" hidden>
   <p class="kv" id="summary"></p>
+  <h2 class="sh">Lingguhang adjustment</h2><div class="card"><p>Ilagay ang galaw ng presyo na inanunsiyo ng oil companies (karaniwan tuwing Lunes, epektibo Martes 6 AM). Minus para sa rollback, hal. <code>-4.00</code>; 0 kung walang galaw. Pagdating ng oras, inuusog ng Krudo ang mas lumang reports at may tatak na "Tantiya" hanggang may bagong report.</p>
+   <form id="adj" class="row" style="flex-wrap:wrap;gap:8px"><label class="f"><span>Martes</span><input class="in" id="adj-week" type="date" required></label><label class="f"><span>Gasolina</span><input class="in" id="adj-gas" inputmode="decimal" placeholder="hal. -0.40" size="7"></label><label class="f"><span>Diesel</span><input class="in" id="adj-die" inputmode="decimal" placeholder="hal. -4.00" size="7"></label><label class="f"><span>Kerosene</span><input class="in" id="adj-ker" inputmode="decimal" placeholder="hal. -4.30" size="7"></label><label class="f grow"><span>Pinagkunan (opsiyonal)</span><input class="in" id="adj-note" maxlength="300" placeholder="hal. Petron at Shell advisory, Lunes"></label><button class="btn">I-save</button></form>
+   <p class="kv">Kung magkakaiba ang galaw ng mga kompanya, ilagay ang sa malalaking brand (Petron, Shell, Caltex). Puwedeng baguhin anumang oras: i-save ulit ang parehong Martes.</p><p class="ok" id="adj-res"></p><div id="adjlist"></div></div>
   <h2 class="sh">Hinihintay ang kumpirmasyon</h2><div class="card" id="held"></div>
   <h2 class="sh">May "Mali ang presyo"</h2><div class="card" id="flagged"></div>
   <h2 class="sh">Mungkahing stations</h2><div class="card" id="pending"></div>
@@ -48,7 +51,7 @@
  </div>
 </main>
 <script src="/assets/config.js?v=d657d15a7a"></script>
-<script src="/assets/presyo.js?v=741d83e782"></script>
+<script src="/assets/presyo.js?v=d5062d51ec"></script>
 <script>
 (function () {
   var P = window.Py, $ = function (id) { return document.getElementById(id); }, key = sessionStorage.getItem('presyo.mod') || '';
@@ -63,6 +66,12 @@
   function load() {
     api('').then(function (d) {
       $('login').hidden = true; $('app').hidden = false;
+      if (!$('adj-week').value) $('adj-week').value = d.nextWeek || '';
+      $('adjlist').innerHTML = (d.adjust || []).map(function (a) {
+        var f = function (v) { return v == null ? '—' : P.signed(v); };
+        return '<div class="it"><b>Martes ' + P.esc(a.week) + '</b> <span class="kv">mula ' + when(a.eff) + '</span><br>Gasolina ' + f(a.gasoline) + ' · Diesel ' + f(a.diesel) + ' · Kerosene ' + f(a.kerosene) + (a.note ? '<br><span class="kv">' + P.esc(a.note) + '</span>' : '') +
+          '<div class="actions"><button class="btn sm line" type="button" data-ae="' + P.esc(a.week) + '" data-g="' + (a.gasoline == null ? '' : a.gasoline) + '" data-d="' + (a.diesel == null ? '' : a.diesel) + '" data-k="' + (a.kerosene == null ? '' : a.kerosene) + '" data-n="' + P.esc(a.note || '') + '">Baguhin</button><button class="btn sm red" type="button" data-ad="' + P.esc(a.week) + '">Burahin</button></div></div>';
+      }).join('') || '<p class="muted">Wala pang nailagay.</p>';
       $('summary').textContent = 'DOE week: ' + (d.doeWeek || 'wala') + ' · ' + d.cities.map(function (c) { return c.city + ': ' + c.stations + ' stations, ' + c.fresh + ' may report ngayong linggo, ' + c.reports + ' reports'; }).join(' · ');
       $('held').innerHTML = d.held.map(function (r) { return rep(r, r.doe ? '<br><span class="kv">DOE: ' + P.range(r.doe.range) + ' (' + P.esc(r.doe.what) + ')</span>' : ''); }).join('') || '<p class="muted">Wala.</p>';
       $('flagged').innerHTML = d.flagged.map(function (r) { return rep(r, r.reasons ? '<br><span class="kv">Sabi: ' + P.esc(r.reasons) + '</span>' : ''); }).join('') || '<p class="muted">Wala.</p>';
@@ -83,7 +92,16 @@
       p = (a === 'approve' && la && la.value ? api('/station/' + id, { action: 'edit', lat: la.value, lng: lo.value }) : Promise.resolve()).then(function () { return api('/station/' + id, { action: a }); }); }
     else if (b.hasAttribute('data-c')) p = api('/codes/' + b.getAttribute('data-c'), { active: Number(b.getAttribute('data-on')) });
     else if (b.hasAttribute('data-u')) p = api('/unban/' + b.getAttribute('data-u'), {});
+    else if (b.hasAttribute('data-ad')) { if (!confirm('Burahin ang adjustment ng Martes ' + b.getAttribute('data-ad') + '? Babalik sa dating presyo ang mga report.')) return; p = api('/adjust/' + b.getAttribute('data-ad'), { action: 'delete' }); }
+    else if (b.hasAttribute('data-ae')) { $('adj-week').value = b.getAttribute('data-ae'); $('adj-gas').value = b.getAttribute('data-g'); $('adj-die').value = b.getAttribute('data-d'); $('adj-ker').value = b.getAttribute('data-k'); $('adj-note').value = b.getAttribute('data-n'); $('adj-gas').focus(); return; }
     if (p) { b.disabled = true; p.then(load).catch(function (e2) { P.toast(e2.message, 4000); b.disabled = false; }); }
+  });
+  $('adj').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = function (id) { return $(id).value.trim().replace(',', '.').replace(/[−–]/g, '-'); };
+    api('/adjust', { week: $('adj-week').value, gasoline: v('adj-gas'), diesel: v('adj-die'), kerosene: v('adj-ker'), note: $('adj-note').value.trim() })
+      .then(function (j) { $('adj-res').textContent = 'Na-save ang adjustment ng Martes ' + j.week + '. Magsisimula ito ' + when(j.eff) + '.'; ['adj-gas', 'adj-die', 'adj-ker', 'adj-note'].forEach(function (id) { $(id).value = ''; }); load(); })
+      .catch(function (e2) { P.toast(e2.message, 4000); });
   });
   $('newcode').addEventListener('submit', function (e) { e.preventDefault(); api('/codes', { name: $('cname').value.trim(), city: 'paranaque' }).then(function (j) { $('newlink').textContent = 'Ibigay ang link na ito sa reporter: ' + j.link; $('cname').value = ''; load(); }).catch(function (e2) { P.toast(e2.message); }); });
   $('imp').addEventListener('click', function () {

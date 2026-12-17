@@ -51,6 +51,7 @@
     [/^Marami nang report mula sa internet connection na ito ngayong araw\. Bukas ulit\.$/, 'Many reports have come from this internet connection today. Please try again tomorrow.'],
     [/^Hanggang (\d+) report lang bawat phone kada araw\. Salamat sa tulong!$/, 'Each phone can send up to $1 reports a day. Thanks for helping!'],
     [/^Walang laman ang report\.$/, 'The report is empty.'],
+    [/^Tantiya lang ang presyong ito dahil nagbago ang presyo ngayong linggo\. Pakireport na lang ang presyong nakita mo\.$/, 'This price is only an estimate because prices changed this week. Please report the price you saw instead.'],
     [/^Hindi makita ang station\.$/, "We can't find that station."],
     [/^Hindi pumasa ang bot check\. Subukan ulit\.$/, "The bot check didn't pass. Please try again."],
     [/^Naka-report ka na sa station na ito para sa (.+) sa nakaraang 3 oras\. Salamat!$/, 'You already reported $1 at this station in the last 3 hours. Thanks!'],
@@ -99,6 +100,8 @@
     var t = new Date(ms); return P.mon(t.getMonth()) + ' ' + t.getDate();
   };
   /* The weekly price change takes effect Tuesday 6 AM, Manila time (UTC+8, no daylight saving). */
+  /* +₱1.20 / −₱4.00 */
+  P.signed = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + '₱' + Math.abs(v).toFixed(2); };
   P.lastChange = function (now) {
     now = now || Date.now();
     var m = new Date(now + 8 * 3600e3);           /* Manila wall clock in UTC fields */

@@ -135,6 +135,55 @@ for i, st in enumerate(stations[:17]):
     n429 += s == 429
 check('15 reports per phone per day', n429 == 2, n429)
 
+# ---------- weekly adjustment (announced price change applied to older reports as an estimate) ----------
+import time, datetime
+petrons = [x for x in stations if x['brand'] == 'Petron' and x['id'] != petron['id']]
+shells = [x for x in stations if x['brand'] == 'Shell' and x['id'] != shell['id']]
+S = shells[0]
+s, j = call('/api/reports', {'station': S['id'], 'fuel': 'RON 95', 'price': 75.0, 'code': code}, dev=dev())
+xid = j.get('id')
+s, j = call('/api/reports', {'station': S['id'], 'fuel': 'Diesel', 'price': 83.0, 'code': code}, dev=dev())
+s, j = call('/api/reports', {'station': petrons[0]['id'], 'fuel': 'Diesel', 'price': 78.5}, dev=dev())
+check('before the adjustment, a price 4.50 below the DOE range is held', s == 200 and j.get('status') == 'held', j)
+time.sleep(1.5)
+manila = datetime.datetime.utcnow() + datetime.timedelta(hours=8)
+week = manila.strftime('%Y-%m-%d')
+nowms = int(time.time() * 1000)
+s, j = call('/api/mod/adjust', {'week': week, 'gasoline': -0.4, 'diesel': -4}, key='wrong')
+check('adjustment needs the moderator key', s == 401, s)
+s, j = call('/api/mod/adjust', {'week': week, 'gasoline': 30, 'diesel': -4}, key=MOD)
+check('adjustment over 25 pesos is refused', s == 400, (s, j))
+s, j = call('/api/mod/adjust', {'week': '17/12/2026', 'gasoline': -0.4}, key=MOD)
+check('adjustment needs a YYYY-MM-DD date', s == 400, (s, j))
+s, j = call('/api/mod/adjust', {'week': week, 'gasoline': '', 'diesel': None, 'kerosene': ''}, key=MOD)
+check('adjustment needs at least one number', s == 400, (s, j))
+s, j = call('/api/mod/adjust', {'week': week, 'gasoline': -0.4, 'diesel': -4, 'kerosene': '', 'note': 'test', 'eff': nowms}, key=MOD)
+check('moderator saves the week\'s change', s == 200 and j.get('diesel') == -4 and j.get('kerosene') is None, j)
+time.sleep(0.5)
+bj = call('/api/board?city=paranaque')[1]
+p = {x['id']: x for x in bj['stations']}[S['id']]['p']
+g, d = p.get('RON 95', {}), p.get('Diesel', {})
+check('older gasoline report becomes an estimate', g.get('est') is True and g.get('price') == 74.6 and g.get('reported') == 75.0 and g.get('adj') == -0.4, g)
+check('older diesel report becomes an estimate', d.get('est') is True and d.get('price') == 79.0, d)
+check('board says this week\'s change', (bj.get('adjust') or [{}])[0].get('diesel') == -4, bj.get('adjust'))
+s, j = call('/api/adjust')
+check('public list of changes', s == 200 and j['adjust'][0]['week'] == week and len(j.get('next', '')) == 10, j)
+s, j = call('/api/reports/%s/confirm' % xid, {}, dev=dev())
+check('"Tama ito" on an estimate asks for a fresh report', s == 409, (s, j))
+s, j = call('/api/reports', {'station': petrons[1]['id'], 'fuel': 'Diesel', 'price': 78.5}, dev=dev())
+check('after a -4 diesel change, the DOE hold range moves down too', s == 200 and j.get('status') == 'ok', j)
+s, j = call('/api/reports', {'station': S['id'], 'fuel': 'RON 95', 'price': 74.5, 'code': code}, dev=dev())
+g = board()[S['id']]['p']['RON 95']
+check('a new driver report replaces the estimate', g['price'] == 74.5 and not g.get('est'), g)
+s, j = call('/api/mod', key=MOD)
+check('moderator page lists the change and the coming Tuesday', s == 200 and j['adjust'][0]['week'] == week and j.get('nextWeek'), j.get('adjust') if s == 200 else j)
+s, j = call('/api/mod/adjust/' + week, {'action': 'delete'}, key=MOD)
+d = board()[S['id']]['p']['Diesel']
+check('deleting the change brings back the reported price', s == 200 and d['price'] == 83.0 and not d.get('est'), d)
+# saved again so the browser test and screenshots show estimates
+s, j = call('/api/mod/adjust', {'week': week, 'gasoline': -0.4, 'diesel': -4, 'kerosene': -4.3, 'note': 'test', 'eff': nowms}, key=MOD)
+check('change saved again', s == 200, j)
+
 s, j = call('/api/backup/run', {}, key='nope')
 check('backup needs its key', s == 401, s)
 s, j = call('/api/backup/run', {}, key=BACKUP)

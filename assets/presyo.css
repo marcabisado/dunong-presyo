@@ -137,6 +137,7 @@ footer.foot a{color:var(--acd);text-decoration:none;font-weight:600}
 .board .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--soft)}
 .board .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
 .board .none .pr{font-size:15px;font-weight:600;color:var(--soft)}
+.board .none .pr small{white-space:normal;max-width:170px;margin-left:auto}
 .rank{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:var(--band);font-size:13px;font-weight:700;margin-right:6px}
 .board li.top .rank{background:#1f6b3a;color:#fff}
 .doe{width:100%;border-collapse:collapse;font-size:15.5px}
@@ -146,8 +147,8 @@ footer.foot a{color:var(--acd);text-decoration:none;font-weight:600}
 .tablewrap{overflow-x:auto}
 .src{font-size:13.5px;color:var(--soft);margin:10px 0 0}
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--band)}
-.badge.trust{background:#e6f4ea;color:#1f6b3a}.badge.held{background:#fff4e0;color:#8a4b00}.badge.old{background:#f1f1f1;color:#555}
-@media(prefers-color-scheme:dark){.badge.trust{background:#16301d;color:#8fd39a}.badge.held{background:#3a2a10;color:#f3c37a}.badge.old{background:#2a2a2a;color:#bbb}.board li.top .rank{background:#8fd39a;color:#0d1520}}
+.badge.est{background:#e8f0fb;color:#1d4f8f}.badge.trust{background:#e6f4ea;color:#1f6b3a}.badge.held{background:#fff4e0;color:#8a4b00}.badge.old{background:#f1f1f1;color:#555}
+@media(prefers-color-scheme:dark){.badge.est{background:#16263d;color:#9cc2f0}.badge.trust{background:#16301d;color:#8fd39a}.badge.held{background:#3a2a10;color:#f3c37a}.badge.old{background:#2a2a2a;color:#bbb}.board li.top .rank{background:#8fd39a;color:#0d1520}}
 .chart{width:100%;height:auto;display:block}
 .stsearch{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:8px}
 .stsearch button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-top:1px solid var(--line);background:var(--card);cursor:pointer}

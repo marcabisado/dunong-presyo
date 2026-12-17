@@ -27,7 +27,7 @@
       P.json('/data/stations/' + c + '.json').then(function (d) { spots[c] = d.stations || []; if (c === city) { addAreas(); renderBoard(); } }).catch(function () { spots[c] = []; });
       return null;
     }
-    return sp && sp.length ? sp.map(function (s) { var x = Object.assign({ p: {} }, s); return { s: x, kind: 'none', doe: doeFor(x) }; }) : null;
+    return sp && sp.length ? sp.map(function (s) { var x = Object.assign({ p: {} }, s); return { s: x, kind: 'none', doe: doeFor(x), est: doeEst(x) }; }) : null;
   }
   /* barangay of each station (the "area" field in data/stations/<city>.json), for the leaderboard */
   function addAreas() {
@@ -92,6 +92,20 @@
     if (!row) return null;
     return row.brands[st.brand] || row.brands.Independent && st.brand && doe.brands.indexOf(st.brand) < 0 && row.brands.Independent || null;
   }
+  /* DOE monitors early in its week, after that week's Tuesday change, so only the changes announced after that Tuesday move its range */
+  function doeBase(week) { var t = Date.parse(week + 'T06:00:00+08:00'), dow = new Date(t + 8 * 3600e3).getUTCDay(); return t + ((2 - dow + 7) % 7) * 864e5; }
+  function doeAdj() {
+    if (!doe || !doe.week || !board || boardCity !== city || !board.adjust) return 0;
+    var from = doeBase(doe.week), now = Date.now(), g = GROUP[fuel], t = 0;
+    board.adjust.forEach(function (a) { if (a.eff > from && a.eff <= now && a[g] != null) t += a[g]; });
+    return Math.round(t * 100) / 100;
+  }
+  /* this week's estimate for a station: its brand's DOE range from last week, moved by the changes announced since */
+  function doeEst(st) {
+    var d = doeFor(st); if (!d) return null;
+    var t = doeAdj(), r2 = function (v) { return Math.round((v + t) * 100) / 100; };
+    return { lo: r2(d[0]), hi: r2(d[1]), adj: t, raw: d, label: doe.label, brand: st.brand };
+  }
   function renderBoard() {
     var list = $('board'), list2 = $('board2'), sum = $('st-sum');
     var on = reportCity(city);
@@ -108,40 +122,57 @@
     board.stations.forEach(function (s) {
       var r = s.p[fuel];
       if (!r) { none.push(s); return; }
-      var old = now - r.at > FRESH_DAYS * DAY, before = r.at < change;
-      rows.push({ s: s, r: r, rankable: !r.held && !old && !before, old: old, before: before });
+      var old = now - r.at > FRESH_DAYS * DAY, before = r.at < change && !r.est, est = !!r.est && !r.held && !old;
+      rows.push({ s: s, r: r, rankable: !r.held && !old && !before && !r.est, est: est, old: old, before: before });
     });
-    rows.sort(function (a, b) { return (b.rankable - a.rankable) || (a.r.held - b.r.held) || (a.old - b.old) || (a.r.price - b.r.price); });
+    /* fresh driver prices first, then estimates (older reports moved by the week's announced change), then the rest */
+    function tier(x) { return x.rankable ? 0 : x.est ? 1 : 2; }
+    rows.sort(function (a, b) { return (tier(a) - tier(b)) || (a.r.held - b.r.held) || (a.old - b.old) || (a.r.price - b.r.price); });
     var rank = 0;
     rows.forEach(function (x) { x.rank = x.rankable ? ++rank : 0; });
     list.innerHTML = rows.map(function (x) {
       var s = x.s, r = x.r, badges = [], rank = x.rank;
       if (r.held) badges.push('<span class="badge held">' + t('Hinihintay ang kumpirmasyon', 'Waiting for confirmation') + '</span>');
+      else if (x.est) badges.push('<span class="badge est">' + t('Tantiya', 'Estimate') + '</span>');
       else if (x.old) badges.push('<span class="badge old">' + t('Luma na ang report', 'Old report') + '</span>');
       else if (x.before) badges.push('<span class="badge old">' + t('Bago ang price change', 'Before the price change') + '</span>');
       if (r.trusted) badges.push('<span class="badge trust">' + t('Reporter ng Dunong', 'Dunong reporter') + '</span>');
       if (r.photo) badges.push('<a class="badge" href="' + P.esc(P.img(r.photo)) + '" target="_blank" rel="noopener">' + t('May larawan', 'Has a photo') + '</a>');
       var d = doeFor(s);
       var who = r.confirms ? (r.confirms + 1) + t(' phone ang nag-report', ' phones reported it') : '1 report';
+      var estNote = r.est ? '<span>' + t('Na-report na ' + P.peso(r.reported) + ', ' + P.signed(r.adj) + ' ayon sa anunsiyo ng oil companies', 'Reported at ' + P.peso(r.reported) + ', ' + P.signed(r.adj) + ' per the oil companies\' announcement') + '</span>' : '';
       return '<li class="' + (x.rankable && rank === 1 ? 'top' : '') + '">' +
         '<div><div class="nm">' + (x.rankable ? '<span class="rank">' + rank + '</span>' : '') + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<div class="pr">' + P.peso(r.price) + '<small>' + P.esc(P.fuelLabel(s.brand, fuel)) + ' · ' + P.esc(P.ago(r.at)) + '</small></div>' +
-        '<div class="meta">' + badges.join('') + '<span>' + who + (r.nick ? t(', unang nag-report: ', ', first reported by ') + P.esc(r.nick) : '') + '</span>' + (d ? '<span>· DOE ' + P.esc(s.brand) + ': ' + P.range(d) + '</span>' : '') + '</div>' +
-        '<div class="acts"><button class="btn sm" type="button" data-ok="' + r.id + '">' + t('Tama ito', "It's correct") + '</button><button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">' + t('Mali ang presyo', 'Wrong price') + '</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + boardBtn(s) + '</div></li>';
+        '<div class="pr">' + (r.est ? '≈ ' : '') + P.peso(r.price) + '<small>' + P.esc(P.fuelLabel(s.brand, fuel)) + ' · ' + P.esc(P.ago(r.at)) + '</small></div>' +
+        '<div class="meta">' + badges.join('') + estNote + '<span>' + who + (r.nick ? t(', unang nag-report: ', ', first reported by ') + P.esc(r.nick) : '') + '</span>' + (d ? '<span>· DOE ' + P.esc(s.brand) + ': ' + P.range(d) + '</span>' : '') + '</div>' +
+        '<div class="acts">' + (r.est ? '' : '<button class="btn sm" type="button" data-ok="' + r.id + '">' + t('Tama ito', "It's correct") + '</button>') + '<button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">' + t('Mali ang presyo', 'Wrong price') + '</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + boardBtn(s) + '</div></li>';
     }).join('');
     renderLeader();
     showMap(rows.map(function (x) {
-      return { s: x.s, r: x.r, kind: x.rankable ? (x.rank <= 3 ? 'top' : 'ok') : 'weak', rank: x.rank, old: x.old, doe: doeFor(x.s) };
-    }).concat(none.map(function (s) { return { s: s, kind: 'none', doe: doeFor(s) }; })));
-    var fresh = rows.filter(function (x) { return x.rankable; }).length;
-    sum.textContent = rows.length ? (fresh ? t(fresh + ' station ang may bagong report ng ' + P.fuelName(fuel) + ' ngayong linggo. Pinakamura ang nasa itaas.', fresh + (fresh === 1 ? ' station has' : ' stations have') + ' a new ' + P.fuelName(fuel) + ' report this week. The cheapest is on top.') : t('Wala pang bagong report ngayong linggo. Makakatulong ka: i-report ang presyo na nakita mo.', 'No new reports this week yet. You can help: report the price you saw.'))
-      : t('Wala pang report ng ' + P.fuelName(fuel) + ' sa ' + cityName(city) + '. Ikaw na ang mauna!', 'No ' + P.fuelName(fuel) + ' reports in ' + cityName(city) + ' yet. Be the first!');
+      return { s: x.s, r: x.r, kind: x.rankable ? (x.rank <= 3 ? 'top' : 'ok') : x.est ? 'est' : 'weak', rank: x.rank, old: x.old, doe: doeFor(x.s), est: doeEst(x.s) };
+    }).concat(none.map(function (s) { return { s: s, kind: 'none', doe: doeFor(s), est: doeEst(s) }; })));
+    var fresh = rows.filter(function (x) { return x.rankable; }).length, ests = rows.filter(function (x) { return x.est; }).length;
+    sum.textContent = (rows.length ? (fresh ? t(fresh + ' station ang may bagong report ng ' + P.fuelName(fuel) + ' ngayong linggo. Pinakamura ang nasa itaas.', fresh + (fresh === 1 ? ' station has' : ' stations have') + ' a new ' + P.fuelName(fuel) + ' report this week. The cheapest is on top.') : t('Wala pang bagong report ngayong linggo. Makakatulong ka: i-report ang presyo na nakita mo.', 'No new reports this week yet. You can help: report the price you saw.'))
+      : t('Wala pang report ng ' + P.fuelName(fuel) + ' sa ' + cityName(city) + '. Ikaw na ang mauna!', 'No ' + P.fuelName(fuel) + ' reports in ' + cityName(city) + ' yet. Be the first!')) + weekLine(change, ests);
     $('noreport').hidden = !none.length;
     $('noreport-sum').textContent = t(none.length + ' station na wala pang report ng ' + P.fuelName(fuel), none.length + (none.length === 1 ? ' station' : ' stations') + ' with no ' + P.fuelName(fuel) + ' report yet');
     list2.innerHTML = none.map(function (s) {
-      var d = doeFor(s);
-      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + (d ? 'DOE ' + P.range(d) : t('Wala pang report', 'No report yet')) + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + '</div></li>';
+      var e = doeEst(s);
+      var pr = !e ? t('Wala pang report', 'No report yet') : e.adj ? '≈ ' + P.range([e.lo, e.hi]) + '<small>' + t('Tantiya: DOE ', 'Estimate: DOE ') + P.esc(e.label) + ', ' + P.esc(P.signed(e.adj)) + t(' mula noon', ' since then') + '</small>' : 'DOE ' + P.range(e.raw) + '<small>' + P.esc(e.label) + '</small>';
+      return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + pr + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">' + t('I-report', 'Report') + '</button>' + mapBtn(s) + '</div></li>';
     }).join('');
+  }
+  /* the week's announced change for this fuel, from the report server (entered by the moderator each Monday or Tuesday) */
+  var GROUP = { 'RON 100': 'gasoline', 'RON 97': 'gasoline', 'RON 95': 'gasoline', 'RON 91': 'gasoline', 'Diesel': 'diesel', 'Diesel Plus': 'diesel', 'Kerosene': 'kerosene' };
+  function weekLine(change, ests) {
+    var a = board && board.adjust && board.adjust[0];
+    if (!a || a.eff < change) return '';
+    var v = a[GROUP[fuel]];
+    if (v == null) return '';
+    if (P.lang === 'en') return ' This week, ' + (v === 0 ? P.fuelName(fuel) + ' prices did not move' : P.fuelName(fuel) + ' moved ' + P.signed(v) + ' per liter') + ' per the oil companies\' announcement' +
+      (ests ? ', so the price of ' + ests + (ests === 1 ? ' station' : ' stations') + ' reported before then is an estimate until a new report comes in.' : '.');
+    return ' Ngayong linggo, ' + (v === 0 ? 'walang galaw ang presyo ng ' + P.fuelName(fuel) : P.signed(v) + ' kada litro ang ' + P.fuelName(fuel)) + ' ayon sa anunsiyo ng oil companies' +
+      (ests ? ', kaya tantiya ang presyo ng ' + ests + ' station na na-report bago nito hanggang may bagong report.' : '.');
   }
   function render() { fuelNames(); renderDoe(); renderBoard(); }
 
