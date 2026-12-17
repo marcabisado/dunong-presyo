@@ -24,11 +24,20 @@
     var sp = spots[city];
     if (sp === undefined) {
       var c = city; spots[c] = null;
-      P.json('/data/stations/' + c + '.json').then(function (d) { spots[c] = d.stations || []; if (c === city) renderBoard(); }).catch(function () { spots[c] = []; });
+      P.json('/data/stations/' + c + '.json').then(function (d) { spots[c] = d.stations || []; if (c === city) { addAreas(); renderBoard(); } }).catch(function () { spots[c] = []; });
       return null;
     }
     return sp && sp.length ? sp.map(function (s) { var x = Object.assign({ p: {} }, s); return { s: x, kind: 'none', doe: doeFor(x) }; }) : null;
   }
+  /* barangay of each station (the "area" field in data/stations/<city>.json), for the leaderboard */
+  function addAreas() {
+    if (!board) return;
+    var sp = spots[boardCity];
+    if (sp === undefined) { var c = city; if (c === boardCity) staticItems(); return; }
+    var by = {}; (sp || []).forEach(function (s) { if (s.area) by[s.id] = s.area; });
+    board.stations.forEach(function (s) { if (!s.area && by[s.id]) s.area = by[s.id]; });
+  }
+  function boardBtn(s) { return '<button class="btn sm soft" type="button" data-pb="' + P.esc(s.id) + '">Price board</button>'; }
   function mapBtn(s) { return km && s.lat != null ? '<button class="btn sm soft" type="button" data-map="' + P.esc(s.id) + '">Sa mapa</button>' : ''; }
 
   /* ---------- controls ---------- */
@@ -41,6 +50,11 @@
     var b = e.target.closest('button[data-f]'); if (!b) return;
     fuel = b.getAttribute('data-f'); P.pref('fuel', fuel); fillFuels(); render();
   });
+  function fuelNames() {
+    var el = $('fuel-names'); if (!el) return;
+    var n = P.gradeNames(fuel);
+    el.textContent = n.length ? 'Tawag ng mga brand: ' + n.join(', ') + '.' : '';
+  }
   function fillCities() {
     var keys = doe ? Object.keys(doe.cities) : ['paranaque'];
     if (keys.indexOf(city) < 0) city = keys.indexOf('paranaque') >= 0 ? 'paranaque' : keys[0];
@@ -82,6 +96,7 @@
     var list = $('board'), list2 = $('board2'), sum = $('st-sum');
     var on = reportCity(city);
     $('st-actions').hidden = !on; $('osm-credit').hidden = !on;
+    if (!on || !board || boardCity !== city) renderLeader();
     if (!on) {
       list.innerHTML = ''; $('noreport').hidden = true; showMap(staticItems());
       sum.innerHTML = reports ? 'Wala pang listahan ng stations para sa ' + P.esc(cityName(city)) + '. Nagsisimula kami sa Parañaque; malapit na ang ibang lungsod. Nasa ibaba ang DOE range.' : 'Malapit na ang report ng drivers. Nasa ibaba ang DOE range.';
@@ -110,10 +125,11 @@
       var who = r.confirms ? (r.confirms + 1) + ' phone ang nag-report' : '1 report';
       return '<li class="' + (x.rankable && rank === 1 ? 'top' : '') + '">' +
         '<div><div class="nm">' + (x.rankable ? '<span class="rank">' + rank + '</span>' : '') + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<div class="pr">' + P.peso(r.price) + '<small>' + P.esc(P.ago(r.at)) + '</small></div>' +
+        '<div class="pr">' + P.peso(r.price) + '<small>' + P.esc(P.fuelLabel(s.brand, fuel)) + ' · ' + P.esc(P.ago(r.at)) + '</small></div>' +
         '<div class="meta">' + badges.join('') + '<span>' + who + (r.nick ? ', unang nag-report: ' + P.esc(r.nick) : '') + '</span>' + (d ? '<span>· DOE ' + P.esc(s.brand) + ': ' + P.range(d) + '</span>' : '') + '</div>' +
-        '<div class="acts"><button class="btn sm" type="button" data-ok="' + r.id + '">Tama ito</button><button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">Mali ang presyo</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + '</div></li>';
+        '<div class="acts"><button class="btn sm" type="button" data-ok="' + r.id + '">Tama ito</button><button class="btn sm line" type="button" data-bad="' + r.id + '" data-st="' + P.esc(s.id) + '">Mali ang presyo</button><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + boardBtn(s) + '</div></li>';
     }).join('');
+    renderLeader();
     showMap(rows.map(function (x) {
       return { s: x.s, r: x.r, kind: x.rankable ? (x.rank <= 3 ? 'top' : 'ok') : 'weak', rank: x.rank, old: x.old, doe: doeFor(x.s) };
     }).concat(none.map(function (s) { return { s: s, kind: 'none', doe: doeFor(s) }; })));
@@ -127,12 +143,12 @@
       return '<li class="none"><div><div class="nm">' + P.esc(s.name) + '</div><div class="st">' + P.esc([s.brand, s.street].filter(Boolean).join(' · ')) + '</div></div><div class="pr">' + (d ? 'DOE ' + P.range(d) : 'Wala pang report') + '</div><div class="acts"><button class="btn sm soft" type="button" data-rep="' + P.esc(s.id) + '">I-report</button>' + mapBtn(s) + '</div></li>';
     }).join('');
   }
-  function render() { renderDoe(); renderBoard(); }
+  function render() { fuelNames(); renderDoe(); renderBoard(); }
 
   function loadBoard() {
     if (!reportCity(city)) return;
     var c = city;
-    P.call('/api/board?city=' + encodeURIComponent(c)).then(function (j) { if (c !== city) return; board = j; boardCity = c; boardErr = ''; photoField(j.photos !== false); renderBoard(); })
+    P.call('/api/board?city=' + encodeURIComponent(c)).then(function (j) { if (c !== city) return; board = j; boardCity = c; boardErr = ''; addAreas(); photoField(j.photos !== false); renderBoard(); openLinked(); })
       .catch(function (e) { if (c !== city) return; boardErr = 'Hindi ma-load ang reports ngayon (' + e.message + ').'; renderBoard(); });
   }
   /* the price board photo field shows only when the report server can keep photos */
@@ -144,12 +160,25 @@
     var t = e.target.closest('[data-close]'); if (t) { t.closest('dialog').close(); return; }
     t = e.target.closest('[data-rep]'); if (t) { openReport(t.getAttribute('data-rep')); return; }
     t = e.target.closest('[data-map]'); if (t) { if (km) km.focus(t.getAttribute('data-map')); return; }
+    t = e.target.closest('[data-pb]'); if (t) { openBoard(t.getAttribute('data-pb')); return; }
     t = e.target.closest('[data-ok]'); if (t) { confirmReport(t); return; }
     t = e.target.closest('[data-bad]'); if (t) { openFlag(t.getAttribute('data-bad'), t.getAttribute('data-st')); }
   });
 
   var tsR = P.turnstile($('rp-ts')), tsA = P.turnstile($('ad-ts')), tsF = P.turnstile($('fl-ts')), chosen = null, near = null, photo = null;
-  $('rp-fuel').innerHTML = P.FUELS.map(function (f) { return '<option value="' + P.esc(f[0]) + '">' + P.esc(f[1]) + '</option>'; }).join('');
+  /* the fuel list follows the chosen station: its brand's own names first, then the other grades */
+  function fillReportFuels(s, want) {
+    var sel = $('rp-fuel'), mine = s ? P.stationFuels(s, false) : [], have = {};
+    mine.forEach(function (f) { have[f.grade] = 1; });
+    var opt = function (g, label) { return '<option value="' + P.esc(g) + '">' + P.esc(label) + '</option>'; };
+    var rest = P.FUELS.filter(function (f) { return !have[f[0]]; });
+    sel.innerHTML = s ? '<optgroup label="' + P.esc(s.brand && s.brand !== 'Independent' ? 'Gas ng ' + s.brand : 'Gas sa station na ito') + '">' +
+      mine.map(function (f) { return opt(f.grade, f.product ? f.name + ' (' + f.plain + ')' : f.name); }).join('') + '</optgroup>' +
+      (rest.length ? '<optgroup label="Iba pa (kung wala sa listahan)">' + rest.map(function (f) { return opt(f[0], f[1]); }).join('') + '</optgroup>' : '')
+      : P.FUELS.map(function (f) { return opt(f[0], f[1]); }).join('');
+    sel.value = want; if (sel.value !== want) sel.selectedIndex = 0;
+  }
+  fillReportFuels(null, fuel);
   $('rp-nick').value = P.pref('nick') || '';
 
   function stationList() {
@@ -163,6 +192,7 @@
   }
   function pick(id) {
     chosen = id; var s = findStation(id);
+    fillReportFuels(s, $('rp-fuel').value || fuel);
     $('rp-chosen').hidden = !s; $('rp-chosen').textContent = s ? 'Napili: ' + s.name + (s.street ? ', ' + s.street : '') : '';
     $('rp-list').hidden = !!s; $('rp-q').value = '';
   }
@@ -187,7 +217,7 @@
   function openReport(stationId) {
     if (!board) { P.toast('Hinihintay pa ang listahan ng stations.'); return; }
     $('rp-err').textContent = ''; $('rp-price').value = ''; $('rp-photo').value = ''; photo = null; $('rp-prev').style.display = 'none';
-    $('rp-fuel').value = fuel; chosen = null; $('rp-chosen').hidden = true; $('rp-list').hidden = false;
+    fillReportFuels(null, fuel); chosen = null; $('rp-chosen').hidden = true; $('rp-list').hidden = false;
     if (stationId) pick(stationId); else stationList();
     $('dlg-report').showModal();
   }
@@ -221,7 +251,7 @@
   var flagId = null, flagSt = null;
   function openFlag(id, st) {
     flagId = id; flagSt = st; var s = findStation(st), r = s && s.p[fuel];
-    $('fl-what').textContent = s ? s.name + ': ' + P.fuelName(fuel) + ' ' + (r ? P.peso(r.price) : '') : '';
+    $('fl-what').textContent = s ? s.name + ': ' + P.fuelLabel(s.brand, fuel) + ' ' + (r ? P.peso(r.price) : '') : '';
     $('fl-reason').value = ''; $('fl-err').textContent = ''; $('dlg-flag').showModal();
   }
   $('fl-report').addEventListener('click', function () { $('dlg-flag').close(); openReport(flagSt); });
@@ -244,7 +274,103 @@
       .catch(function (e2) { $('ad-err').textContent = e2.message; }).then(function () { tsA.reset(); });
   });
 
+  /* ---------- leaderboard: cheapest fresh prices in the city and in each barangay ---------- */
+  var lbArea = '', lbRows = [];
+  /* only prices a driver saw this week, after Tuesday's price change, that aren't waiting for confirmation and aren't estimates */
+  function fresh(r, now) { return r && !r.held && !r.est && now - r.at <= FRESH_DAYS * DAY && r.at >= P.lastChange(now); }
+  function freshClass(r, now) { var h = (now - r.at) / 3600e3; return h < 24 ? 'f1' : h < 72 ? 'f2' : 'f3'; }
+  function lbLabel(s) { var n = P.productName(s.brand, fuel); return s.brand && s.brand !== 'Independent' ? s.brand + ' · ' + (n || P.fuelName(fuel)) : P.fuelName(fuel); }
+  function renderLeader() {
+    var sec = $('leader'); if (!sec) return;
+    if (!board || boardCity !== city || !reportCity(city)) { sec.hidden = true; return; }
+    sec.hidden = false;
+    var now = Date.now(), all = [];
+    board.stations.forEach(function (s) { var r = s.p[fuel]; if (fresh(r, now)) all.push({ s: s, r: r, label: lbLabel(s) }); });
+    all.sort(function (a, b) { return a.r.price - b.r.price || b.r.at - a.r.at; });
+    /* barangays: from the station list; shown once the list has them */
+    var areas = {};
+    board.stations.forEach(function (s) { if (s.area) areas[s.area] = (areas[s.area] || 0) + 1; });
+    var names = Object.keys(areas).sort(function (a, b) { return a.localeCompare(b); });
+    if (names.indexOf(lbArea) < 0) lbArea = '';
+    var sel = $('lb-area');
+    sel.parentNode.hidden = !names.length;
+    sel.innerHTML = '<option value="">Buong ' + P.esc(cityName(city)) + '</option>' + names.map(function (a) { return '<option value="' + P.esc(a) + '"' + (a === lbArea ? ' selected' : '') + '>' + P.esc(a) + '</option>'; }).join('');
+    lbRows = all.filter(function (x) { return !lbArea || x.s.area === lbArea; });
+    var place = lbArea ? lbArea + ', ' + cityName(city) : cityName(city);
+    $('h-lb-place').textContent = place;
+    $('lb-sum').textContent = lbRows.length ? 'Pinakamurang ' + P.fuelName(fuel) + ' sa ' + place + ', mula sa ' + lbRows.length + ' station na may report ngayong linggo.'
+      : 'Wala pang bagong report ng ' + P.fuelName(fuel) + ' sa ' + place + ' ngayong linggo. I-report ang presyo na nakita mo para lumabas dito.';
+    $('lb').innerHTML = lbRows.slice(0, 10).map(function (x, i) {
+      var s = x.s, r = x.r;
+      return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="lb-n">' + (i + 1) + '</span><div class="lb-w"><b>' + P.esc(x.label) + '</b><span>' + P.esc([s.name !== s.brand ? s.name : '', s.street, lbArea ? '' : s.area].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="lb-t"><i class="' + freshClass(r, now) + '"></i>' + P.esc(P.ago(r.at)) + (r.confirms ? ', ' + (r.confirms + 1) + ' phone ang nag-report' : '') + '</span></div>' +
+        '<div class="lb-p">' + P.peso(r.price) + '</div><div class="lb-a">' + boardBtn(s) + mapBtn(s) + '</div></li>';
+    }).join('');
+    $('lb-share').hidden = !lbRows.length;
+    /* cheapest in each barangay */
+    var best = {};
+    all.forEach(function (x) { if (x.s.area && !best[x.s.area]) best[x.s.area] = x; });
+    var bn = names.filter(function (a) { return best[a]; });
+    $('lb-by').hidden = lbArea !== '' || !bn.length;
+    $('lb-tbl').tBodies[0].innerHTML = bn.map(function (a) {
+      var x = best[a];
+      return '<tr><td>' + P.esc(a) + '</td><td>' + P.esc(x.label) + '<br><small>' + P.esc([x.s.name !== x.s.brand ? x.s.name : '', x.s.street].filter(Boolean).join(' · ')) + '</small></td><td class="n">' + P.peso(x.r.price) + '<br><small>' + P.esc(P.ago(x.r.at)) + '</small></td></tr>';
+    }).join('');
+  }
+  $('lb-area').addEventListener('change', function () { lbArea = this.value; renderLeader(); });
+  $('lb-share').addEventListener('click', function () {
+    var place = lbArea ? lbArea + ', ' + cityName(city) : cityName(city);
+    showImage(window.KrudoBoard.leaderboard(lbRows, 'Pinakamurang ' + P.fuelName(fuel), place), {
+      title: 'Leaderboard: ' + P.fuelName(fuel) + ' sa ' + place,
+      file: 'krudo-pinakamura-' + window.KrudoBoard.slug(P.fuelName(fuel) + ' ' + place) + '.png',
+      text: 'Pinakamurang ' + P.fuelName(fuel) + ' sa ' + place + ' ngayong linggo, ayon sa report ng drivers sa Krudo.',
+      url: (C.site || location.origin) + '/krudo/'
+    });
+  });
+
+  /* ---------- price board picture of one station ---------- */
+  var shown = null;
+  function openBoard(id) {
+    var s = findStation(id);
+    if (!s) { s = (spots[city] || []).filter(function (x) { return x.id === id; })[0]; if (s) s = Object.assign({ p: {} }, s); }
+    if (!s || !window.KrudoBoard) { P.toast('Hindi makita ang station.'); return; }
+    var nm = [s.brand !== 'Independent' ? s.brand : '', s.name !== s.brand ? s.name : '', s.street].filter(Boolean).join(' ');
+    showImage(window.KrudoBoard.station(s, cityName(city)), {
+      title: 'Price board: ' + (s.name || s.brand),
+      file: 'krudo-' + window.KrudoBoard.slug(nm) + '.png',
+      text: 'Presyo ng gas sa ' + nm + ', ' + cityName(city) + ', ayon sa report ng drivers sa Krudo.',
+      url: (C.site || location.origin) + '/krudo/?s=' + encodeURIComponent(s.id)
+    });
+  }
+  function showImage(made, o) {
+    var d = $('dlg-board'), img = $('pb-img');
+    $('pb-h').textContent = o.title; img.removeAttribute('src'); img.alt = o.title; $('pb-err').textContent = '';
+    $('pb-share').hidden = !window.KrudoBoard.canShareFiles();
+    $('pb-fb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(o.url);
+    shown = null; if (!d.open) d.showModal();
+    made.then(function (c) { shown = { c: c, o: o }; img.src = c.toDataURL('image/png'); })
+      .catch(function (e) { $('pb-err').textContent = e.message || 'Hindi magawa ang larawan.'; });
+  }
+  $('pb-share').addEventListener('click', function () {
+    if (!shown) return;
+    window.KrudoBoard.share(shown.c, shown.o.file, shown.o.text, shown.o.url).catch(function (e) { if (e && e.name !== 'AbortError') $('pb-err').textContent = 'Hindi ma-share mula rito. I-download na lang ang larawan.'; });
+  });
+  $('pb-dl').addEventListener('click', function () { if (shown) window.KrudoBoard.download(shown.c, shown.o.file).then(function () { P.toast('Na-download ang larawan.'); }); });
+  $('pb-copy').addEventListener('click', function () {
+    if (!shown) return;
+    var u = shown.o.url;
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { P.toast('Nakopya ang link.'); }, function () { window.prompt('Kopyahin ang link:', u); });
+  });
+  /* a shared link (presyo.dunong.org/krudo/?s=STATION) opens that station's board once the stations load */
+  var linked = (/[?&]s=([A-Za-z0-9_-]{3,60})/.exec(location.search) || [])[1] || '';
+  function openLinked() {
+    if (!linked || !board) return;
+    var id = linked; linked = '';
+    if (findStation(id)) { openBoard(id); if (km) km.focus(id); }
+  }
+
   /* ---------- start ---------- */
+  if (linked && C.reportCities && C.reportCities.length && C.reportCities.indexOf(city) < 0) city = C.reportCities[0];
   fillFuels(); fillCities(); render();
   P.json('/data/doe/latest.json').then(function (d) { doe = d; fillCities(); render(); }).catch(function () { renderDoe(); });
   loadBoard();
