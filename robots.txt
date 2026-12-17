@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /mod/
+Sitemap: https://presyo.dunong.org/sitemap.xml

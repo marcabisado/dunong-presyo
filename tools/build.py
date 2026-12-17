@@ -17,7 +17,7 @@ import apps as APPMOD
 SITE = 'https://presyo.dunong.org'
 # True while the site is live but not announced: every page gets noindex and there is no sitemap.
 # Set to False (and run this script) when you want Google to list Dunong Presyo and Krudo.
-HIDE_FROM_SEARCH = True
+HIDE_FROM_SEARCH = False
 HIDE_TAG = '<meta name="robots" content="noindex,nofollow" data-hide>'
 DBAR = open(os.path.join(ROOT, 'tools/snippets/dbar.html'), encoding='utf-8').read().strip()
 DFAM = open(os.path.join(ROOT, 'tools/snippets/dfam.html'), encoding='utf-8').read().strip()
