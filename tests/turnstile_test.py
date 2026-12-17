@@ -43,8 +43,16 @@ with sync_playwright() as pw:
     ctx.route(lambda u: not u.startswith(ok_hosts), lambda r: r.fulfill(status=204, body=''))
     ctx.route('**/assets/config.js*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=cfg))
     pg = ctx.new_page()
+    pg.on('pageerror', lambda e: print('page error:', e))
+    pg.on('console', lambda m: m.type in ('error', 'warning') and print('console:', m.text[:300]))
+    pg.on('requestfailed', lambda r: print('request failed:', r.url[:120], r.failure))
     pg.goto(SITE + '/krudo/', wait_until='networkidle')
-    pg.wait_for_selector('#board li', timeout=15000)
+    try:
+        pg.wait_for_selector('#board li', timeout=20000)
+    except Exception:
+        pg.screenshot(path='%s/turnstile-noboard.png' % OUT, full_page=True)
+        print(pg.locator('body').inner_text()[:1500])
+        raise
     pg.click('#btn-report'); pg.wait_for_selector('#dlg-report[open]')
     pg.fill('#rp-q', 'Caltex')
     pg.wait_for_selector('#rp-list [data-pick]')
