@@ -38,6 +38,10 @@ def gh(method, path, body=None):
         return json.load(r)
 
 
+def city_name(c):
+    return {'paranaque': 'Parañaque', 'las-pinas': 'Las Piñas'}.get(c, c.replace('-', ' ').title())
+
+
 def hhmm(ms):
     return datetime.datetime.fromtimestamp(ms / 1000, MANILA).strftime('%b %d, %I:%M %p').replace(' 0', ' ')
 
@@ -55,7 +59,7 @@ for c in mod.get('cities') or []:
     for s in b['stations']:
         for fuel, p in (s.get('p') or {}).items():
             if p.get('first', 0) > since:
-                new.append((p['first'], s['name'], c['city'], fuel, p['price'], p.get('held')))
+                new.append((p['first'], s['name'] + (', ' + s['street'] if s.get('street') else ''), city_name(c['city']), fuel, p['price'], p.get('held')))
 new.sort(reverse=True)
 
 today = datetime.datetime.fromtimestamp(now / 1000, MANILA).strftime('%B %d, %Y').replace(' 0', ' ')
