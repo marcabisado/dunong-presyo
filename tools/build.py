@@ -11,6 +11,8 @@ import os, re, sys, html, json, hashlib, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from guides import GUIDES
+from guides_topics import GUIDES as TGUIDES, TOPICS
+import apps as APPMOD
 
 SITE = 'https://presyo.dunong.org'
 # True while the site is live but not announced: every page gets noindex and there is no sitemap.
@@ -39,12 +41,38 @@ def guide_cards(limit=None):
     return '<div class="ggrid">' + ''.join('<a href="/guides/%s/"><b>%s %s</b><span>%s</span></a>' % (g['slug'], g['icon'], esc(g['title']), esc(g['desc'])) for g in gs) + '</div>'
 
 
+def tg_url(g, lang):
+    return ('/guides/%s/' if lang == 'tl' else '/en/guides/%s/') % g[lang]['slug']
+
+
+def topic_list(lang):
+    """[(topic tuple, [guides])] for the new topics, then gas (Krudo) guides in Tagalog."""
+    out = [(t, [g for g in TGUIDES if g['topic'] == t[0]]) for t in TOPICS]
+    return out
+
+
+def grouped_cards(lang, gas=True):
+    h = []
+    for t, gs in topic_list(lang):
+        h.append('<h3 class="gh">%s %s</h3><div class="ggrid">' % (t[1], esc(t[2] if lang == 'tl' else t[3])))
+        h.append(''.join('<a href="%s"><b>%s %s</b><span>%s</span></a>' % (tg_url(g, lang), g['icon'], esc(g[lang]['title']), esc(g[lang]['desc'])) for g in gs))
+        h.append('</div>')
+    if gas:
+        h.append('<h3 class="gh">⛽ %s</h3>' % ('Gas at Krudo' if lang == 'tl' else 'Gas and Krudo (in Tagalog)'))
+        h.append(guide_cards())
+    return ''.join(h)
+
+
+def home_guides():
+    return ('<div data-ab="tl">' + grouped_cards('tl') + '</div><div data-ab="en" lang="en">' + grouped_cards('en') + '</div>')
+
+
 def insert_shared(text, path):
     subs = [
         (r'<!--DBAR-->|<!-- dunong-bar -->.*?<!-- /dunong-bar -->', DBAR),
         (r'<!--DFAM-->|<!-- dunong-family -->.*?<!-- /dunong-family -->', dfam_for(path)),
         (r'<!--BEACON-->|<!--lan-->.*?<!--/lan-->', BEACON),
-        (r'<!--GUIDES-->|<!-- guides -->.*?<!-- /guides -->', '<!-- guides -->' + guide_cards() + '<!-- /guides -->'),
+        (r'<!--GUIDES-->|<!-- guides -->.*?<!-- /guides -->', '<!-- guides -->' + (home_guides() if path == '/' else guide_cards()) + '<!-- /guides -->'),
     ]
     for pat, rep in subs:
         text = re.sub(pat, lambda m: rep, text, count=1, flags=re.S)
@@ -211,6 +239,119 @@ def guides_index():
 '''
 
 
+# ---------------------------------------------------------------- topic guides (Tagalog and English pages)
+LANG_REDIRECT = """<script>/* Same Tagalog or English choice as the rest of Dunong Presyo: open the other language's page if that was chosen */
+(function(){try{var v=localStorage.getItem('presyo.lang'),h=document.documentElement.lang==='en'?'en':'tl';if((v==='en'||v==='tl')&&v!==h){var a=document.querySelector('link[rel=alternate][hreflang='+(v==='en'?'en':'fil')+']');if(a)location.replace(new URL(a.href).pathname+location.hash)}}catch(e){}})()</script>"""
+
+
+def topic_of(key):
+    for t in TOPICS:
+        if t[0] == key: return t
+    return None
+
+
+def tguide_page(g, lang):
+    L = g[lang]
+    other = 'en' if lang == 'tl' else 'tl'
+    path, opath = tg_url(g, lang), tg_url(g, other)
+    t = topic_of(g['topic'])
+    tl = lang == 'tl'
+    tocs, body = toc(L['body'])
+    ld = {"@context": "https://schema.org", "@type": "Article", "headline": L['h1'], "description": L['desc'], "url": SITE + path, "inLanguage": "fil" if tl else "en",
+          "dateModified": g['updated'], "author": {"@type": "Organization", "name": "Dunong", "url": "https://dunong.org"},
+          "publisher": {"@type": "Organization", "name": "Dunong", "url": "https://dunong.org"}, "image": SITE + "/assets/og.png"}
+    srcs = ''.join('<li><a href="%s" target="_blank" rel="noopener">%s</a></li>' % (esc(u), esc(n)) for n, u in g.get('sources', []))
+    same = [x for x in TGUIDES if x['topic'] == g['topic'] and x['key'] != g['key']]
+    rest = [x for x in TGUIDES if x['topic'] != g['topic']]
+    more = ''.join('<a href="%s"><b>%s</b><br><span class="muted">%s</span></a>' % (tg_url(x, lang), esc(x[lang]['title']), esc(x[lang]['desc'])) for x in same + rest)
+    W = (lambda a, b: a if tl else b)
+    return f"""<!DOCTYPE html>
+<!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
+<html lang="{'fil' if tl else 'en'}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(L['title'])} · Dunong Presyo</title>
+<meta name="description" content="{esc(L['desc'])}">
+<link rel="canonical" href="{SITE}{path}">
+<link rel="alternate" hreflang="fil" href="{SITE}{tg_url(g, 'tl')}"><link rel="alternate" hreflang="en" href="{SITE}{tg_url(g, 'en')}">
+{LANG_REDIRECT}
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(L['h1'])}"><meta property="og:description" content="{esc(L['desc'])}"><meta property="og:url" content="{SITE}{path}"><meta property="og:image" content="{SITE}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
+{HEAD_FONTS}
+<style>{GUIDE_CSS}.lsw a{{text-decoration:none;display:inline-flex;align-items:center}}</style>
+{BEACON}
+</head>
+<body>
+{DBAR}
+<header class="hero"><div class="hero-in">
+ <div class="lsw" role="group" aria-label="Wika / Language"><a class="lgb" href="{tg_url(g, 'tl')}" hreflang="fil" lang="fil" data-l="tl" aria-pressed="{'true' if tl else 'false'}">Tagalog</a><a class="lgb" href="{tg_url(g, 'en')}" hreflang="en" lang="en" data-l="en" aria-pressed="{'false' if tl else 'true'}">English</a></div>
+ <div class="nav"><a href="{W('/guides/', '/en/guides/')}">‹ {W('Mga gabay', 'Guides')}</a><span><a href="{t[4]}">{esc(W(t[5][0], t[5][1]))}</a> · <a class="made" href="https://dunong.org" target="_blank" rel="noopener">Made by Dunong</a></span></div>
+ <small>Dunong Presyo · {g['icon']} {esc(W(t[2], t[3]))}</small>
+ <h1>{esc(L['h1'])}</h1>
+ <p>{esc(L['lead'])}</p>
+</div></header>
+<main><article class="art">
+<nav class="toc"><b>{W('Nilalaman', 'Contents')}</b>{''.join(tocs)}</nav>
+{body}
+<h2 class="sh">{W('Pinagkunan', 'Sources')}</h2>
+<ul class="srcs">{srcs}</ul>
+<div class="cta"><p>{esc(W('Gamitin ang libreng tool para sa sarili mong numero.', 'Use the free tool with your own numbers.'))}</p><a class="btn" href="{t[4]}">{esc(W(t[5][0], t[5][1]))}</a></div>
+<div class="more"><h2 class="sh">{W('Iba pang gabay', 'More guides')}</h2>{more}</div>
+<p class="tiny" style="margin-top:24px">{W('Na-update', 'Updated')}: {g['updated']} · Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a> · <a href="{W('/guides/', '/en/guides/')}">{W('Lahat ng gabay', 'All guides')}</a></p>
+</article></main>
+<script>document.querySelectorAll('.lsw a').forEach(function(a){{a.addEventListener('click',function(){{try{{localStorage.setItem('presyo.lang',a.getAttribute('data-l'))}}catch(e){{}}}})}})</script>
+{dfam_for(path)}
+</body>
+</html>
+"""
+
+
+def guides_index_lang(lang):
+    tl = lang == 'tl'
+    path = '/guides/' if tl else '/en/guides/'
+    W = (lambda a, b: a if tl else b)
+    title = W('Mga gabay sa presyo: utang, ₱20 na bigas, padala, papeles at gas', 'Price guides: loans, ₱20 rice, padala, documents and gas')
+    desc = W('Libreng gabay sa Tagalog at English: limit ng interest sa utang, ₱20 na bigas, pinakamurang padala, opisyal na bayad sa papeles, at presyo ng gas.',
+             'Free guides in English and Tagalog: loan interest limits, ₱20 rice, the cheapest padala, official document fees, and gas prices.')
+    return f"""<!DOCTYPE html>
+<!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
+<html lang="{'fil' if tl else 'en'}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title)} · Dunong Presyo</title><meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{SITE}{path}">
+<link rel="alternate" hreflang="fil" href="{SITE}/guides/"><link rel="alternate" hreflang="en" href="{SITE}/en/guides/">
+{LANG_REDIRECT}
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><meta name="theme-color" content="#cfe2f7">
+<meta property="og:title" content="{esc(title)}"><meta property="og:image" content="{SITE}/assets/og.png"><meta property="og:url" content="{SITE}{path}">
+{HEAD_FONTS}
+<style>main{{padding-top:20px;padding-bottom:56px}}.hero .nav{{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:20px}}.hero .nav a{{color:inherit;font-weight:600;text-decoration:none}}.ggrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}}.ggrid a{{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-decoration:none;color:inherit}}.ggrid a b{{display:block;font-size:18px;line-height:1.25;margin:0 0 4px}}.ggrid a span{{color:var(--soft);font-size:15px}}h3.gh{{font-size:21px;margin:30px 0 12px}}.lsw a{{text-decoration:none;display:inline-flex;align-items:center}}</style>
+{BEACON}
+</head>
+<body>
+{DBAR}
+<header class="hero"><div class="hero-in"><div class="lsw" role="group" aria-label="Wika / Language"><a class="lgb" href="/guides/" hreflang="fil" lang="fil" data-l="tl" aria-pressed="{'true' if tl else 'false'}">Tagalog</a><a class="lgb" href="/en/guides/" hreflang="en" lang="en" data-l="en" aria-pressed="{'false' if tl else 'true'}">English</a></div><div class="nav"><a href="/">‹ Dunong Presyo</a></div><small>Dunong Presyo</small><h1>{W('Mga gabay', 'Guides')}</h1><p>{esc(W('Para alam mo ang tamang presyo at ang karapatan mo. Libre, sa simpleng salita, may opisyal na pinagkunan.', 'So you know the right price and your rights. Free, in plain words, with official sources.'))}</p></div></header>
+<main class="wrap">{grouped_cards(lang)}</main>
+<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/utang/">Utang Check</a><a href="/bigas/">{W('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{W('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
+<script>document.querySelectorAll('.lsw a').forEach(function(a){{a.addEventListener('click',function(){{try{{localStorage.setItem('presyo.lang',a.getAttribute('data-l'))}}catch(e){{}}}})}})</script>
+{dfam_for(path)}
+</body>
+</html>
+"""
+
+
+def app_page(app):
+    tg = []
+    for g in TGUIDES:
+        if g['topic'] == app['topic']:
+            for l in ('tl', 'en'):
+                tg.append((l, tg_url(g, l), g['icon'] + ' ' + g[l]['title'], g[l]['desc']))
+    ctx = dict(SITE=SITE, DBAR=DBAR, BEACON=BEACON, HEAD_FONTS=HEAD_FONTS, dfam_for=dfam_for)
+    return APPMOD.render(app, ctx, tg)
+
+
 def not_found():
     return f'''<!DOCTYPE html>
 <html lang="fil"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -243,9 +384,21 @@ def main():
         urls.append(('/guides/%s/' % g['slug'], today if '<!--TREND-->' in g['body'] else g['updated']))
     if os.path.isdir(gdir):
         for d in os.listdir(gdir):
-            if os.path.isdir(os.path.join(gdir, d)) and d not in keep:
+            if os.path.isdir(os.path.join(gdir, d)) and d not in keep and d not in {g['tl']['slug'] for g in TGUIDES}:
                 print('note: guides/%s is not in tools/guides.py any more' % d)
-    write('/guides/index.html', guides_index())
+    write('/guides/index.html', guides_index_lang('tl'))
+    write('/en/guides/index.html', guides_index_lang('en'))
+    urls.append(('/en/guides/', today))
+    tkeep = set()
+    for g in TGUIDES:
+        for l in ('tl', 'en'):
+            u = tg_url(g, l)
+            write(u + 'index.html', tguide_page(g, l))
+            urls.append((u, g['updated']))
+            if l == 'tl': tkeep.add(g['tl']['slug'])
+    for app in APPMOD.APPS:
+        write('/%s/index.html' % app['slug'], app_page(app))
+        urls.append(('/%s/' % app['slug'], today))
     for path in PAGES:
         full = os.path.join(ROOT, path.lstrip('/'))
         t = open(full, encoding='utf-8').read()
@@ -256,7 +409,7 @@ def main():
     if HIDE_FROM_SEARCH:
         if os.path.exists(os.path.join(ROOT, 'sitemap.xml')): os.remove(os.path.join(ROOT, 'sitemap.xml'))
         write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /mod/\n')
-        print('built %d guides, index, 404 (hidden from search: noindex, no sitemap)' % len(GUIDES))
+        print('built %d gas guides, %d topic guides x2, %d tools, indexes, 404 (hidden from search: noindex, no sitemap)' % (len(GUIDES), len(TGUIDES), len(APPMOD.APPS)))
         return
     write('/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, u, d) for u, d in urls) + '</urlset>\n')
     write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /mod/\nSitemap: %s/sitemap.xml\n' % SITE)
