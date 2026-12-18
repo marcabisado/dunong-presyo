@@ -174,58 +174,223 @@ dict(slug='kailan-nagbabago-ang-presyo-ng-gas', updated='2026-12-16', icon='📅
  ]),
 
 # ---------------------------------------------------------------- 4. RON
-dict(slug='ron-91-95-97-alin-ang-para-sa-sasakyan-mo', updated='2026-12-16', icon='🚗',
- title="RON 91, 95, 97 o 100: alin ang gasolina para sa sasakyan mo?",
- desc="Ano ang octane at RON, paano malalaman ang tamang gasolina sa owner's manual, at kailangan mo ba talaga ng premium. Simpleng gabay para sa kotse at motor.",
- h1="RON 91, 95, 97 o 100: alin ang para sa sasakyan mo?",
- lead="Mas mataas na RON, mas mahal kada litro. Pero hindi ibig sabihing mas bagay sa sasakyan mo. Narito kung paano pumili nang tama at hindi sayang ang pera.",
- body='''
-<h2>Ano ang octane at RON</h2>
-<p>Ang <b>octane rating</b> ay sukat ng kakayahan ng gasolina na <b>hindi sumabog nang maaga</b> sa loob ng makina. Kapag maagang sumabog ang gasolina, may naririnig na "knock" o "ping". Ayon sa fueleconomy.gov ng US Department of Energy at EPA, puwedeng magpahina ito ng takbo ng makina at, sa katagalan, makasira sa makina at sa emissions system.</p>
-<p>Sa Pilipinas, <b>RON (Research Octane Number)</b> ang nakasulat sa pump. Sa Amerika, iba ang sukat na ginagamit (AKI), kaya ang "87" o "91" sa US ay hindi kapareho ng RON 91 dito. Kung nagbabasa ka ng payo mula sa ibang bansa, tingnan kung RON ba ang tinutukoy.</p>
-
-<h2>Unang tingnan: ang owner's manual</h2>
-<p>Ang pinakatamang sagot ay nasa <b>owner's manual</b> ng sasakyan mo, o sa label sa loob ng takip ng tangke kung mayroon. Halimbawa, sa online owner's manual ng Mazda CX-9, nakasaad ang premium unleaded na RON 95 pataas, o regular unleaded na RON 90 o 92 pataas depende sa bansa. Sinasabi rin doon na ang gasolinang mas mababa ang rating sa itinakda ay puwedeng magdulot ng knocking at malubhang sira.</p>
-<ul>
-<li>Kung <b>"RON 91 or higher"</b> ang nakasulat, sapat na ang RON 91.</li>
-<li>Kung <b>"RON 95 required"</b>, huwag bumaba sa 95.</li>
-<li>Kung <b>"RON 95 recommended"</b>, puwede sa ilang modelo ang mas mababa pero maaaring bumaba ang performance. Basahin ang eksaktong sinasabi ng manual mo.</li>
-</ul>
-<p>Ganito rin sa <b>motorsiklo at scooter</b>: nasa manual ang minimum na RON.</p>
-
-<h2>Ang grades sa pump</h2>
-<p>Apat na grade ng gasolina ang binabantayan ng DOE sa NCR: RON 91, RON 95, RON 97 at RON 100. Ito ang ilang produktong nakumpirma namin sa opisyal na website ng kumpanya:</p>
+dict(slug='ron-91-95-97-alin-ang-para-sa-sasakyan-mo', updated='2026-12-18', icon='🚗',
+ title="Gasolina 91, 95, 97 o 100: ano ang pagkakaiba at alin ang para sa sasakyan mo?",
+ desc="Ano ang RON o octane, ano ang regular, premium at super premium ayon sa DOE, alin ang kailangan ng kotse at motor mo, sulit ba ang mas mahal, puwede bang maghalo, at ang tawag ng bawat brand.",
+ h1="Gasolina 91, 95, 97 o 100: ano ang pagkakaiba?",
+ lead="Mas mataas na numero, mas mahal kada litro. Pero hindi ibig sabihing mas bagay sa sasakyan mo. Narito ang ibig sabihin ng bawat grade, paano pumili, at kailan sayang lang ang dagdag na bayad.",
+ en=dict(slug='ron-91-95-97-which-gasoline-is-right-for-you',
+  title="Gasoline 91, 95, 97 or 100: what's the difference and which one does your vehicle need?",
+  desc="What RON or octane means, what regular, premium and super premium are under the DOE standard, which grade your car or motorcycle needs, whether paying more helps, mixing grades, and each brand's product names.",
+  h1="Gasoline 91, 95, 97 or 100: what's the difference?",
+  lead="A higher number costs more per liter, but it isn't automatically better for your vehicle. Here's what each grade means, how to choose, and when the extra money is wasted.",
+  body='''
+<h2>The short answer</h2>
+<p>The number on gasoline (91, 95, 97, 100) is its <b>RON</b>, or octane rating. It doesn't measure how strong or how clean the fuel is. It measures how well the fuel resists <b>igniting too early inside the engine</b>, which causes knocking or pinging. The right number for you is the one in your <b>owner's manual</b>. Going higher than that usually just costs more.</p>
 <table>
-<tr><th>Grade</th><th>Karaniwang tawag</th><th>Halimbawang produkto (ayon sa kumpanya)</th></tr>
-<tr><td>RON 91</td><td>Regular o unleaded</td><td>Petron Xtra Advance, Caltex Silver 91 with Techron</td></tr>
-<tr><td>RON 95</td><td>Premium</td><td>Petron XCS, Caltex Platinum 95 with Techron</td></tr>
-<tr><td>RON 97</td><td>Super premium</td><td>Hindi pa namin makumpirma mula sa opisyal na pahina</td></tr>
-<tr><td>RON 100</td><td>Pinakamataas na octane</td><td>Petron Blaze 100 Euro 6</td></tr>
+<tr><th>Grade</th><th>Name in the DOE standard</th><th>Who it's for</th></tr>
+<tr><td><b>RON 91</b></td><td>Regular</td><td>Vehicles whose manual says "RON 91 or higher".</td></tr>
+<tr><td><b>RON 95</b></td><td>Premium</td><td>Vehicles whose manual sets RON 95, often engines with a high compression ratio.</td></tr>
+<tr><td><b>RON 97 and up</b> (97, 98, 100)</td><td>Premium Plus (97 and up)</td><td>Vehicles whose manual asks for 97 or more. For others, little to no benefit in normal driving.</td></tr>
+<tr><td><b>Diesel and premium diesel</b></td><td>A different fuel</td><td>Diesel engines only. Never for a gasoline engine.</td></tr>
 </table>
-<p>Hindi namin nailista ang produkto ng Shell dahil hindi nag-load ang product pages ng Shell Philippines noong sinuri namin. Tingnan ang label ng pump o tanungin ang attendant.</p>
-<p>Ayon sa Philippine National Standard ng DOE, ang gasolina sa bansa ay <b>Euro 4-PH</b>, may sulfur na hindi lalampas sa 50 ppm, at may <b>10% bioethanol (E10)</b>.</p>
 
-<h2>Mas mataas ba ay mas maganda?</h2>
-<p>Hindi laging oo. Ayon sa fueleconomy.gov, kung ang manual ay hindi nangangailangan ng mas mataas na octane, <b>"you may get little to no benefit"</b> sa karaniwang pagmamaneho. Ang dagdag na bayad ay posibleng sayang lang.</p>
-<p>Iba ang usapan sa <b>additives</b>. Halimbawa, sinasabi ng Caltex na ang Techron ay tumutulong panatilihing malinis ang mga piyesa ng makina. Claim ito ng kumpanya, at hindi pareho ang additive ng bawat brand.</p>
+<h2>What octane and RON mean</h2>
+<p>According to fueleconomy.gov, run by the US Department of Energy and EPA, the octane rating measures a fuel's ability to <b>resist "knocking" or "pinging"</b>. That happens when the air and fuel mixture ignites too early inside the engine.</p>
+<p>Why do some vehicles need a higher number? fueleconomy.gov explains that engines with a <b>higher compression ratio</b> have higher pressure in the cylinder, so they need higher-octane fuel to keep the mixture from igniting early.</p>
+<p>Philippine pumps show <b>RON (Research Octane Number)</b>. US pumps show a different scale (AKI), which gives a lower number for the same fuel. In the DOE's draft standard, regular RON 91 equals an AKI of 87.5. So "91" at a US pump is a higher grade than our RON 91. If you read advice from abroad, check whether it means RON.</p>
+
+<h2>What the DOE standard says</h2>
+<p>The DOE's draft <b>Philippine National Standard for gasoline (DPNS/DOE QS 008:2017)</b>, released for comment, has three grades with these <b>minimum</b> RON values:</p>
+<ul>
+<li><b>Regular:</b> RON 91 and up</li>
+<li><b>Premium:</b> RON 95 and up</li>
+<li><b>Premium Plus:</b> RON 97 and up</li>
+</ul>
+<p><b>DOE Department Circular DC2013-09-0021</b> sets the same three grades. According to a copy of its text, each grade has a color: green for regular, red for premium and blue for premium plus. We couldn't open the circular's PDF on the DOE website, so read the number on the pump rather than relying on the color.</p>
+<p>These are minimums, which is why some brands write "91+" or "95 or higher". RON 98 and RON 100 fall under Premium Plus because they are above 97.</p>
+<p>All grades share the same base standard. Since <b>January 1, 2016</b>, the gasoline sold is <b>Euro 4-PH</b>, with at most 50 ppm sulfur and <b>10% bioethanol (E10)</b>, according to the DOE. So RON 91 isn't "dirty" fuel. It just has a lower octane. (In 2026 the DOE allowed limited Euro II fuel for some older vehicles. The details are in the <a href="/guides/diesel-vs-diesel-plus/">diesel guide</a>, in Tagalog.)</p>
+
+<h2>Which grade your vehicle needs</h2>
+<p>The surest answer is in your <b>owner's manual</b>, or on the label inside the fuel door if there is one. For example, Mazda's online owner's manual for the CX-9 lists premium unleaded of RON 95 or higher, or regular unleaded of RON 90 or 92 or higher depending on the country. It also warns that fuel rated below the requirement can cause knocking and serious damage.</p>
+<ul>
+<li>If it says <b>"RON 91 or higher"</b>, RON 91 is enough.</li>
+<li>If it says <b>RON 95</b> is required, don't go below 95.</li>
+<li>If it says <b>"RON 95 recommended"</b> and allows lower, lower will work but performance may drop. Read the exact wording in your manual.</li>
+</ul>
+<p>fueleconomy.gov says fuel with lower octane than required can <b>make the engine run poorly</b> and, over time, <b>damage the engine and the emissions system</b>. It may also affect your warranty. Many newer vehicles can adjust spark timing to reduce knock, but power and fuel economy still suffer.</p>
+<p><b>Motorcycles and scooters:</b> the same applies. Honda says using regular gasoline in a motorcycle designed for high-octane fuel can harm the engine. Your owner's manual gives the minimum RON.</p>
+<p><b>No manual?</b> Look up the online owner's manual on the carmaker's official website, or ask the dealer with your vehicle's model and year.</p>
+
+<h2>Is premium or super premium worth it?</h2>
+<p>If your manual only asks for RON 91, usually not. fueleconomy.gov says that under normal driving conditions <b>"you may get little to no benefit"</b> from higher octane. It may help under severe duty, but that isn't most people's daily drive.</p>
+<p>If your manual <b>requires</b> RON 95 or more, the extra cost is worth it, because that's what the engine needs.</p>
+<p>Here's an example of the price gap, from the DOE's NCR price monitoring for the week of <b>December 8 to 14, 2026</b>, in Parañaque:</p>
+<table>
+<tr><th>Brand</th><th>RON 91</th><th>RON 95</th><th>RON 97 or 100</th></tr>
+<tr><td>Petron</td><td>₱68.00 to ₱68.60</td><td>₱69.00 to ₱69.60</td><td>₱79.00 to ₱79.60 (RON 100)</td></tr>
+<tr><td>Shell</td><td>₱70.40 to ₱72.90</td><td>₱75.80 to ₱78.30</td><td>₱81.40 to ₱82.50 (RON 97)</td></tr>
+</table>
+<p>At Shell in this example, the lowest RON 91 and RON 95 prices are about <b>₱5.40 a liter</b> apart. On a 40-liter fill-up, that's about <b>₱216</b> per full tank. Prices change every week, so <a href="/krudo/">check today's prices on Krudo</a>.</p>
+<p><b>Octane is not the same as additives.</b> Some brands say their gasoline contains cleaning additives. For example, Caltex says Techron, found in its Silver 91 and Platinum 95, helps keep the engine clean. Shell says its new V-Power cleans deposits from the engine. These are company claims we haven't tested, and they are separate from octane.</p>
+
+<h2>Can you mix 91 and 95?</h2>
+<p>We found no official DOE or brand page that answers this directly. This is our explanation, based on the standard above:</p>
+<ul>
+<li>The grades meet the same standard, so a mix is gasoline with an octane somewhere between the two.</li>
+<li>If your manual asks for <b>RON 91</b>, mixing is fine, because both are 91 or higher.</li>
+<li>If your manual asks for <b>RON 95</b>, adding 91 brings the tank below 95. Avoid it. If you had to fill up with a lower grade, go back to the right grade on your next fill-up, and have a mechanic check if you hear knocking or pinging.</li>
+</ul>
+
+<h2>What each brand calls its fuels</h2>
+<p>Every brand names its products differently. This is what we found on each company's <b>official website</b>, checked on December 17 and 18, 2026. Where the brand's site gives no number, we say so.</p>
+<table>
+<tr><th>Brand</th><th>Regular (91)</th><th>Premium (95)</th><th>Super premium (97 and up)</th></tr>
+<tr><td>Petron</td><td>Xtra Advance (91 RON)</td><td>XCS (95 RON)</td><td>Blaze 100 Euro 6 (100 RON)</td></tr>
+<tr><td>Shell</td><td>FuelSave Gasoline</td><td>V-Power Gasoline</td><td>V-Power Racing</td></tr>
+<tr><td>Caltex</td><td>Silver 91 with Techron</td><td>Platinum 95 with Techron</td><td>Not on the website</td></tr>
+<tr><td>Phoenix</td><td>Super Regular 91</td><td>Premium 95</td><td>Premium 98</td></tr>
+<tr><td>Seaoil</td><td>Extreme 91 (91+)</td><td>Extreme 95 (95 or higher)</td><td>Extreme 97 (97)</td></tr>
+<tr><td>Cleanfuel</td><td>Clean 91</td><td>Premium 95</td><td>Race 97</td></tr>
+<tr><td>PTT</td><td>Eco+ (main grade)</td><td>Power+ (premium grade)</td><td>Not on the website</td></tr>
+</table>
+<ul>
+<li><b>Shell:</b> its Philippine product page gives no RON. Shell calls FuelSave Gasoline "regular priced" and says V-Power Racing has "enhanced octane". The DOE's NCR price monitoring lists Shell under RON 91, 95 and 97.</li>
+<li><b>Caltex, Phoenix and Cleanfuel:</b> the number is in the product name, but they don't use the word RON.</li>
+<li><b>PTT:</b> only "main-grade" and "premium-grade", with no number.</li>
+<li><b>We couldn't yet confirm</b> Unioil, TotalEnergies, Flying V and Jetti from their official pages.</li>
+</ul>
+<p>At the pump, always read the <b>RON on the label</b>, or ask the attendant. Krudo also shows each brand's product name next to the price.</p>
+
+<h2>What about diesel?</h2>
+<p>Diesel is a different fuel, only for <b>diesel engines</b>. It is rated by <b>cetane</b>, not octane. The DOE's NCR price monitoring lists <b>Diesel</b> and <b>Diesel Plus</b> (premium diesel) separately. Examples of premium diesel, according to the companies: Petron Turbo Diesel (Petron says its cetane number is 60), Shell V-Power Diesel, Caltex Power Diesel with Techron D and PTT Ultra+ Diesel ("a high cetane level", according to PTT).</p>
+<p>Never put gasoline in a diesel engine or diesel in a gasoline engine. If it happens, <b>don't start the engine</b>, and tell the attendant right away or call a mechanic.</p>
+<p>For more, read <a href="/guides/diesel-vs-diesel-plus/">Diesel vs Diesel Plus</a> (in Tagalog).</p>
+
+<h2>Quick checklist</h2>
+<ol>
+<li>Read the manual or the fuel door label. Note whether it says "or higher", "recommended" or "required".</li>
+<li>Use the minimum RON it sets. Don't go below it.</li>
+<li>Don't pay for a higher grade your vehicle doesn't need.</li>
+<li>If you hear knocking or pinging even with the right RON, have a mechanic check it.</li>
+<li>Compare the same grade across stations. <a href="/krudo/">See Parañaque prices on Krudo</a>.</li>
+</ol>
+<p class="note">Based on the DOE's draft Philippine National Standard for gasoline, DOE circulars, fueleconomy.gov (US DOE and EPA), Mazda's online owner's manual, Honda, the DOE's NCR price monitoring and each brand's official product pages, as of December 18, 2026. Always follow your vehicle's manual and check the brand's official page.</p>
+'''),
+ body='''
+<h2>Ang maikling sagot</h2>
+<p>Ang numero sa gasolina (91, 95, 97, 100) ay ang <b>RON</b>, o octane rating. Hindi ito sukat ng lakas o linis ng gasolina. Sukat ito kung gaano katibay ang gasolina laban sa <b>maagang pagsabog sa loob ng makina</b>, na tinatawag na knock o ping. Ang tamang numero para sa iyo ay ang nakasulat sa <b>owner's manual</b>. Kapag lumampas ka pa roon, kadalasan dagdag-gastos lang.</p>
+<table>
+<tr><th>Grade</th><th>Tawag sa pamantayan ng DOE</th><th>Para kanino</th></tr>
+<tr><td><b>RON 91</b></td><td>Regular</td><td>Sasakyang "RON 91 or higher" ang nakasulat sa manual.</td></tr>
+<tr><td><b>RON 95</b></td><td>Premium</td><td>Sasakyang RON 95 ang itinakda ng manual, kadalasan makinang mataas ang compression.</td></tr>
+<tr><td><b>RON 97 pataas</b> (97, 98, 100)</td><td>Premium Plus (97 pataas)</td><td>Sasakyang 97 pataas ang hinihingi ng manual. Sa iba, maliit o walang pakinabang sa karaniwang takbo.</td></tr>
+<tr><td><b>Diesel at premium diesel</b></td><td>Hiwalay na fuel</td><td>Diesel engine lang. Hindi ito puwede sa makinang pang-gasolina.</td></tr>
+</table>
+
+<h2>Ano ang octane at RON</h2>
+<p>Ayon sa fueleconomy.gov ng US Department of Energy at EPA, ang octane rating ay sukat ng kakayahan ng gasolina na <b>labanan ang "knocking" o "pinging"</b>. Nangyayari ito kapag maagang sumabog ang halo ng hangin at gasolina sa loob ng makina.</p>
+<p>Bakit may sasakyang nangangailangan ng mas mataas na numero? Ayon din sa fueleconomy.gov, ang makinang may <b>mas mataas na compression ratio</b> ay mas mataas ang pressure sa loob ng cylinder, kaya kailangan nito ng gasolinang mas mataas ang octane para hindi maagang sumabog.</p>
+<p><b>RON (Research Octane Number)</b> ang nakasulat sa pump sa Pilipinas. Sa Amerika, ibang sukat ang nasa pump (AKI), at mas mababa ang numero nito para sa parehong gasolina. Sa draft na pamantayan ng DOE, ang regular na RON 91 ay katumbas ng AKI na 87.5. Kaya ang "91" sa pump sa Amerika ay mas mataas na grade kaysa sa RON 91 natin. Kung nagbabasa ka ng payo mula sa ibang bansa, tingnan kung RON ba ang tinutukoy.</p>
+
+<h2>Ano ang sinasabi ng pamantayan ng DOE</h2>
+<p>Sa draft na <b>Philippine National Standard para sa gasolina (DPNS/DOE QS 008:2017)</b> na inilabas ng DOE para sa komento, tatlo ang grade at ito ang <b>minimum</b> na RON:</p>
+<ul>
+<li><b>Regular:</b> RON 91 pataas</li>
+<li><b>Premium:</b> RON 95 pataas</li>
+<li><b>Premium Plus:</b> RON 97 pataas</li>
+</ul>
+<p>Ganito rin ang tatlong grade sa <b>DOE Department Circular DC2013-09-0021</b>. Ayon sa kopya ng teksto nito, may kulay ang bawat grade: berde ang regular, pula ang premium at asul ang premium plus. Hindi namin nabuksan ang PDF ng circular sa website ng DOE, kaya basahin pa rin ang nakasulat na numero sa pump at huwag umasa sa kulay lang.</p>
+<p>Minimum ang mga numerong ito. Kaya may brand na nagsusulat ng "91+" o "95 or higher". Ang RON 98 at RON 100 ay pasok sa Premium Plus dahil lampas sila sa 97.</p>
+<p>Pare-pareho rin ang batayan ng lahat ng grade. Mula <b>Enero 1, 2016</b>, <b>Euro 4-PH</b> na gasolina ang ibinebenta, may sulfur na hanggang 50 ppm lang, at may <b>10% bioethanol (E10)</b>, ayon sa DOE. Kaya hindi "maduming" gasolina ang RON 91. Mas mababa lang ang octane nito. (Noong 2026, pinayagan ng DOE ang limitadong Euro II fuel para sa ilang lumang sasakyan. Nasa <a href="/guides/diesel-vs-diesel-plus/">gabay sa diesel</a> ang detalye.)</p>
+
+<h2>Alin ang para sa sasakyan mo</h2>
+<p>Ang pinakatamang sagot ay nasa <b>owner's manual</b>, o sa label sa loob ng takip ng tangke kung mayroon. Halimbawa, sa online owner's manual ng Mazda CX-9, nakasaad ang premium unleaded na RON 95 pataas, o regular unleaded na RON 90 o 92 pataas depende sa bansa. Sinasabi rin doon na ang gasolinang mas mababa ang rating sa itinakda ay puwedeng magdulot ng knocking at malubhang sira.</p>
+<ul>
+<li>Kung <b>"RON 91 or higher"</b>, sapat na ang RON 91.</li>
+<li>Kung <b>"RON 95"</b> at sinasabing kailangan (required), huwag bumaba sa 95.</li>
+<li>Kung <b>"RON 95 recommended"</b> at may pahintulot sa mas mababa, puwede ang mas mababa pero maaaring humina ang takbo. Basahin ang eksaktong sinasabi ng manual mo.</li>
+</ul>
+<p>Ayon sa fueleconomy.gov, ang gasolinang mas mababa ang octane kaysa sa itinakda ay puwedeng <b>magpahina ng takbo ng makina</b>, at sa katagalan ay <b>makasira sa makina at sa emissions system</b>. Puwede rin itong makaapekto sa warranty. Marami sa mas bagong sasakyan ang kayang mag-adjust ng spark timing para bawasan ang knock, pero bababa pa rin ang lakas at ang tipid sa gasolina.</p>
+<p><b>Sa motorsiklo at scooter:</b> ganito rin. Ayon sa Honda, ang paggamit ng regular na gasolina sa motor na idinisenyo para sa high-octane ay puwedeng makasama sa makina. Nasa owner's manual ng motor mo ang minimum na RON.</p>
+<p><b>Kung wala ang manual:</b> tingnan ang online owner's manual sa opisyal na website ng gumawa ng sasakyan, o tanungin ang casa (dealer) gamit ang model at taon ng sasakyan mo.</p>
+
+<h2>Sulit ba ang premium o super premium?</h2>
+<p>Kung RON 91 lang ang hinihingi ng manual, kadalasan hindi. Ayon sa fueleconomy.gov, sa karaniwang pagmamaneho, <b>"you may get little to no benefit"</b> sa mas mataas na octane. Maaaring may tulong ito sa mabigat na gamit (severe duty), pero hindi iyon ang araw-araw na biyahe ng karamihan.</p>
+<p>Kung RON 95 o pataas ang <b>hinihingi</b> ng manual, sulit ang bayad, dahil iyon ang kailangan ng makina.</p>
+<p>Halimbawa ng agwat ng presyo, mula sa NCR price monitoring ng DOE para sa linggo ng <b>Disyembre 8 hanggang 14, 2026</b>, sa Parañaque:</p>
+<table>
+<tr><th>Brand</th><th>RON 91</th><th>RON 95</th><th>RON 97 o 100</th></tr>
+<tr><td>Petron</td><td>₱68.00 hanggang ₱68.60</td><td>₱69.00 hanggang ₱69.60</td><td>₱79.00 hanggang ₱79.60 (RON 100)</td></tr>
+<tr><td>Shell</td><td>₱70.40 hanggang ₱72.90</td><td>₱75.80 hanggang ₱78.30</td><td>₱81.40 hanggang ₱82.50 (RON 97)</td></tr>
+</table>
+<p>Sa Shell sa halimbawang ito, mga <b>₱5.40 kada litro</b> ang agwat ng pinakamababang presyo ng RON 91 at RON 95. Sa 40 litrong karga, mga <b>₱216</b> iyan bawat full tank. Nagbabago ang presyo bawat linggo, kaya <a href="/krudo/">tingnan sa Krudo ang presyo ngayon</a>.</p>
+<p><b>Iba ang octane sa additives.</b> May brand na nagsasabing may panlinis ang gasolina nila. Halimbawa, sinasabi ng Caltex na ang Techron, na nasa Silver 91 at Platinum 95 nila, ay tumutulong panatilihing malinis ang makina. Sinasabi naman ng Shell na ang bagong V-Power ay naglilinis ng deposits sa makina. Claims ito ng kumpanya na hindi namin nasubukan, at hiwalay ito sa octane.</p>
+
+<h2>Puwede bang maghalo ng 91 at 95?</h2>
+<p>Wala kaming nakitang opisyal na pahina ng DOE o ng brand na direktang sumasagot dito. Ito ang aming paliwanag batay sa pamantayan sa itaas:</p>
+<ul>
+<li>Pasado sa iisang pamantayan ang mga grade, kaya ang halo ay gasolinang ang octane ay nasa pagitan ng dalawa.</li>
+<li>Kung <b>RON 91</b> ang hinihingi ng manual, walang problema ang halo, dahil pareho silang 91 pataas.</li>
+<li>Kung <b>RON 95</b> ang hinihingi, bababa sa 95 ang tangke kapag hinaluan ng 91. Iwasan ito. Kung napilitan kang magkarga ng mas mababa, bumalik sa tamang grade sa susunod na karga, at ipa-check sa mekaniko kung may knock o ping.</li>
+</ul>
+
+<h2>Ano ang tawag ng bawat brand</h2>
+<p>Iba-iba ang pangalan ng produkto sa bawat brand. Ito ang nakita namin sa <b>opisyal na website</b> ng bawat kumpanya, sinuri noong Disyembre 17 at 18, 2026. Kung walang numero sa website ng brand, sinasabi namin.</p>
+<table>
+<tr><th>Brand</th><th>Regular (91)</th><th>Premium (95)</th><th>Super premium (97 pataas)</th></tr>
+<tr><td>Petron</td><td>Xtra Advance (91 RON)</td><td>XCS (95 RON)</td><td>Blaze 100 Euro 6 (100 RON)</td></tr>
+<tr><td>Shell</td><td>FuelSave Gasoline</td><td>V-Power Gasoline</td><td>V-Power Racing</td></tr>
+<tr><td>Caltex</td><td>Silver 91 with Techron</td><td>Platinum 95 with Techron</td><td>Wala sa website</td></tr>
+<tr><td>Phoenix</td><td>Super Regular 91</td><td>Premium 95</td><td>Premium 98</td></tr>
+<tr><td>Seaoil</td><td>Extreme 91 (91+)</td><td>Extreme 95 (95 pataas)</td><td>Extreme 97 (97)</td></tr>
+<tr><td>Cleanfuel</td><td>Clean 91</td><td>Premium 95</td><td>Race 97</td></tr>
+<tr><td>PTT</td><td>Eco+ (main grade)</td><td>Power+ (premium grade)</td><td>Wala sa website</td></tr>
+</table>
+<ul>
+<li><b>Shell:</b> walang RON na nakasulat sa product page nila sa Pilipinas. Ang FuelSave Gasoline ay "regular priced" at ang V-Power Racing ay may "enhanced octane", ayon sa Shell. Sa NCR price monitoring ng DOE, nakalista ang Shell sa RON 91, 95 at 97.</li>
+<li><b>Caltex, Phoenix at Cleanfuel:</b> nasa pangalan ng produkto ang numero, pero hindi nila isinulat ang salitang RON.</li>
+<li><b>PTT:</b> "main-grade" at "premium-grade" lang ang nakasulat, walang numero.</li>
+<li><b>Hindi pa namin makumpirma</b> ang Unioil, TotalEnergies, Flying V at Jetti mula sa opisyal na pahina nila.</li>
+</ul>
+<p>Sa pump, laging basahin ang <b>RON na nakasulat sa label</b>, o tanungin ang attendant. Sa Krudo, ipinapakita rin ang pangalan ng produkto ng bawat brand sa tabi ng presyo.</p>
+
+<h2>Paano naman ang diesel</h2>
+<p>Hiwalay na fuel ang diesel at para lang sa <b>diesel engine</b>. Hindi octane ang sukat dito kundi <b>cetane</b>. Sa NCR price monitoring ng DOE, magkahiwalay ang <b>Diesel</b> at <b>Diesel Plus</b> (premium diesel). Halimbawa ng premium diesel, ayon sa mga kumpanya: Petron Turbo Diesel (sinasabi ng Petron na 60 ang cetane number nito), Shell V-Power Diesel, Caltex Power Diesel with Techron D at PTT Ultra+ Diesel ("high cetane level", ayon sa PTT).</p>
+<p>Huwag kailanman maglagay ng gasolina sa diesel engine o diesel sa makinang pang-gasolina. Kung nagkamali ng karga, <b>huwag nang i-start ang makina</b>, at sabihan agad ang attendant o tumawag ng mekaniko.</p>
+<p>Para sa detalye, basahin ang <a href="/guides/diesel-vs-diesel-plus/">Diesel vs Diesel Plus</a>.</p>
 
 <h2>Mabilis na checklist</h2>
 <ol>
-<li>Basahin ang manual o label ng tangke.</li>
+<li>Basahin ang manual o label ng tangke. Alamin kung "or higher", "recommended" o "required".</li>
 <li>Gamitin ang minimum na RON na itinakda. Huwag bumaba dito.</li>
+<li>Huwag magbayad para sa mas mataas na grade kung hindi ito kailangan ng sasakyan mo.</li>
 <li>Kung may knock o ping kahit tama ang RON, ipa-check sa mekaniko.</li>
 <li>Ikumpara ang presyo ng parehong grade sa iba't ibang station. <a href="/krudo/">Tingnan sa Krudo ang presyo sa Parañaque</a>.</li>
-<li>Para sa diesel, basahin ang <a href="/guides/diesel-vs-diesel-plus/">Diesel vs Diesel Plus</a>.</li>
 </ol>
-<p class="note">Batay sa fueleconomy.gov (US DOE at EPA), sa online owner's manual ng Mazda, sa fuel quality standards ng DOE at sa opisyal na product pages ng Petron at Caltex, as of December 2026. Laging sundin ang manual ng sasakyan mo at tingnan ang opisyal na pahina ng brand.</p>
+<p class="note">Batay sa draft na Philippine National Standard ng DOE para sa gasolina, sa DOE circulars, sa fueleconomy.gov (US DOE at EPA), sa online owner's manual ng Mazda, sa Honda, sa NCR price monitoring ng DOE at sa opisyal na product pages ng bawat brand, as of December 18, 2026. Laging sundin ang manual ng sasakyan mo at tingnan ang opisyal na pahina ng brand.</p>
 ''',
  sources=[
+  ('DOE, Draft Philippine National Standard DPNS/DOE QS 008:2017, E-Gasoline fuel specification (minimum RON by grade)', 'https://legacy.doe.gov.ph/sites/default/files/pdf/announcements/dpns_doe_qs_e10_2017_for_general_circulation.pdf'),
+  ('DOE, Department Circular DC2013-09-0021, Implementing New Standard Specifications for Gasoline', 'https://legacy.doe.gov.ph/node/520'),
+  ('Legaldex, text of DOE Department Circular DC2013-09-0021 (grades and color codes)', 'https://legaldex.com/laws/implementing-new-standard-specifications-for-gasoline'),
+  ('DOE, Philippine National Standards for fuel quality (summary, about 2019)', 'https://legacy.doe.gov.ph/sites/default/files/pdf/downstream_oil/fuel-quality-standards-pns.pdf'),
+  ('DOE, Department Circular on Euro 4 fuels from January 1, 2016', 'https://legacy.doe.gov.ph/sites/default/files/pdf/consumer_connect/2016-dc2014-06-0004.pdf'),
+  ('DOE OIMB, NCR price monitoring, week of December 8 to 14, 2026', 'https://d24qbtp4vooyzi.cloudfront.net/api/media/file/NCR%20LF%20Price%20Monitoring%208-14%20December%202026.pdf?prefix=dev%2Fmedia'),
   ('fueleconomy.gov (US DOE and EPA), Selecting the right octane fuel', 'https://www.fueleconomy.gov/feg/octane.shtml'),
   ('Mazda CX-9 online owner\'s manual, fuel requirements', 'https://owners-manual.mazda.com/gen/en/cx-9/cx-9_8hu7ee19k/contents/04040101.html'),
-  ('DOE, Philippine National Standards for fuel quality (summary, about 2019)', 'https://legacy.doe.gov.ph/sites/default/files/pdf/downstream_oil/fuel-quality-standards-pns.pdf'),
-  ('Petron, automotive fuels product page, checked December 16, 2026', 'https://www.petron.com/product_category/automotive-fuels'),
-  ('Caltex Philippines, gasoline with Techron product page', 'https://www.caltex.com/ph/products/fuels/gasoline-with-techron.html'),
-  ('DOE OIMB, NCR price monitoring, week of December 8 to 14, 2026 (list of grades)', 'https://d24qbtp4vooyzi.cloudfront.net/api/media/file/NCR%20LF%20Price%20Monitoring%208-14%20December%202026.pdf?prefix=dev%2Fmedia'),
+  ('Honda Motor Co., Motorcycle aftersales article on gasoline and octane (August 2025)', 'https://global.honda/en/motorcycle-aftersales/plusone/202508.html'),
+  ('Petron, automotive fuels product page, checked December 18, 2026', 'https://www.petron.com/product_category/automotive-fuels'),
+  ('Pilipinas Shell, retail products page, checked December 18, 2026', 'https://pilipinas.shell.com.ph/about-us/retail-products.html'),
+  ('Shell Philippines, new Shell V-Power media release (2023)', 'https://www.shell.com.ph/about-us/media/media-releases/2023-media-releases/shell-launches-best-ever-shell-v-power-fuel-yet-restores-engine-to-like-new.html'),
+  ('Caltex Philippines, gasoline with Techron product page, checked December 18, 2026', 'https://www.caltex.com/ph/products/fuels/gasoline-with-techron.html'),
+  ('Caltex Philippines, fuels product page', 'https://www.caltex.com/ph/products/fuels'),
+  ('Phoenix Fuels, fuel products page, checked December 18, 2026', 'https://www.phoenixfuels.ph/fuel-products/'),
+  ('Seaoil, Extreme 91 product page', 'https://www.seaoil.com.ph/seaoil-fuels/extreme-91'),
+  ('Seaoil, Extreme 95 product page', 'https://www.seaoil.com.ph/seaoil-fuels/extreme-95'),
+  ('Seaoil, Extreme 97 product page', 'https://www.seaoil.com.ph/seaoil-fuels/extreme-97'),
+  ('Cleanfuel, products page, checked December 18, 2026', 'https://www.cleanfuel.ph/products/'),
+  ('PTT Philippines, fuels page, checked December 18, 2026', 'https://www.pttphilippines.com/fuels'),
  ]),
 
 # ---------------------------------------------------------------- 5. Diesel vs Diesel Plus

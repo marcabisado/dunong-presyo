@@ -36,9 +36,19 @@ def dfam_for(path):
     return DFAM.replace('page=https%3A%2F%2Fpresyo.dunong.org%2F', 'page=' + html.escape(SITE + path).replace(':', '%3A').replace('/', '%2F'))
 
 
-def guide_cards(limit=None):
+def gas_url(g, lang='tl'):
+    """A gas guide's address; only guides with an 'en' part have an English page."""
+    if lang == 'en' and g.get('en'): return '/en/guides/%s/' % g['en']['slug']
+    return '/guides/%s/' % g['slug']
+
+
+def gas_text(g, key, lang='tl'):
+    return g['en'][key] if lang == 'en' and g.get('en') else g[key]
+
+
+def guide_cards(limit=None, lang='tl'):
     gs = GUIDES[:limit] if limit else GUIDES
-    return '<div class="ggrid">' + ''.join('<a href="/guides/%s/"><b>%s %s</b><span>%s</span></a>' % (g['slug'], g['icon'], esc(g['title']), esc(g['desc'])) for g in gs) + '</div>'
+    return '<div class="ggrid">' + ''.join('<a href="%s"><b>%s %s</b><span>%s</span></a>' % (gas_url(g, lang), g['icon'], esc(gas_text(g, 'title', lang)), esc(gas_text(g, 'desc', lang))) for g in gs) + '</div>'
 
 
 def tg_url(g, lang):
@@ -58,8 +68,8 @@ def grouped_cards(lang, gas=True):
         h.append(''.join('<a href="%s"><b>%s %s</b><span>%s</span></a>' % (tg_url(g, lang), g['icon'], esc(g[lang]['title']), esc(g[lang]['desc'])) for g in gs))
         h.append('</div>')
     if gas:
-        h.append('<h3 class="gh">⛽ %s</h3>' % ('Gas at Krudo' if lang == 'tl' else 'Gas and Krudo (in Tagalog)'))
-        h.append(guide_cards())
+        h.append('<h3 class="gh">⛽ %s</h3>' % ('Gas at Krudo' if lang == 'tl' else 'Gas and Krudo (mostly in Tagalog)'))
+        h.append(guide_cards(lang=lang))
     return ''.join(h)
 
 
@@ -161,54 +171,70 @@ def toc(body):
     return out, body.replace('<h3>', '<h3 class="sh">')
 
 
-def guide_page(g):
-    path = '/guides/%s/' % g['slug']
-    tocs, body = toc(g['body'])
+def guide_page(g, lang='tl'):
+    """A gas guide page. Guides with an 'en' part also get an English page, linked both ways with hreflang and a language switch."""
+    tl = lang == 'tl'
+    L = g if tl else dict(g['en'], icon=g['icon'], updated=g['updated'])
+    two = bool(g.get('en'))
+    path = gas_url(g, lang)
+    W = (lambda a, b: a if tl else b)
+    tocs, body = toc(L['body'])
     body = body.replace('<!--TREND-->', trend_block())
-    ld = {"@context": "https://schema.org", "@type": "Article", "headline": g['h1'], "description": g['desc'], "url": SITE + path, "inLanguage": "fil",
+    ld = {"@context": "https://schema.org", "@type": "Article", "headline": L['h1'], "description": L['desc'], "url": SITE + path, "inLanguage": "fil" if tl else "en",
           "dateModified": g['updated'], "author": {"@type": "Organization", "name": "Dunong", "url": "https://dunong.org"},
           "publisher": {"@type": "Organization", "name": "Dunong", "url": "https://dunong.org"}, "image": SITE + "/assets/og.png"}
     srcs = ''.join('<li><a href="%s" target="_blank" rel="noopener">%s</a></li>' % (esc(u), esc(n)) for n, u in g.get('sources', []))
-    more = ''.join('<a href="/guides/%s/"><b>%s</b><br><span class="muted">%s</span></a>' % (x['slug'], esc(x['title']), esc(x['desc'])) for x in GUIDES if x['slug'] != g['slug'])
+    others = [x for x in GUIDES if x['slug'] != g['slug']]
+    if not tl:  # English guides first, then the Tagalog ones (marked)
+        others = [x for x in others if x.get('en')] + [x for x in others if not x.get('en')]
+    more = ''.join('<a href="%s"><b>%s</b>%s<br><span class="muted">%s</span></a>' % (gas_url(x, lang), esc(gas_text(x, 'title', lang)), '' if tl or x.get('en') else ' <span class="muted">(Tagalog)</span>', esc(gas_text(x, 'desc', lang))) for x in others)
     updated = g['updated']
     if '<!--TREND-->' in g['body']:
         t = load_trend()
         if t.get('weeks'):
             updated = max(updated, t['weeks'][-1]['week'])
+    alt = lsw = lsw_js = ''
+    LSW_CSS = '.lsw a{text-decoration:none;display:inline-flex;align-items:center}'
+    if two:
+        tu, eu = gas_url(g, 'tl'), gas_url(g, 'en')
+        alt = f'<link rel="alternate" hreflang="fil" href="{SITE}{tu}"><link rel="alternate" hreflang="en" href="{SITE}{eu}">\n{LANG_REDIRECT}'
+        pt, pe = ('true', 'false') if tl else ('false', 'true')
+        lsw = f' <div class="lsw" role="group" aria-label="Wika / Language"><a class="lgb" href="{tu}" hreflang="fil" lang="fil" data-l="tl" aria-pressed="{pt}">Tagalog</a><a class="lgb" href="{eu}" hreflang="en" lang="en" data-l="en" aria-pressed="{pe}">English</a></div>\n'
+        lsw_js = "<script>document.querySelectorAll('.lsw a').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('presyo.lang',a.getAttribute('data-l'))}catch(e){}})})</script>\n"
     return f'''<!DOCTYPE html>
 <!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
-<html lang="fil">
+<html lang="{'fil' if tl else 'en'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(g['title'])} · Dunong Presyo</title>
-<meta name="description" content="{esc(g['desc'])}">
+<title>{esc(L['title'])} · Dunong Presyo</title>
+<meta name="description" content="{esc(L['desc'])}">
 <link rel="canonical" href="{SITE}{path}">
-<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
-<meta property="og:type" content="article"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(g['h1'])}"><meta property="og:description" content="{esc(g['desc'])}"><meta property="og:url" content="{SITE}{path}"><meta property="og:image" content="{SITE}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
+{alt}<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(L['h1'])}"><meta property="og:description" content="{esc(L['desc'])}"><meta property="og:url" content="{SITE}{path}"><meta property="og:image" content="{SITE}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 {HEAD_FONTS}
-<style>{GUIDE_CSS}</style>
+<style>{GUIDE_CSS}{LSW_CSS if two else ''}</style>
 {BEACON}
 </head>
 <body>
 {DBAR}
 <header class="hero"><div class="hero-in">
- <div class="nav"><a href="/guides/">‹ Mga gabay</a><span><a href="/krudo/">Krudo: presyo ng gas ngayon</a> · <a class="made" href="https://dunong.org" target="_blank" rel="noopener">Made by Dunong</a></span></div>
+{lsw} <div class="nav"><a href="{W('/guides/', '/en/guides/')}">‹ {W('Mga gabay', 'Guides')}</a><span><a href="/krudo/">{W('Krudo: presyo ng gas ngayon', 'Krudo: gas prices today')}</a> · <a class="made" href="https://dunong.org" target="_blank" rel="noopener">Made by Dunong</a></span></div>
  <small>Dunong Presyo · {g['icon']}</small>
- <h1>{esc(g['h1'])}</h1>
- <p>{esc(g['lead'])}</p>
+ <h1>{esc(L['h1'])}</h1>
+ <p>{esc(L['lead'])}</p>
 </div></header>
 <main><article class="art">
-<nav class="toc"><b>Nilalaman</b>{''.join(tocs)}</nav>
+<nav class="toc"><b>{W('Nilalaman', 'Contents')}</b>{''.join(tocs)}</nav>
 {body}
-<h2 class="sh">Pinagkunan</h2>
+<h2 class="sh">{W('Pinagkunan', 'Sources')}</h2>
 <ul class="srcs">{srcs}</ul>
-<div class="cta"><p>Tingnan sa Krudo kung saan pinakamura ang gas ngayon, at i-report ang presyo na nakita mo para makatulong sa kapwa driver.</p><a class="btn" href="/krudo/">Buksan ang Krudo ›</a></div>
-<div class="more"><h2 class="sh">Iba pang gabay</h2>{more}</div>
-<p class="tiny" style="margin-top:24px">Na-update: {updated} · Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a> · <a href="/pangako/">Pangako</a></p>
+<div class="cta"><p>{W('Tingnan sa Krudo kung saan pinakamura ang gas ngayon, at i-report ang presyo na nakita mo para makatulong sa kapwa driver.', 'See on Krudo where gas is cheapest today, and report the price you saw to help other drivers.')}</p><a class="btn" href="/krudo/">{W('Buksan ang Krudo ›', 'Open Krudo ›')}</a></div>
+<div class="more"><h2 class="sh">{W('Iba pang gabay', 'More guides')}</h2>{more}</div>
+<p class="tiny" style="margin-top:24px">{W('Na-update', 'Updated')}: {updated} · Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a> · <a href="/pangako/">{W('Pangako', 'Our promise')}</a></p>
 </article></main>
-{dfam_for(path)}
+{lsw_js}{dfam_for(path)}
 </body>
 </html>
 '''
@@ -393,6 +419,9 @@ def main():
     for g in GUIDES:
         write('/guides/%s/index.html' % g['slug'], guide_page(g))
         urls.append(('/guides/%s/' % g['slug'], today if '<!--TREND-->' in g['body'] else g['updated']))
+        if g.get('en'):
+            write(gas_url(g, 'en') + 'index.html', guide_page(g, 'en'))
+            urls.append((gas_url(g, 'en'), g['updated']))
     if os.path.isdir(gdir):
         for d in os.listdir(gdir):
             if os.path.isdir(os.path.join(gdir, d)) and d not in keep and d not in {g['tl']['slug'] for g in TGUIDES}:
