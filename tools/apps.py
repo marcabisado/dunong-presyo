@@ -136,6 +136,112 @@ APPS.append(dict(
  ],
  script='/assets/papeles.js'))
 
+# ---------------------------------------------------------------- Commute Mo
+CM_CSS = '''.cm .cm-ft{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.cm-swap{min-height:48px;width:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.cm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px}
+@media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-swap{justify-self:start}}
+.cm{--walk:#8a8f99;--jeep:#c0392b;--tri:#d26a00;--bus:#1d5aa6;--uv:#0f7f7f;--p2p:#5b4bb7;--prov:#8a5a14;--l1:#2a8a45;--l2:#7b3fa0;--m3:#b88a00}
+.cm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.cm-tabs button{flex:1 1 150px;text-align:left;line-height:1.25;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.cm-tabs button[aria-selected=true]{background:var(--acd);border-color:var(--acd);color:var(--bg)}
+.cm-tabs small{display:block;font-weight:400;font-size:13.5px}
+.cm-total{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline;padding-bottom:10px;border-bottom:2px solid var(--line);margin-bottom:8px}
+.cm-total .big{font-size:clamp(34px,6vw,46px);font-weight:800;line-height:1.1}.cm-total span{color:var(--soft)}
+.cm-traffic{display:grid;gap:6px;margin:6px 0 10px}
+.cm-tr{display:grid;grid-template-columns:9.5em 6em minmax(0,1fr);align-items:center;gap:10px;font-size:15px;color:var(--soft)}
+.cm-tr i{display:block;height:10px;border-radius:5px;background:var(--line)}
+.cm-tr.on{color:var(--ink);font-weight:600}.cm-tr.on i{background:var(--acd)}
+@media(max-width:480px){.cm-tr{grid-template-columns:8.5em 5.5em minmax(0,1fr);font-size:14px}}
+ol.cm-legs{list-style:none;margin:0;padding:0}
+.cm-leg{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}
+.cm-rail{position:relative;display:flex;justify-content:center}
+.cm-rail::before{content:"";position:absolute;top:6px;bottom:-18px;width:7px;border-radius:4px;background:var(--c)}
+.cm-leg.walk .cm-rail::before{background:repeating-linear-gradient(var(--c) 0 6px,transparent 6px 11px);width:4px}
+.cm-rail i{position:relative;width:19px;height:19px;border-radius:50%;background:var(--card);border:4px solid var(--c);margin-top:2px}
+.cm-leg:last-child .cm-rail::before{display:none}
+.cm-mode{display:inline-block;background:var(--c);color:#fff;font-weight:700;font-size:13px;padding:1px 8px;border-radius:6px;margin-right:6px}
+.cm-leg h3{margin:0;font-size:16.5px;line-height:1.3;display:inline}
+.cm-leg p{margin:4px 0 0;color:var(--soft);font-size:15px}
+.cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
+.cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
+.cm-tag.ok{border-color:var(--green);color:var(--green)}
+.cm-end{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding-top:4px;font-weight:700}
+.cm-end i{width:19px;height:19px;border-radius:4px;background:var(--ink);margin:3px auto 0}
+.cm-empty{padding:22px;border:2px dashed var(--line);border-radius:12px}
+.cm-scroll{overflow-x:auto}table.cm-rules th{width:auto}ul.cm-notes{margin:8px 0 0;padding-left:1.2em}ul.cm-notes li{margin:5px 0}
+'''
+
+APPS.append(dict(
+ slug='commute', icon='🚌', topic='commute', css=CM_CSS,
+ title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
+ desc=('Ilagay kung saan ka galing at saan pupunta. Ipapakita ng Commute Mo ang ruta sa jeep, bus, P2P, provincial bus, LRT at MRT, ang pamasahe sa bawat sakay, at ang oras ng biyahe sa light, moderate at heavy traffic.',
+       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
+ h1=('Commute Mo', 'Commute Mo'),
+ lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
+       'Where are you coming from, and where are you going? See the fastest and cheapest way to commute, the total fare, and how long the trip takes depending on traffic.'),
+ main='''
+<section class="card tool cm" aria-labelledby="h-cm">
+ <h2 class="sh" id="h-cm">''' + T('Saan ka pupunta?', 'Where are you going?') + '''</h2>
+ <form id="c-form" autocomplete="off">
+  <div class="cm-ft">
+   <label class="f"><span>''' + T('Mula sa', 'From') + '''</span><input class="in" id="c-from" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
+   <button type="button" class="cm-swap" id="c-swap" aria-label="Pagpalitin ang mula at papunta" data-en-al="Swap from and to">⇄</button>
+   <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
+  </div>
+  <div class="cm-opts">
+   <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
+   <label class="f"><span>''' + T('Uri ng jeep', 'Jeepney type') + '''</span><select class="in" id="c-jeep"><option value="trad" data-en="Traditional jeep">Tradisyonal na jeep</option><option value="mod" data-en="Modern jeep">Modern jeep</option></select></label>
+   <label class="f"><span>''' + T('Tiket sa tren', 'Train ticket') + '''</span><select class="in" id="c-ticket"><option value="beep" data-en="Beep card">Beep card</option><option value="sjt" data-en="Single journey ticket">Single journey ticket</option></select></label>
+   <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (time of day)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
+  </div>
+  <p class="row"><button type="submit" class="btn" id="c-go">''' + T('Hanapin ang ruta', 'Find a route') + '''</button></p>
+  <datalist id="c-places"></datalist>
+ </form>
+</section>
+
+<section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">
+ <h2 class="sh" id="h-cm-r">''' + T('Ruta at pamasahe', 'Route and fare') + '''</h2>
+ <div class="cm-tabs" id="c-tabs" role="tablist"></div>
+ <div id="c-out"><div class="cm-empty" id="c-loading">''' + T('Nilo-load ang mga ruta ng jeep at bus…', 'Loading jeepney and bus routes…') + '''</div></div>
+</section>
+
+<section class="card tool cm" aria-labelledby="h-cm-f">
+ <h2 class="sh" id="h-cm-f">''' + T('Pamasaheng ginamit', 'Fares used') + '''</h2>
+ <div class="cm-scroll"><table class="kv cm-rules"><thead><tr><th>''' + T('Sakay', 'Ride') + '''</th><th>''' + T('Pamasahe', 'Fare rule') + '''</th><th>''' + T('Status', 'Status') + '''</th></tr></thead><tbody id="c-rules"></tbody></table></div>
+ <p class="tiny">''' + T('Discount: 20% sa jeep, bus, UV Express, P2P, provincial bus at tricycle para sa estudyante, senior at PWD. Sa LRT-1, 50%. Ang MRT-3 at LRT-2 ay 50% off na para sa lahat mula March 23, 2026, at hindi namin ipinagpapalagay na nagpapatong ang discount.', 'Discounts: 20% off jeep, bus, UV Express, P2P, provincial bus and tricycle for students, seniors and PWDs. On LRT-1 they get 50% off. MRT-3 and LRT-2 have been 50% off for everyone since March 23, 2026, and we assume the discounts don\'t stack.', 'span') + '''</p>
+</section>
+
+<div class="call"><span class="i">ℹ️</span><div>''' + T(
+ '<b>Ano ang kaya at hindi kaya ng Commute Mo</b><ul class="cm-notes">'
+ '<li>Unang ginagamit ang kasalukuyang ruta mula sa OpenStreetMap (na-download Disyembre 20, 2026): 371 jeep, 153 city bus (kasama ang libreng Q City Bus at Pasig Bus), 26 UV Express, 58 P2P at 251 provincial bus. Hindi pa kumpleto ang OpenStreetMap.</li>'
+ '<li>Kung wala pa sa OpenStreetMap, ginagamit ang 1,522 ruta ng jeep mula sa 2015 route list ng gobyerno (DOTC/LTFRB GTFS). May marka ang mga ito, at baka nagbago na. Tingnan palagi ang signboard.</li>'
+ '<li>Ang P2P at provincial bus ay sumasakay lang sa terminal at itinakdang hintuan. Puwedeng hanapin ang terminal sa pangalan.</li>'
+ '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi.</li>'
+ '<li>Tren: LRT-1 (hanggang Dr. Santos), LRT-2 (hanggang Antipolo) at MRT-3, ang mga linyang tumatakbo sa Metro Manila ngayong Disyembre 2026. Hindi pa bukas ang MRT-7, NSCR at Metro Manila Subway, at suspendido ang PNR sa Metro Manila.</li>'
+ '<li>Lalabas lang ang tricycle sa una o huling bahagi kung walang hintuan na malalakad. Tantiya lang ang pamasahe nito.</li>'
+ '<li>Hindi ito app ng DOTr o LTFRB. Laging sundin ang pamasaheng nakapaskil sa sasakyan.</li></ul>',
+ '<b>What Commute Mo can and can\'t do</b><ul class="cm-notes">'
+ '<li>Current routes from OpenStreetMap (downloaded December 20, 2026) come first: 371 jeepney, 153 city bus (including the free Q City Bus and Pasig Bus), 26 UV Express, 58 P2P and 251 provincial bus routes. OpenStreetMap doesn\'t have every route yet.</li>'
+ '<li>Where OpenStreetMap has no route yet, the app falls back on 1,522 jeepney routes from the government\'s 2015 route list (DOTC/LTFRB GTFS). Those are marked, and some may have changed. Always check the signboard.</li>'
+ '<li>P2P and provincial buses only pick up at terminals and set stops. You can search for a terminal by name.</li>'
+ '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night.</li>'
+ '<li>Trains: LRT-1 (to Dr. Santos), LRT-2 (to Antipolo) and MRT-3, the lines running in Metro Manila as of December 2026. MRT-7, NSCR and the Metro Manila Subway aren\'t open yet, and PNR\'s Metro Manila trains are suspended.</li>'
+ '<li>Tricycles appear only for the first or last stretch when no stop is within walking distance. Their fare is a guess.</li>'
+ '<li>This is not a DOTr or LTFRB app. The fare posted in the vehicle always prevails.</li></ul>', 'div') + '''</div></div>
+<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) at DOTC (2015 GTFS, ayon sa Sakay.ph). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) and DOTC (2015 GTFS, as kept by Sakay.ph). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
+''',
+ sources=[
+  ('SunStar, LTFRB sets new PUV rates effective Sept 28, 2026', 'https://www.sunstar.com.ph/manila/ltfrb-sets-new-puv-rates-effective-sept-28'),
+  ('Philstar, DOTr lifts suspension of PUV fare hike (Sept 2026)', 'https://philstar.com/headlines/2026/09/26/2558947/dotr-lifts-suspension-puv-fare-hike'),
+  ('Manila Bulletin, MRT-3 and LRT-2 50% fare discount starting March 23, 2026', 'https://mb.com.ph/2026/03/19/mrt-3-lrt-2-to-implement-50-fare-discount-starting-march-23'),
+  ('LRTA, tickets and fares', 'https://www.lrta.gov.ph/tickets-and-fares/'),
+  ('Philstar, DOTr approves LRT-1 fare increase (Feb 2025)', 'https://www.philstar.com/nation/2025/02/19/2422547/dotr-approves-lrt-1-fare-increase'),
+  ('OpenStreetMap, routes in the Philippines (ODbL)', 'https://www.openstreetmap.org/copyright'),
+  ('Sakay.ph, DOTC 2015 GTFS', 'https://github.com/sakayph/gtfs'),
+ ],
+ script='/assets/commute.js'))
+
 APP_CSS = """
 .tool{margin:22px 0}.tool h2.sh{margin-top:0}
 .out{margin-top:16px}.out .big{font-size:20px;line-height:1.35;margin:0 0 10px}
@@ -162,6 +268,7 @@ def render(app, ctx, topic_guides):
     en_g = ''.join('<a href="%s"><b>%s</b><span>%s</span></a>' % (u, esc(t), esc(d)) for l, u, t, d in topic_guides if l == 'en')
     srcs = ''.join('<li><a href="%s" target="_blank" rel="noopener">%s</a></li>' % (esc(u), esc(n)) for n, u in app['sources'])
     title, desc, h1, lead = app['title'], app['desc'], app['h1'], app['lead']
+    guides = ('<h2 class="sh">%s</h2>\n<div class="gl" data-ab="tl">%s</div>\n<div class="gl" data-ab="en" lang="en">%s</div>' % (T('Mga gabay', 'Guides'), tl_g, en_g)) if (tl_g or en_g) else ''
     return f'''<!DOCTYPE html>
 <!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
 <html lang="fil">
@@ -177,7 +284,7 @@ def render(app, ctx, topic_guides):
 <meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"{esc(h1[0])}","url":"{ctx['SITE']}{path}","applicationCategory":"FinanceApplication","operatingSystem":"Any","inLanguage":["fil","en"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"PHP"}},"publisher":{{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}}}</script>
 {ctx['HEAD_FONTS']}
-<style>{APP_CSS}</style>
+<style>{APP_CSS}{app.get('css', '')}</style>
 {ctx['BEACON']}
 </head>
 <body>
@@ -190,14 +297,12 @@ def render(app, ctx, topic_guides):
 </div></header>
 <main class="wrap">
 {app['main']}
-<h2 class="sh">{T('Mga gabay', 'Guides')}</h2>
-<div class="gl" data-ab="tl">{tl_g}</div>
-<div class="gl" data-ab="en" lang="en">{en_g}</div>
+{guides}
 <h2 class="sh">{T('Pinagkunan', 'Sources')}</h2>
 <ul class="srcs">{srcs}</ul>
 <p class="tiny">{T('Hindi ito legal o financial advice. Impormasyon ito mula sa opisyal na pinagkunan, as of ' + CHECKED + '.', 'This is not legal or financial advice. It is information from official sources, as of ' + CHECKED_EN + '.')}</p>
 </main>
-<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
+<footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/commute/">Commute Mo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {ctx['dfam_for'](path)}
 <script src="/assets/presyo.js"></script>
 <script src="{app['script']}"></script>
