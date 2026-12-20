@@ -137,7 +137,21 @@ APPS.append(dict(
  script='/assets/papeles.js'))
 
 # ---------------------------------------------------------------- Commute Mo
-CM_CSS = '''.cm-map{height:360px;border-radius:14px;border:1.5px solid var(--line);margin-top:6px;z-index:0}
+CM_CSS = '''.cm-via{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-trip{border:1.5px solid var(--line);border-radius:14px;margin:0 0 10px;background:var(--card)}
+.cm-trip[open]{border-color:var(--acd);box-shadow:0 0 0 1px var(--acd)}
+.cm-trip>summary{list-style:none;cursor:pointer;padding:12px 14px;position:relative}
+.cm-trip>summary::-webkit-details-marker{display:none}
+.cm-trip>summary::after{content:"▾";position:absolute;right:14px;top:12px;font-size:18px;color:var(--soft);transition:transform .15s}
+.cm-trip[open]>summary::after{transform:rotate(180deg)}
+.cm-sum{display:grid;gap:6px;padding-right:22px}.cm-sum-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cm-sum-t:empty{display:none}
+.cm-alt{font-weight:600;font-size:14px;color:var(--soft)}
+.cm-badge{font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--band);color:var(--acd)}.cm-badge.fast{background:var(--acd);color:var(--bg)}.cm-badge.cheap{background:var(--greenbg);color:var(--green)}
+.cm-sum-n{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}.cm-sum-n b{font-size:22px;font-weight:800}.cm-sum-n span{color:var(--soft)}
+.cm-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.cm-chips .cm-mode{margin:0}.cm-arr{color:var(--soft);font-weight:700}
+.cm-body{padding:0 14px 12px;border-top:1px solid var(--line)}.cm-sub{margin:10px 0 4px;color:var(--soft);font-size:15px}
+.cm-fare small{display:block;font-weight:600;font-size:13.5px;color:var(--soft)}
+.cm-map{height:360px;border-radius:14px;border:1.5px solid var(--line);margin-top:6px;z-index:0}
 @media(max-width:600px){.cm-map{height:300px}}
 .cm-mapbox{margin-top:16px}.cm-pinbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600;font-size:15px}
 .cm-pinbar button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px 4px 6px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
@@ -202,8 +216,6 @@ APPS.append(dict(
   </div>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
-   <label class="f"><span>''' + T('Uri ng jeep', 'Jeepney type') + '''</span><select class="in" id="c-jeep"><option value="trad" data-en="Traditional jeep">Tradisyonal na jeep</option><option value="mod" data-en="Modern jeep">Modern jeep</option></select></label>
-   <label class="f"><span>''' + T('Tiket sa tren', 'Train ticket') + '''</span><select class="in" id="c-ticket"><option value="beep" data-en="Beep card">Beep card</option><option value="sjt" data-en="Single journey ticket">Single journey ticket</option></select></label>
    <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (time of day)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
   </div>
   <div class="cm-mapbox">
@@ -217,8 +229,7 @@ APPS.append(dict(
 </section>
 
 <section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">
- <h2 class="sh" id="h-cm-r">''' + T('Ruta at pamasahe', 'Route and fare') + '''</h2>
- <div class="cm-tabs" id="c-tabs" role="tablist"></div>
+ <h2 class="sh" id="h-cm-r">''' + T('Mga ruta at pamasahe', 'Routes and fares') + '''</h2>
  <div id="c-out"><div class="cm-empty" id="c-loading">''' + T('Nilo-load ang mga ruta ng jeep at bus…', 'Loading jeepney and bus routes…') + '''</div></div>
 </section>
 

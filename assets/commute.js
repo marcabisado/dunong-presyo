@@ -124,9 +124,9 @@ function endLegs(p,o,isEnd){
  if(w.length<3||p.tri)near(p,3).filter(([,d])=>d>0.6).slice(0,12).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1})]));
  return out;
 }
-function raptor(A,B,o,crit){
- const N=stops.length,w=W[crit];
- const wq=crit==='fast'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen:(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen;
+function raptor(A,B,o,crit,ban){
+ const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
+ const wq=crit==='fast'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
  const cost=[],from=[];
  cost[0]=new Float64Array(N).fill(Infinity);from[0]=new Array(N).fill(null);
  let marked=new Set();
@@ -177,18 +177,29 @@ function raptor(A,B,o,crit){
  }
  return found;
 }
+const rkey=R=>R.line||R.mode+':'+R.name;
+// Fastest trip first, then up to 5 other ways to go (different rides), each tagged if it is the cheapest or has the fewest rides.
 function plan(A,B,o){
- const cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(j=>({...j,fare:j.legs.reduce((s,l)=>s+l.fare,0),min:j.legs.reduce((s,l)=>s+l.min,0),rides:j.legs.filter(l=>l.mode!=='walk').length,key:j.legs.map(l=>l.mode+(l.route??'')+l.to).join()}));
- const uniq=[];for(const c of cands)if(!uniq.some(u=>u.key===c.key))uniq.push(c);
- if(!uniq.length)return[];
- const fast=uniq.reduce((a,b)=>b.min+b.rides*5<a.min+a.rides*5?b:a);
- const cheap=uniq.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
- const few=uniq.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
- const out=[];
- for(const [j,k] of [[fast,'fast'],[cheap,'cheap'],[few,'few']]){
-  const e=out.find(x=>x.j===j);if(e)e.sub.push(k);else out.push({j,k,sub:[k]});
+ const sum=j=>({...j,fare:j.legs.reduce((s,l)=>s+l.fare,0),min:j.legs.reduce((s,l)=>s+l.min,0),rides:j.legs.filter(l=>l.mode!=='walk').length,
+  sig:j.legs.filter(l=>l.mode!=='walk').map(l=>l.route!=null?rkey(routes[l.route]):l.mode).join('>')||'walk'});
+ let cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum);
+ if(!cands.length)return[];
+ const score=j=>j.min+j.rides*5;
+ const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
+ // look again while steering away from the rides already found, to surface real alternatives
+ const ban=new Set();
+ for(let r=0;r<2;r++){
+  for(const j of cands)if(j.sig!=='walk'&&score(j)<=score(best())*1.6+20)for(const l of j.legs)if(l.route!=null)ban.add(rkey(routes[l.route]));
+  cands.push(...raptor(A,B,o,'fast',ban).map(sum));
  }
- return out;
+ const by=new Map();for(const c of cands){const e=by.get(c.sig);if(!e||score(c)<score(e))by.set(c.sig,c)}
+ const fast=cands.reduce((a,b)=>b.min<a.min-0.5||(Math.abs(b.min-a.min)<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
+ const cheap=list.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
+ const few=list.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
+ const alts=list.filter(c=>c.sig!==fast.sig).sort((a,b)=>a.min-b.min||a.rides-b.rides).slice(0,5);
+ if(cheap.sig!==fast.sig&&!alts.includes(cheap))alts.push(cheap);
+ if(few&&few.sig!==fast.sig&&!alts.includes(few))alts.push(few);
+ return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
 }
 
 // ---------- Render ----------
@@ -200,26 +211,38 @@ function trafficNow(){const v=$('traffic').value;if(v!=='auto')return v;const d=
 const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||t('isang hintuan sa daang ito','a stop on this road'));
 function legHTML(l){
  const [mn,c]=MODE[l.mode];let what,detail,tag='';
- if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m'}
+ if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min)}
  else if(l.mode==='tri'){what=t(`Tricycle mula ${esc(where(l.from))} papunta sa ${esc(where(l.to))}`,`Tricycle from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${t('mga','about')} ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;tag='<div><span class="cm-tag">'+t('Bawat lungsod ang nagtatakda ng pamasahe sa tricycle. Tantiya lang ito.','Tricycle fares are set by each city. This is a guess.')+'</span></div>'}
- else if(!routes[l.route].line){const R=routes[l.route],kind=l.mode==='jeep'?(R.jt==='mod'?'Modern jeep':'Jeep'):l.mode==='uv'?'UV Express':l.mode==='p2p'?'P2P bus':l.mode==='prov'?'Provincial bus':R.free?t('Libreng city bus','Free city bus'):'Bus';
+ else if(!routes[l.route].line){const R=routes[l.route],kind=l.mode==='jeep'?(R.jt==='mod'?'Modern jeep':R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):'Jeep'):l.mode==='uv'?'UV Express':l.mode==='p2p'?'P2P bus':l.mode==='prov'?'Provincial bus':R.free?t('Libreng city bus','Free city bus'):'Bus';
   what=`${kind}${R.ref?' '+esc(R.ref):''}: <q>${esc(R.name)}</q>`;
   const on=where(l.from),off=where(l.to);
   detail=`${t('Sumakay sa ','Board at ')+esc(on)}${off?t(', bumaba sa ',', get off at ')+esc(off):''} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
-  tag=R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'||l.mode==='prov'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>'}
- else{const R=routes[l.route];what=t(`${esc(R.name)} mula ${esc(where(l.from))} hanggang ${esc(where(l.to))}`,`${esc(R.name)} from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`}
- return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span><h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}</div></li>`;
+  tag=R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'||l.mode==='prov'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
+  if(l.mode==='jeep'&&!R.jt)tag+='<div><span class="cm-tag">'+t('Hindi nakalista kung tradisyonal o modern. Pamasahe ng tradisyonal ang ginamit; '+peso(fareR({...R,jt:'mod'},l.km,O))+' kung modern.','Not listed as traditional or modern. Traditional fare used; '+peso(fareR({...R,jt:'mod'},l.km,O))+' if it is a modern jeep.')+'</span></div>'}
+ else{const R=routes[l.route];what=t(`${esc(R.name)} mula ${esc(where(l.from))} hanggang ${esc(where(l.to))}`,`${esc(R.name)} from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
+  if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}}
+ return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span><h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}<small>${fmtMin(l.min)}</small></div></li>`;
 }
-function show(){
- const r=RES[cur];if(!r)return;const j=r.j,TL=TRL();
- $('tabs').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-selected',String(i===cur)));
- const guess=j.legs.some(l=>l.mode==='tri'||(l.mode==='p2p'&&!routes[l.route]?.charge));
+function tripHTML(r,i){
+ const j=r.j,TL=TRL(),L=LBL();
+ const guess=j.legs.some(l=>l.mode==='tri'||(l.mode==='p2p'&&!routes[l.route]?.charge)||(l.mode==='jeep'&&!routes[l.route]?.jt));
  const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x)),0)]),mx=Math.max(...T.map(x=>x[1]));
  const bars=T.map(([x,m])=>`<div class="cm-tr${x===O.tr?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx*100).toFixed(1)}%"></i></div>`).join('');
- $('out').innerHTML=`<div class="cm-total"><div class="big">${peso(j.fare)}</div><span>${fmtMin(j.min)} · ${TL[O.tr].toLowerCase()} · ${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}${guess?t(' · may tantiya',' · includes estimates'):''}</span></div>
- <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
- <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
- <p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues.')}</p>`;
+ const chips=j.legs.filter(l=>l.mode!=='walk').map(l=>{const R=routes[l.route];const nm=R&&R.line==='CR'?'Carousel':l.mode==='jeep'&&R&&R.jt==='mod'?'Modern jeep':l.mode==='jeep'&&R&&R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):MODE[l.mode][0];return `<span class="cm-mode" style="--c:${MODE[l.mode][1]}">${nm}</span>`}).join('<span class="cm-arr" aria-hidden="true">›</span>')||`<span class="cm-mode" style="--c:var(--walk)">${t('Lakad','Walk')}</span>`;
+ const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route];return esc((R.ref?R.ref+' ':'')+R.name)}).join(' › ');
+ const tags=r.tags.map(k=>`<span class="cm-badge ${k}">${L[k]}</span>`).join('');
+ return `<details class="cm-trip" data-i="${i}"${i===0?' open':''}><summary>
+  <div class="cm-sum"><div class="cm-sum-t">${i===0?'':`<span class="cm-alt">${t('Iba pang ruta','Other route')} ${i}</span>`}${tags}</div>
+  <div class="cm-sum-n"><b>${fmtMin(j.min)}</b><b>${peso(j.fare)}</b><span>${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}</span></div>
+  <div class="cm-chips">${chips}</div>${via?`<div class="cm-via">${via}</div>`:''}</div></summary>
+  <div class="cm-body"><p class="cm-sub">${t('Oras sa','Time in')} ${TL[O.tr].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
+  <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
+  <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div></div></details>`;
+}
+function show(){
+ $('out').innerHTML=RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
+ $('out').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
+ cur=0;M.route(RES[0]&&RES[0].j);
 }
 
 // ---------- Map: tap to pin the start and destination, and see the route ----------
@@ -275,23 +298,20 @@ const M=(()=>{
 function go(){
  if(!stops.length)return;
  const a=pick('from'),b=pick('to');
- if(!a||!b||a[0]===b[0]){$('tabs').innerHTML='';$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
+ if(!a||!b||a[0]===b[0]){$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
  $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];M.set('from',A);M.set('to',B);M.fit();
- const o={disc:$('pax').value==='disc',jeep:$('jeep').value,ticket:$('ticket').value,tr:trafficNow()};O=o;
+ const o={disc:$('pax').value==='disc',tr:trafficNow()};O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
  setTimeout(()=>{RES=plan(A,B,o);cur=0;render()},30);
 }
 function render(){
- $('tabs').innerHTML=RES.map((r,i)=>`<button type="button" role="tab" data-i="${i}">${LBL()[r.k]}<small>${fmtMin(r.j.min)} · ${peso(r.j.fare)}</small></button>`).join('');
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+'</div>';return}
  show();
 }
-const _show=show;show=function(){_show();M.route(RES[cur]&&RES[cur].j)};
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;show()}});
 $('form').addEventListener('submit',e=>{e.preventDefault();go()});
 document.addEventListener('presyo:lang',()=>{rules();if(RES.length)render()});
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
-$('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());$('ticket').addEventListener('change',()=>RES.length&&go());$('jeep').addEventListener('change',()=>RES.length&&go());
+$('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
 window.CommuteMo={plan,find,stops,routes,build};
 
