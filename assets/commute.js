@@ -83,7 +83,7 @@ function addRoute(name,mode,ids,line,f,x={}){
  const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
  ids.forEach((s,i)=>byStop[s].push([r,i]));
 }
-function build(data,osm){
+function build(data,osm,lm){
  const clean=n=>[...new Set(n.replace(/\s+/g,' ').split(/\s*,\s*/).filter(x=>x&&x!=='Manila'))].join(', ');
  for(const [name,lat,lng] of data.stops){stops.push({name:clean(name),lat,lng});byStop.push([])}
  const o0=stops.length;
@@ -101,6 +101,8 @@ function build(data,osm){
  const seen=new Set(),opts=[];
  const push=(label,p)=>{if(!seen.has(label)){seen.add(label);opts.push([label,p])}};
  [...PLACES,...PROV_PLACES].forEach(p=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]}));
+ // landmarks and barangays from OpenStreetMap, labeled with their city or town
+ if(lm)for(const [n,c,lat,lng,tri] of lm.places){const l=n+', '+c;push(l,{name:l,lat,lng,tri:!!tri})}
  for(const [k,L] of Object.entries(LINES))if(k!=='CR')L.ids.forEach(i=>push(`${stops[i].name} (${L.name} station)`,{name:stops[i].name+' station',lat:stops[i].lat,lng:stops[i].lng}));
  const cnt={};stops.forEach(s=>{if(!s.line)cnt[s.name]=(cnt[s.name]||0)+1});
  stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng})});
@@ -325,12 +327,13 @@ window.CommuteMo={plan,find,stops,routes,build};
 
 async function load(){
  try{
+  const lmP=fetch('/data/commute/places.json').then(r=>r.json()).catch(()=>null);
   const osm=await (await fetch('/data/commute/osm-routes.json')).json();
   const res=await fetch('/data/commute/jeepney-routes.json');
   const reader=res.body.getReader();const parts=[];let got=0;
   for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('Nilo-load ang 2015 na ruta ng jeep… ','Loading 2015 jeepney routes… ')+Math.round(got/1024)+' KB'}
   const text=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
-  build(JSON.parse(text),osm);
+  build(JSON.parse(text),osm,await lmP);
   if(!$('from').value&&!$('to').value){$('from').value='SM North EDSA';$('to').value='Intramuros'}
   go();
  }catch(e){$('out').innerHTML='<div class="cm-empty">'+t('Hindi ma-load ang mga ruta. I-reload ang page para subukan ulit.','Could not load the routes. Reload the page to try again.')+'</div>'}
