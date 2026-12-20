@@ -28,3 +28,11 @@ Utang Check was merged into Dunong Asenso's Hiram (asenso.dunong.org/hiram/) on 
 ## Building
 
 Run `python3 tools/build.py` after editing a guide or the shared header and footer snippets in `tools/snippets/`. Also run it after changing any file in `assets/`: it adds `?v=<hash>` to every script and style link, because Cloudflare tells browsers to keep `/assets/` files for 4 hours and an unstamped change can show up with old scripts. It fills in the home page, Krudo and the promise page, and keeps every page hidden from search while `HIDE_FROM_SEARCH` is on.
+
+## Commute Mo (`/commute/`)
+
+Enter a start and a destination and Commute Mo shows the fastest, cheapest and fewest-rides way to get there by jeepney, city bus, UV Express, P2P, provincial bus, EDSA Carousel, LRT-1, LRT-2 and MRT-3, with the fare for every ride and the travel time in light, moderate and heavy traffic. It runs entirely in the browser (`assets/commute.js`, page built from `tools/apps.py`).
+
+- Routes: `data/commute/osm-routes.json` (OpenStreetMap, ODbL, exported Dec 20, 2026 via Overpass) and `data/commute/jeepney-routes.json` (DOTC 2015 GTFS as kept by Sakay.ph, used as a marked fallback). Rebuild with `tools/commute/osm.py` and `tools/commute/mk.py`.
+- Fares: LTFRB PUV rates effective Sept 28, 2026; provincial aircon bus (LTFRB, March 2026); LRT-1 LRMC matrix (April 2025); LRT-2 and MRT-3 50% off for all since March 23, 2026. Tricycle fares, the UV Express 4 km minimum, untagged P2P fares and the traffic speeds are estimates and are marked in the app.
+- Not a DOTr or LTFRB app; do not brand it as one.

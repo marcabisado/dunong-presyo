@@ -1,0 +1,259 @@
+/* Commute Mo: commute routes, fares and travel times. Made by Dunong (https://dunong.org).
+   Routes: OpenStreetMap (ODbL) plus the DOTC 2015 jeepney GTFS as a fallback. Not a DOTr or LTFRB app.
+   Runs entirely in the browser over /data/commute/*.json (rebuild those with tools/commute/osm.py). */
+(function(){
+const P=window.Py||{t:a=>a,lang:'tl'};const t=(tl,en)=>P.t(tl,en);
+const $=id=>document.getElementById('c-'+id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Rail and Carousel (coordinates approximate; f = track length factor) ----------
+const LINES={
+ L1:{name:'LRT-1',mode:'l1',f:1.03,st:[['Fernando Poe Jr. (Roosevelt)',14.6575,121.0211],['Balintawak',14.6574,121.0040],['Monumento',14.6543,120.9837],['5th Avenue',14.6444,120.9835],['R. Papa',14.6360,120.9822],['Abad Santos',14.6306,120.9815],['Blumentritt',14.6227,120.9829],['Tayuman',14.6167,120.9827],['Bambang',14.6112,120.9824],['Doroteo Jose',14.6054,120.9820],['Carriedo',14.5992,120.9813],['Central Terminal',14.5928,120.9817],['United Nations',14.5826,120.9846],['Pedro Gil',14.5765,120.9881],['Quirino',14.5703,120.9916],['Vito Cruz',14.5633,120.9948],['Gil Puyat',14.5543,120.9970],['Libertad',14.5477,120.9986],['EDSA',14.5386,121.0006],['Baclaran',14.5343,120.9983],['Redemptorist-Aseana',14.5297,120.9930],['MIA Road',14.5185,120.9930],['PITX',14.5097,120.9915],['Ninoy Aquino Avenue',14.4993,120.9941],['Dr. Santos',14.4855,120.9895]]},
+ L2:{name:'LRT-2',mode:'l2',f:1.10,st:[['Recto',14.6034,120.9834],['Legarda',14.6009,120.9926],['Pureza',14.6017,121.0051],['V. Mapa',14.6040,121.0170],['J. Ruiz',14.6106,121.0262],['Gilmore',14.6135,121.0343],['Betty Go-Belmonte',14.6186,121.0428],['Araneta Center-Cubao',14.6228,121.0526],['Anonas',14.6280,121.0648],['Katipunan',14.6311,121.0727],['Santolan',14.6221,121.0859],['Marikina-Pasig',14.6206,121.1003],['Antipolo',14.6249,121.1213]]},
+ M3:{name:'MRT-3',mode:'m3',f:1.08,st:[['North Avenue',14.6522,121.0323],['Quezon Avenue',14.6427,121.0387],['GMA-Kamuning',14.6353,121.0433],['Araneta Center-Cubao',14.6195,121.0511],['Santolan-Annapolis',14.6078,121.0565],['Ortigas',14.5878,121.0567],['Shaw Boulevard',14.5813,121.0536],['Boni',14.5738,121.0482],['Guadalupe',14.5667,121.0455],['Buendia',14.5544,121.0345],['Ayala',14.5492,121.0279],['Magallanes',14.5420,121.0195],['Taft Avenue',14.5376,121.0014]]},
+ CR:{name:'EDSA Carousel',mode:'bus',f:1.15,st:[['Monumento',14.6566,120.9845],['Bagong Barrio',14.6574,120.9963],['Balintawak',14.6578,121.0024],['Roosevelt',14.6575,121.0205],['North Avenue',14.6545,121.0305],['Quezon Avenue',14.6422,121.0386],['Nepa Q-Mart',14.6265,121.0479],['Main Avenue',14.6125,121.0548],['Santolan',14.6078,121.0567],['Ortigas',14.5878,121.0573],['Guadalupe',14.5671,121.0453],['Buendia',14.5544,121.0350],['One Ayala',14.5494,121.0283],['Tramo',14.5383,121.0070],['Taft Avenue',14.5374,120.9998],['Roxas Boulevard',14.5378,120.9935],['SM Mall of Asia',14.5357,120.9851],['DFA',14.5302,120.9880],['Ayala Malls Manila Bay',14.5199,120.9890],['PITX',14.5099,120.9925]]}
+};
+// Landmarks. Third flag: tricycles are the usual first or last ride there (our guess).
+const PLACES=[
+['SM North EDSA',14.6566,121.0297],['Trinoma',14.6531,121.0330],['Quezon City Hall',14.6510,121.0495],['UP Diliman',14.6537,121.0687],['Ateneo (Katipunan)',14.6397,121.0779],
+['Cubao (Gateway Mall)',14.6206,121.0530],['Eastwood City',14.6096,121.0799],['Greenhills Shopping Center',14.6019,121.0494],['San Juan City Hall',14.6038,121.0296],
+['Quiapo Church',14.5986,120.9838],['Divisoria (168 Mall)',14.6020,120.9725],['UST (España)',14.6096,120.9894],['Intramuros',14.5915,120.9734],['Rizal Park (Luneta)',14.5831,120.9794],
+['Manila City Hall',14.5896,120.9817],['Philippine General Hospital',14.5778,120.9857],['Malate Church',14.5714,120.9902],['SM Mall of Asia',14.5352,120.9822],['Baclaran Church',14.5291,120.9964],
+['NAIA Terminal 3',14.5207,121.0189],['NAIA Terminal 1',14.5086,121.0039],['Makati (Greenbelt)',14.5524,121.0213],['BGC High Street',14.5507,121.0509],['Ortigas (SM Megamall)',14.5851,121.0566],
+['Shangri-La Plaza',14.5815,121.0540],['Mandaluyong City Hall',14.5772,121.0336],['Pasig Kapitolyo',14.5687,121.0607,1],['Pasig City Hall',14.5605,121.0784,1],['Pateros',14.5444,121.0682,1],
+['Taguig City Hall',14.5281,121.0741,1],['Marikina Riverbanks',14.6326,121.0835,1],['Marikina Bayan',14.6311,121.0967,1],['Antipolo Cathedral',14.5866,121.1763,1],['Batasan (Commonwealth)',14.6918,121.0950,1],
+['Novaliches Bayan',14.7225,121.0398,1],['SM Fairview',14.7339,121.0571,1],['Monumento (Caloocan)',14.6545,120.9840],['Valenzuela City Hall',14.7001,120.9832,1],['Malabon City Hall',14.6626,120.9567,1],
+['Navotas City Hall',14.6667,120.9417,1],['Las Piñas City Hall',14.4476,120.9935,1],['Alabang Town Center',14.4235,121.0306,1]];
+
+// ---------- Fares ----------
+const q4=x=>Math.round(x*4)/4, peso=x=>'₱'+(Number.isInteger(x)?x:x.toFixed(2));
+const FARE={
+ jeep:(km,o)=>{const t=o.jeep==='mod'?[17,2.40]:[14,2];const f=t[0]+Math.max(0,Math.ceil(km-4))*t[1];return q4(o.disc?f*.8:f)},
+ tri:(km,o)=>{const f=20+Math.max(0,Math.ceil(km-1))*5;return q4(o.disc?f*.8:f)},
+ bus:(km,o)=>{const f=18+Math.max(0,Math.ceil(km-5))*2.98;return Math.round(o.disc?f*.8:f)},
+ // Trains. beep = stored value card, sjt = single journey ticket
+ l1:(km,o)=>{const b=Math.round(16.25+1.47*km),f=o.ticket==='sjt'?Math.max(20,Math.ceil(b/5)*5):b;return o.disc?Math.ceil(f/2):f},
+ l2:(km,o)=>o.ticket==='sjt'?Math.ceil(Math.max(15,Math.round(13.29+1.21*km))/2):Math.max(14,Math.round(11.79+1.21*km))/2,
+ m3:(km,o,n=1)=>[13,13,13,16,16,20,20,20,24,24,24,28,28][Math.min(12,n)]/2|0,
+ uv:(km,o)=>{const f=Math.max(4,km)*2.60;return Math.round(o.disc?f*.8:f)},
+ prov:(km,o)=>{const f=12.25+Math.max(0,Math.ceil(km-5))*2.45;return Math.round(o.disc?f*.8:f)},
+ p2p:(km,o)=>{const f=13.5+Math.max(0,Math.ceil(km-5))*2.70;return Math.round(o.disc?f*.8:f)},
+ walk:()=>0
+};
+const RULES=()=>[
+ [t('Tradisyonal na jeep','Traditional jeep'),t('₱14 sa unang 4 km, tapos ₱2 kada km','₱14 for the first 4 km, then ₱2 per km'),t('Opisyal (LTFRB, Set. 28, 2026)','Official (LTFRB, Sept 28, 2026)'),1],
+ ['Modern jeep',t('₱17 sa unang 4 km, tapos ₱2.40 kada km','₱17 for the first 4 km, then ₱2.40 per km'),t('Opisyal (LTFRB, Set. 28, 2026)','Official (LTFRB, Sept 28, 2026)'),1],
+ ['EDSA Carousel',t('Pamasahe ng city aircon bus: ₱18 sa unang 5 km, tapos ₱2.98 kada km, rounded sa piso','City aircon bus fare: ₱18 for the first 5 km, then ₱2.98 per km, rounded to the peso'),t('Opisyal na rate; tantiya namin na ito rin sa Carousel','Official rate; applying it to Carousel is our guess'),0],
+ ['City bus',t('Parehong aircon bus rate. Libre ang libreng city bus (Q City Bus, Pasig Bus).','Same aircon bus rate. Free city buses (Q City Bus, Pasig Bus) are ₱0.'),t('Opisyal','Official'),1],
+ ['UV Express',t('₱2.60 kada km. Hindi bababa sa 4 km ang singil namin, dahil bihira ang maikling biyahe ng van.','₱2.60 per km. We charge at least 4 km, since vans rarely take short trips.'),t('Opisyal na rate kada km; tantiya ang minimum','Official per-km rate; minimum is our guess'),0],
+ ['Provincial bus (aircon)',t('₱12.25 sa unang 5 km, tapos ₱2.45 kada km','₱12.25 for the first 5 km, then ₱2.45 per km'),t('Opisyal (LTFRB, Marso 2026)','Official (LTFRB, March 2026)'),1],
+ ['P2P bus',t('Fixed na pamasahe bawat ruta. Kung nakalista sa OpenStreetMap, iyon ang gamit; kung hindi, tantiya: ₱13.50 sa unang 5 km, tapos ₱2.70 kada km.','Fixed fare per route. Where OpenStreetMap lists it we use it, otherwise we estimate ₱13.50 for the first 5 km, then ₱2.70 per km.'),t('Mula sa OpenStreetMap kung meron; tantiya ang iba','Listed fares from OpenStreetMap; others estimated'),0],
+ ['Tricycle',t('₱20 sa unang km, tapos ₱5 kada km, bawat pasahero. Bawat lungsod ang nagtatakda.','₱20 for the first km, then ₱5 per km, per passenger. Each city sets its own.'),t('Tantiya','Guess'),0],
+ ['LRT-1',t('₱16.25 pagsakay at ₱1.47 kada km sa beep, ₱52 dulo hanggang dulo. Single journey ₱20 hanggang ₱55. Wala sa 50% na bawas, pero 50% off ang estudyante, senior at PWD.','₱16.25 boarding plus ₱1.47 per km on beep, ₱52 end to end. Single journey ticket ₱20 to ₱55. Not part of the 50% cut, but students, seniors and PWDs get 50% off.'),t('Opisyal (LRMC fare matrix, Abril 2025)','Official (LRMC fare matrix, April 2025)'),1],
+ ['LRT-2',t('50% off para sa lahat mula March 23, 2026: ₱7 hanggang ₱16.50 sa beep, ₱8 hanggang ₱18 single journey. Ang nasa gitna ay mula sa per-km formula.','50% off for everyone since March 23, 2026: ₱7 to ₱16.50 on beep, ₱8 to ₱18 single journey. In-between fares from the per-km formula.'),t('Opisyal ang dulo; tantiya ang nasa gitna','Official endpoints; in-between fares estimated'),0],
+ ['MRT-3',t('50% off para sa lahat mula March 23, 2026: ₱6, ₱8, ₱10, ₱12 o ₱14 depende sa dami ng istasyon.','50% off for everyone since March 23, 2026: ₱6, ₱8, ₱10, ₱12 or ₱14 depending on how many stations you ride.'),t('Opisyal na halaga; ang grupo ng istasyon ay mula sa lumang matrix','Official fare levels; station grouping from the earlier matrix'),0],
+ ['MRT-7, NSCR, Metro Manila Subway',t('Hindi pa bukas ngayong Disyembre 2026. Target buksan ang MRT-7 sa 2027; ang NSCR Valenzuela–Malolos ay inaasahan din sa 2027.','Not open yet as of December 2026. MRT-7 is set to open in 2027; NSCR Valenzuela–Malolos is also expected in 2027.'),t('Hindi kasama','Not included'),0],
+ ['PNR',t('Suspendido ang biyahe sa Metro Manila mula 2024 dahil sa NSCR. Maikling biyahe lang sa probinsya (San Pablo–Lucena, Naga–Lupi Viejo), walang nailathalang pamasahe.','Metro Manila trains suspended since 2024 for NSCR construction. Only short provincial trips run (San Pablo–Lucena, Naga–Lupi Viejo), with no published fares.'),t('Hindi kasama','Not included'),0]
+];
+const rules=()=>{$('rules').innerHTML=RULES().map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="cm-tag ${r[3]?'ok':''}">${r[2]}</span></td></tr>`).join('')};rules();
+
+// ---------- Geometry ----------
+const rad=Math.PI/180;
+const hav=(a,b)=>{const dl=(b.lat-a.lat)*rad,dn=(b.lng-a.lng)*rad,x=Math.sin(dl/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+// Average door-to-door speeds in km/h by traffic level (our estimates, not official)
+const SPEED={
+ light:{walk:4.5,jeep:20,tri:22,bus:24,cr:28,uv:30,p2p:45,prov:60,l1:32,l2:32,m3:30},
+ mod:  {walk:4.5,jeep:14,tri:18,bus:18,cr:24,uv:22,p2p:35,prov:48,l1:32,l2:32,m3:30},
+ heavy:{walk:4.5,jeep:8, tri:12,bus:10,cr:20,uv:12,p2p:18,prov:28,l1:30,l2:30,m3:26}};
+const WAIT={walk:0,jeep:6,tri:4,bus:8,cr:5,uv:8,p2p:15,prov:20,l1:5,l2:5,m3:6},XWAIT={light:-1,mod:0,heavy:5};
+const mins=(sm,km,tr='mod')=>sm==='walk'?km/4.5*60:km/SPEED[tr][sm]*60+WAIT[sm]+(sm==='tri'?0:XWAIT[tr]);
+const TRL=()=>({light:t('Light na trapiko','Light traffic'),mod:t('Katamtamang trapiko','Moderate traffic'),heavy:t('Mabigat na trapiko','Heavy traffic')});
+
+// ---------- Network (filled after the route file loads) ----------
+const stops=[],routes=[],byStop=[],foot=[];let grid=new Map(),places=[];
+const cell=(lat,lng)=>Math.floor(lat/0.005)+':'+Math.floor(lng/0.005);
+const near=(p,km)=>{const out=[],r=Math.ceil(km/0.55),a=Math.floor(p.lat/0.005),b=Math.floor(p.lng/0.005);
+ for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(const s of grid.get((a+i)+':'+(b+j))||[]){const d=hav(p,stops[s]);if(d<=km)out.push([s,d])}
+ return out.sort((x,y)=>x[1]-y[1])};
+function addRoute(name,mode,ids,line,f,x={}){
+ const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+hav(stops[ids[i-1]],stops[ids[i]])*f;
+ const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
+ ids.forEach((s,i)=>byStop[s].push([r,i]));
+}
+function build(data,osm){
+ const clean=n=>[...new Set(n.replace(/\s+/g,' ').split(/\s*,\s*/).filter(x=>x&&x!=='Manila'))].join(', ');
+ for(const [name,lat,lng] of data.stops){stops.push({name:clean(name),lat,lng});byStop.push([])}
+ const o0=stops.length;
+ for(const [lat,lng,name,term] of osm.stops){stops.push({name:name||'',lat,lng,term:!!term});byStop.push([])}
+ for(const [k,L] of Object.entries(LINES)){
+  L.ids=L.st.map(([n,lat,lng])=>{stops.push({name:n,lat,lng,line:k});byStop.push([]);return stops.length-1});
+ }
+ stops.forEach((s,i)=>{const c=cell(s.lat,s.lng);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(i)});
+ for(const [name,ids] of data.routes)addRoute(name,'jeep',ids,null,1.08,{src:'2015',pen:4});
+ for(const [name,ref,mode,jt,free,f,ids,charge] of osm.routes)addRoute(name,mode,ids.map(i=>i+o0),null,f,{ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'});
+ for(const [k,L] of Object.entries(LINES)){addRoute(L.name,L.mode,L.ids,k,L.f);addRoute(L.name,L.mode,[...L.ids].reverse(),k,L.f)}
+ // footpaths: 400 m between any stops, 600 m between train/Carousel stops of different lines
+ stops.forEach((s,i)=>{foot[i]=near(s,0.6).filter(([t,d])=>t!==i&&(d<=0.4||((s.line||stops[t].line)&&s.line!==stops[t].line))).map(([t,d])=>[t,d*1.3])});
+ // searchable names
+ const seen=new Set(),opts=[];
+ const push=(label,p)=>{if(!seen.has(label)){seen.add(label);opts.push([label,p])}};
+ PLACES.forEach(p=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]}));
+ for(const [k,L] of Object.entries(LINES))if(k!=='CR')L.ids.forEach(i=>push(`${stops[i].name} (${L.name} station)`,{name:stops[i].name+' station',lat:stops[i].lat,lng:stops[i].lng}));
+ const cnt={};stops.forEach(s=>{if(!s.line)cnt[s.name]=(cnt[s.name]||0)+1});
+ stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng})});
+ stops.forEach(s=>{if(!s.line&&s.name&&!s.term&&cnt[s.name]<=2)push(s.name,{name:s.name,lat:s.lat,lng:s.lng,tri:/Antipolo|Bacoor|Dasmari|Montalban|San Mateo|Cainta|Taytay|Binangonan|Imus|Molino/.test(s.name)})});
+ places=opts.sort((a,b)=>a[0].localeCompare(b[0]));
+ $('places').innerHTML=places.map(o=>`<option value="${esc(o[0])}">`).join('');
+}
+const find=t=>{t=t.trim().toLowerCase();if(!t)return null;const o=places.find(o=>o[0].toLowerCase()===t)||places.find(o=>o[0].toLowerCase().startsWith(t))||places.find(o=>o[0].toLowerCase().includes(t));return o||null};
+
+// ---------- Planner (RAPTOR-style rounds; each round adds one ride) ----------
+const MAXR=4;
+const W={
+ fast:l=>l.min+(l.mode==='walk'?0:5)+(l.pen||0),
+ cheap:l=>l.fare+l.min*.25+(l.mode==='walk'?0:4)+(l.pen||0)
+};
+const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge):FARE[R.mode](km,R.jt?{...o,jeep:R.jt}:o,n);
+const smR=R=>R.line==='CR'?'cr':R.mode;
+function leg(mode,km,o,extra){const l={mode,sm:mode,km,fare:FARE[mode](km,o),min:mins(mode,km,o.tr),...extra};return l}
+function rleg(R,km,o,n){return{mode:R.mode,sm:smR(R),km,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr),pen:R.pen}}
+function endLegs(p,o,isEnd){
+ // walk to stops within 1 km; tricycle when nothing is walkable, or where tricycles are usual
+ const out=[];const w=near(p,1.0);
+ w.slice(0,40).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
+ if(w.length<3||p.tri)near(p,3).filter(([,d])=>d>0.6).slice(0,12).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1})]));
+ return out;
+}
+function raptor(A,B,o,crit){
+ const N=stops.length,w=W[crit];
+ const wq=crit==='fast'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen:(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen;
+ const cost=[],from=[];
+ cost[0]=new Float64Array(N).fill(Infinity);from[0]=new Array(N).fill(null);
+ let marked=new Set();
+ for(const [s,l] of endLegs(A,o)){const c=w(l);if(c<cost[0][s]){cost[0][s]=c;from[0][s]={t:'acc',l};marked.add(s)}}
+ const egress=new Map();for(const [s,l] of endLegs(B,o,1)){const c=w(l);if(!egress.has(s)||c<w(egress.get(s)))egress.set(s,l)}
+ const found=[];
+ // direct walk or tricycle with no rides
+ const dd=hav(A,B);
+ if(dd<1.2)found.push({k:0,legs:[leg('walk',dd*1.3,o)]});
+ else if(dd<3&&(A.tri||B.tri))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1})]});
+ for(let k=1;k<=MAXR;k++){
+  const C=cost[k-1],cur=C.slice(),fr=from[k-1].slice(),rideC=new Float64Array(N).fill(Infinity),rideF=new Array(N).fill(null);
+  const rs=new Set();for(const s of marked)for(const [r] of byStop[s])rs.add(r);
+  const improved=[];
+  for(const r of rs){
+   const R=routes[r],n=R.s.length;
+   const boards=[];
+   for(let i=0;i<n;i++){
+    const s=R.s[i];
+    for(const b of boards){
+     const km=R.cum[i]-R.cum[b];
+     const c=C[R.s[b]]+wq(R,km,i-b);
+     if(c<rideC[s]&&c<cur[s]){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b)}}
+    }
+    if(C[s]<Infinity&&(!R.lh||stops[s].name))boards.push(i);
+   }
+  }
+  marked=new Set();
+  for(let s=0;s<N;s++)if(rideC[s]<cur[s]){cur[s]=rideC[s];fr[s]=rideF[s];marked.add(s);improved.push(s)}
+  for(const s of improved)for(const [t,km] of foot[s]){const l=leg('walk',km,o);const c=rideC[s]+w(l);if(c<cur[t]){cur[t]=c;fr[t]={t:'walk',s,l,ride:rideF[s]};marked.add(t)}}
+  cost[k]=cur;from[k]=fr;
+  // best arrival at destination this round
+  let best=Infinity,bs=-1;
+  for(const [s,l] of egress){if(fr[s]&&fr[s].t!=='acc'){const c=cur[s]+w(l);if(c<best){best=c;bs=s}}}
+  if(bs>=0){
+   const legs=[{...egress.get(bs),from:bs,to:-2}];
+   let s=bs,p=fr[s];
+   while(p&&p.t!=='acc'){
+    if(p.t==='walk'){legs.unshift({...p.l,from:p.s,to:s});s=p.s;p=p.ride}
+    const R=routes[p.r];legs.unshift({...p.l,from:R.s[p.b],to:R.s[p.i],route:p.r,n:p.i-p.b});
+    s=R.s[p.b];p=from[p.k-1][s];
+   }
+   if(p)legs.unshift({...p.l,from:-1,to:s});
+   const m=[];for(const l of legs){const p=m.at(-1);if(l.mode==='walk'&&p&&p.mode==='walk'){p.km+=l.km;p.min+=l.min;p.to=l.to}else m.push({...l})}
+   found.push({k,legs:m.filter(l=>l.mode!=='walk'||l.km>0.03)});
+  }
+  if(!marked.size)break;
+ }
+ return found;
+}
+function plan(A,B,o){
+ const cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(j=>({...j,fare:j.legs.reduce((s,l)=>s+l.fare,0),min:j.legs.reduce((s,l)=>s+l.min,0),rides:j.legs.filter(l=>l.mode!=='walk').length,key:j.legs.map(l=>l.mode+(l.route??'')+l.to).join()}));
+ const uniq=[];for(const c of cands)if(!uniq.some(u=>u.key===c.key))uniq.push(c);
+ if(!uniq.length)return[];
+ const fast=uniq.reduce((a,b)=>b.min+b.rides*5<a.min+a.rides*5?b:a);
+ const cheap=uniq.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
+ const few=uniq.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
+ const out=[];
+ for(const [j,k] of [[fast,'fast'],[cheap,'cheap'],[few,'few']]){
+  const e=out.find(x=>x.j===j);if(e)e.sub.push(k);else out.push({j,k,sub:[k]});
+ }
+ return out;
+}
+
+// ---------- Render ----------
+const LBL=()=>({fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides')});
+const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricycle','var(--tri)'],bus:['Bus','var(--bus)'],p2p:['P2P','var(--p2p)'],prov:['Provincial bus','var(--prov)'],uv:['UV Express','var(--uv)'],l1:['LRT-1','var(--l1)'],l2:['LRT-2','var(--l2)'],m3:['MRT-3','var(--m3)']};
+const fmtMin=m=>{m=Math.round(m/5)*5||5;return m<60?m+' min':Math.floor(m/60)+' '+t('oras','hr')+(m%60?' '+m%60+' min':'')};
+let RES=[],cur=0,A=null,B=null,O={tr:'mod'};
+function trafficNow(){const v=$('traffic').value;if(v!=='auto')return v;const d=new Date(),h=d.getHours()+d.getMinutes()/60,wk=d.getDay()%6!==0;if(h<5||h>=22)return'light';if(wk&&((h>=6&&h<9.5)||(h>=16.5&&h<20)))return'heavy';return'mod'}
+const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||t('isang hintuan sa daang ito','a stop on this road'));
+function legHTML(l){
+ const [mn,c]=MODE[l.mode];let what,detail,tag='';
+ if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m'}
+ else if(l.mode==='tri'){what=t(`Tricycle mula ${esc(where(l.from))} papunta sa ${esc(where(l.to))}`,`Tricycle from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${t('mga','about')} ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;tag='<div><span class="cm-tag">'+t('Bawat lungsod ang nagtatakda ng pamasahe sa tricycle. Tantiya lang ito.','Tricycle fares are set by each city. This is a guess.')+'</span></div>'}
+ else if(!routes[l.route].line){const R=routes[l.route],kind=l.mode==='jeep'?(R.jt==='mod'?'Modern jeep':'Jeep'):l.mode==='uv'?'UV Express':l.mode==='p2p'?'P2P bus':l.mode==='prov'?'Provincial bus':R.free?t('Libreng city bus','Free city bus'):'Bus';
+  what=`${kind}${R.ref?' '+esc(R.ref):''}: <q>${esc(R.name)}</q>`;
+  const on=where(l.from),off=where(l.to);
+  detail=`${t('Sumakay sa ','Board at ')+esc(on)}${off?t(', bumaba sa ',', get off at ')+esc(off):''} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
+  tag=R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'||l.mode==='prov'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>'}
+ else{const R=routes[l.route];what=t(`${esc(R.name)} mula ${esc(where(l.from))} hanggang ${esc(where(l.to))}`,`${esc(R.name)} from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`}
+ return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span><h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}</div></li>`;
+}
+function show(){
+ const r=RES[cur];if(!r)return;const j=r.j,TL=TRL();
+ $('tabs').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-selected',String(i===cur)));
+ const guess=j.legs.some(l=>l.mode==='tri'||(l.mode==='p2p'&&!routes[l.route]?.charge));
+ const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x)),0)]),mx=Math.max(...T.map(x=>x[1]));
+ const bars=T.map(([x,m])=>`<div class="cm-tr${x===O.tr?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx*100).toFixed(1)}%"></i></div>`).join('');
+ $('out').innerHTML=`<div class="cm-total"><div class="big">${peso(j.fare)}</div><span>${fmtMin(j.min)} · ${TL[O.tr].toLowerCase()} · ${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}${guess?t(' · may tantiya',' · includes estimates'):''}</span></div>
+ <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
+ <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
+ <p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues.')}</p>`;
+}
+function go(){
+ if(!stops.length)return;
+ const a=find($('from').value),b=find($('to').value);
+ if(!a||!b||a[0]===b[0]){$('tabs').innerHTML='';$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
+ $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];
+ const o={disc:$('pax').value==='disc',jeep:$('jeep').value,ticket:$('ticket').value,tr:trafficNow()};O=o;
+ $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
+ setTimeout(()=>{RES=plan(A,B,o);cur=0;render()},30);
+}
+function render(){
+ $('tabs').innerHTML=RES.map((r,i)=>`<button type="button" role="tab" data-i="${i}">${LBL()[r.k]}<small>${fmtMin(r.j.min)} · ${peso(r.j.fare)}</small></button>`).join('');
+ if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+'</div>';return}
+ show();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;show()}});
+$('form').addEventListener('submit',e=>{e.preventDefault();go()});
+document.addEventListener('presyo:lang',()=>{rules();if(RES.length)render()});
+for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+$('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());$('ticket').addEventListener('change',()=>RES.length&&go());$('jeep').addEventListener('change',()=>RES.length&&go());
+$('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;go()});
+window.CommuteMo={plan,find,stops,routes,build};
+
+async function load(){
+ try{
+  const osm=await (await fetch('/data/commute/osm-routes.json')).json();
+  const res=await fetch('/data/commute/jeepney-routes.json');
+  const reader=res.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('Nilo-load ang 2015 na ruta ng jeep… ','Loading 2015 jeepney routes… ')+Math.round(got/1024)+' KB'}
+  const text=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  build(JSON.parse(text),osm);
+  if(!$('from').value&&!$('to').value){$('from').value='SM North EDSA';$('to').value='Intramuros'}
+  go();
+ }catch(e){$('out').innerHTML='<div class="cm-empty">'+t('Hindi ma-load ang mga ruta. I-reload ang page para subukan ulit.','Could not load the routes. Reload the page to try again.')+'</div>'}
+}
+if(!window.COMMUTE_NOLOAD)load();
+})();
