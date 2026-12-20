@@ -15,7 +15,8 @@
      data-en-ph / data-en-al / data-en-title give the English placeholder, aria-label and title;
      data-ab="tl" / data-ab="en" blocks show only in their language (hidden by CSS from html[data-l]).
      Script text: P.t('Tagalog', 'English'). Changing the language fires the 'presyo:lang' event. */
-  P.lang = (function () { try { var v = localStorage.getItem('presyo.lang'); if (v === 'en' || v === 'tl') return v; } catch (e) {} return 'tl'; })();
+  /* with no saved choice, an English page (html lang="en", e.g. /en/commute/) starts in English */
+  P.lang = (function () { try { var v = localStorage.getItem('presyo.lang'); if (v === 'en' || v === 'tl') return v; } catch (e) {} return document.documentElement.lang === 'en' ? 'en' : 'tl'; })();
   P.t = function (tl, en) { return P.lang === 'en' ? en : tl; };
   var ATTRS = [['data-en-ph', 'placeholder'], ['data-en-al', 'aria-label'], ['data-en-title', 'title']];
   P.applyLang = function (root) {

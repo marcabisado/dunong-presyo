@@ -438,9 +438,13 @@ def main():
             if l == 'tl': tkeep.add(g['tl']['slug'])
     for old, new in REDIRECTS.items():
         write(old + 'index.html', redirect_page(new))
-    for app in APPMOD.APPS:
-        write('/%s/index.html' % app['slug'], app_page(app))
+    for app in APPMOD.APPS + APPMOD.EXTRA_PAGES:
+        page = app_page(app)
+        write('/%s/index.html' % app['slug'], page)
         urls.append(('/%s/' % app['slug'], today))
+        if app.get('en'):  # English twin, linked both ways with hreflang
+            write('/en/%s/index.html' % app['slug'], APPMOD.to_english(page, app, SITE))
+            urls.append(('/en/%s/' % app['slug'], today))
     for path in PAGES:
         full = os.path.join(ROOT, path.lstrip('/'))
         t = open(full, encoding='utf-8').read()

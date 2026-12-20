@@ -43,22 +43,8 @@ const FARE={
  p2p:(km,o)=>{const f=13.5+Math.max(0,Math.ceil(km-5))*2.70;return Math.round(o.disc?f*.8:f)},
  walk:()=>0
 };
-const RULES=()=>[
- [t('Tradisyonal na jeep','Traditional jeep'),t('₱14 sa unang 4 km, tapos ₱2 kada km','₱14 for the first 4 km, then ₱2 per km'),t('Opisyal (LTFRB, Set. 28, 2026)','Official (LTFRB, Sept 28, 2026)'),1],
- ['Modern jeep',t('₱17 sa unang 4 km, tapos ₱2.40 kada km','₱17 for the first 4 km, then ₱2.40 per km'),t('Opisyal (LTFRB, Set. 28, 2026)','Official (LTFRB, Sept 28, 2026)'),1],
- ['EDSA Carousel',t('Pamasahe ng city aircon bus: ₱18 sa unang 5 km, tapos ₱2.98 kada km, rounded sa piso','City aircon bus fare: ₱18 for the first 5 km, then ₱2.98 per km, rounded to the peso'),t('Opisyal na rate; tantiya namin na ito rin sa Carousel','Official rate; applying it to Carousel is our guess'),0],
- ['City bus',t('Parehong aircon bus rate. Libre ang libreng city bus (Q City Bus, Pasig Bus).','Same aircon bus rate. Free city buses (Q City Bus, Pasig Bus) are ₱0.'),t('Opisyal','Official'),1],
- ['UV Express',t('₱2.60 kada km. Hindi bababa sa 4 km ang singil namin, dahil bihira ang maikling biyahe ng van.','₱2.60 per km. We charge at least 4 km, since vans rarely take short trips.'),t('Opisyal na rate kada km; tantiya ang minimum','Official per-km rate; minimum is our guess'),0],
- ['Provincial bus (aircon)',t('₱12.25 sa unang 5 km, tapos ₱2.45 kada km','₱12.25 for the first 5 km, then ₱2.45 per km'),t('Opisyal (LTFRB, Marso 2026)','Official (LTFRB, March 2026)'),1],
- ['P2P bus',t('Fixed na pamasahe bawat ruta. Kung nakalista sa OpenStreetMap, iyon ang gamit; kung hindi, tantiya: ₱13.50 sa unang 5 km, tapos ₱2.70 kada km.','Fixed fare per route. Where OpenStreetMap lists it we use it, otherwise we estimate ₱13.50 for the first 5 km, then ₱2.70 per km.'),t('Mula sa OpenStreetMap kung meron; tantiya ang iba','Listed fares from OpenStreetMap; others estimated'),0],
- ['Tricycle',t('₱20 sa unang km, tapos ₱5 kada km, bawat pasahero. Bawat lungsod ang nagtatakda.','₱20 for the first km, then ₱5 per km, per passenger. Each city sets its own.'),t('Tantiya','Guess'),0],
- ['LRT-1',t('₱16.25 pagsakay at ₱1.47 kada km sa beep, ₱52 dulo hanggang dulo. Single journey ₱20 hanggang ₱55. Wala sa 50% na bawas, pero 50% off ang estudyante, senior at PWD.','₱16.25 boarding plus ₱1.47 per km on beep, ₱52 end to end. Single journey ticket ₱20 to ₱55. Not part of the 50% cut, but students, seniors and PWDs get 50% off.'),t('Opisyal (LRMC fare matrix, Abril 2025)','Official (LRMC fare matrix, April 2025)'),1],
- ['LRT-2',t('50% off para sa lahat mula March 23, 2026: ₱7 hanggang ₱16.50 sa beep, ₱8 hanggang ₱18 single journey. Ang nasa gitna ay mula sa per-km formula.','50% off for everyone since March 23, 2026: ₱7 to ₱16.50 on beep, ₱8 to ₱18 single journey. In-between fares from the per-km formula.'),t('Opisyal ang dulo; tantiya ang nasa gitna','Official endpoints; in-between fares estimated'),0],
- ['MRT-3',t('50% off para sa lahat mula March 23, 2026: ₱6, ₱8, ₱10, ₱12 o ₱14 depende sa dami ng istasyon.','50% off for everyone since March 23, 2026: ₱6, ₱8, ₱10, ₱12 or ₱14 depending on how many stations you ride.'),t('Opisyal na halaga; ang grupo ng istasyon ay mula sa lumang matrix','Official fare levels; station grouping from the earlier matrix'),0],
- ['MRT-7, NSCR, Metro Manila Subway',t('Hindi pa bukas ngayong Disyembre 2026. Target buksan ang MRT-7 sa 2027; ang NSCR Valenzuela–Malolos ay inaasahan din sa 2027.','Not open yet as of December 2026. MRT-7 is set to open in 2027; NSCR Valenzuela–Malolos is also expected in 2027.'),t('Hindi kasama','Not included'),0],
- ['PNR',t('Suspendido ang biyahe sa Metro Manila mula 2024 dahil sa NSCR. Maikling biyahe lang sa probinsya (San Pablo–Lucena, Naga–Lupi Viejo), walang nailathalang pamasahe.','Metro Manila trains suspended since 2024 for NSCR construction. Only short provincial trips run (San Pablo–Lucena, Naga–Lupi Viejo), with no published fares.'),t('Hindi kasama','Not included'),0]
-];
-const rules=()=>{$('rules').innerHTML=RULES().map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="cm-tag ${r[3]?'ok':''}">${r[2]}</span></td></tr>`).join('')};rules();
+
+// The fares table is written into the page by tools/apps.py so search engines can read it.
 
 // ---------- Geometry ----------
 const rad=Math.PI/180;
@@ -319,11 +305,11 @@ function render(){
  show();
 }
 $('form').addEventListener('submit',e=>{e.preventDefault();go()});
-document.addEventListener('presyo:lang',()=>{rules();if(RES.length)render()});
+document.addEventListener('presyo:lang',()=>{if(RES.length)render()});
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,find,stops,routes,build};
+window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown};
 
 async function load(){
  try{
@@ -334,6 +320,8 @@ async function load(){
   for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('Nilo-load ang 2015 na ruta ng jeep… ','Loading 2015 jeepney routes… ')+Math.round(got/1024)+' KB'}
   const text=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   build(JSON.parse(text),osm,await lmP);
+  // links like /commute/?from=Cubao&to=Makati open with the trip filled in
+  const q=new URLSearchParams(location.search);if(q.get('from'))$('from').value=q.get('from');if(q.get('to'))$('to').value=q.get('to');
   if(!$('from').value&&!$('to').value){$('from').value='SM North EDSA';$('to').value='Intramuros'}
   go();
  }catch(e){$('out').innerHTML='<div class="cm-empty">'+t('Hindi ma-load ang mga ruta. I-reload ang page para subukan ulit.','Could not load the routes. Reload the page to try again.')+'</div>'}
