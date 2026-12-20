@@ -25,6 +25,9 @@ const PLACES=[
 ['Novaliches Bayan',14.7225,121.0398,1],['SM Fairview',14.7339,121.0571,1],['Monumento (Caloocan)',14.6545,120.9840],['Valenzuela City Hall',14.7001,120.9832,1],['Malabon City Hall',14.6626,120.9567,1],
 ['Navotas City Hall',14.6667,120.9417,1],['Las Piñas City Hall',14.4476,120.9935,1],['Alabang Town Center',14.4235,121.0306,1]];
 
+// Town and city centers in Bulacan, Pampanga, Cavite and Laguna (OpenStreetMap place nodes, Dec 2026). Tricycles are usual there.
+const PROV_PLACES=[['Alaminos, Laguna',14.065,121.2464,1],['Alfonso, Cavite',14.138,120.8554,1],['Amadeo, Cavite',14.1699,120.9218,1],['Angat, Bulacan',14.9278,121.0291,1],['Angeles City, Pampanga',15.145,120.5887,1],['Apalit, Pampanga',14.9499,120.7588,1],['Arayat, Pampanga',15.1505,120.7727,1],['Bacolor, Pampanga',14.9966,120.6514,1],['Bacoor City, Cavite',14.4593,120.9402,1],['Balagtas, Bulacan',14.8178,120.9064,1],['Baliwag City, Bulacan',14.9542,120.9009,1],['Bay, Laguna',14.181,121.2848,1],['Biñan City, Laguna',14.3388,121.0842,1],['Bocaue, Bulacan',14.7954,120.9254,1],['Bulakan, Bulacan',14.7947,120.8793,1],['Bustos, Bulacan',14.9535,120.9188,1],['Cabuyao City, Laguna',14.2801,121.1235,1],['Calamba City, Laguna',14.206,121.1556,1],['Calauan, Laguna',14.1454,121.315,1],['Calumpit, Bulacan',14.9152,120.7662,1],['Candaba, Pampanga',15.0924,120.8273,1],['Carmona City, Cavite',14.3135,121.0574,1],['Cavinti, Laguna',14.2454,121.507,1],['Cavite City, Cavite',14.4821,120.9089,1],['Clark International Airport, Pampanga',15.1859,120.56,1],['Dasmariñas City, Cavite',14.3271,120.9371,1],['Dau Bus Terminal, Mabalacat, Pampanga',15.1798,120.5884,1],['Doña Remedios Trinidad, Bulacan',14.9706,121.0648,1],['Famy, Laguna',14.4354,121.4492,1],['Floridablanca, Pampanga',14.9746,120.5277,1],['General Emilio Aguinaldo, Cavite',14.1843,120.7964,1],['General Mariano Alvarez, Cavite',14.2955,121.0071,1],['General Trias City, Cavite',14.3861,120.8803,1],['Guagua, Pampanga',14.9654,120.6336,1],['Guiguinto, Bulacan',14.8282,120.8786,1],['Hagonoy, Bulacan',14.8355,120.7335,1],['Imus City, Cavite',14.429,120.9366,1],['Indang, Cavite',14.1958,120.8785,1],['Kalayaan, Laguna',14.3276,121.4799,1],['Kawit, Cavite',14.4443,120.9035,1],['Liliw, Laguna',14.1303,121.4358,1],['Los Baños, Laguna',14.1791,121.2218,1],['Lubao, Pampanga',14.9378,120.6005,1],['Luisiana, Laguna',14.185,121.51,1],['Lumban, Laguna',14.2975,121.4591,1],['Mabalacat City, Pampanga',15.2251,120.5734,1],['Mabitac, Laguna',14.4259,121.4294,1],['Macabebe, Pampanga',14.9082,120.715,1],['Magalang, Pampanga',15.2141,120.6616,1],['Magallanes, Cavite',14.1875,120.7573,1],['Magdalena, Laguna',14.1996,121.4293,1],['Majayjay, Laguna',14.1456,121.4725,1],['Malolos City, Bulacan',14.8438,120.8114,1],['Maragondon, Cavite',14.2741,120.7349,1],['Marilao, Bulacan',14.7576,120.9485,1],['Masantol, Pampanga',14.8929,120.7053,1],['Mendez, Cavite',14.1301,120.9051,1],['Mexico, Pampanga',15.0644,120.7205,1],['Meycauayan City, Bulacan',14.7345,120.9572,1],['Minalin, Pampanga',14.9675,120.6831,1],['Nagcarlan, Laguna',14.1332,121.4153,1],['Naic, Cavite',14.3192,120.7643,1],['Norzagaray, Bulacan',14.9056,121.0423,1],['Noveleta, Cavite',14.4278,120.8808,1],['Obando, Bulacan',14.7099,120.9365,1],['Paete, Laguna',14.3641,121.4816,1],['Pagsanjan, Laguna',14.2729,121.4558,1],['Pakil, Laguna',14.3808,121.4786,1],['Pandi, Bulacan',14.8654,120.9572,1],['Pangil, Laguna',14.4029,121.4678,1],['Paombong, Bulacan',14.8364,120.7875,1],['Pila, Laguna',14.2347,121.3641,1],['Plaridel, Bulacan',14.8863,120.8599,1],['Porac, Pampanga',15.0726,120.543,1],['Pulilan, Bulacan',14.9023,120.8488,1],['Rizal, Laguna',14.11,121.3934,1],['Rosario, Cavite',14.4167,120.8553,1],['SM City Clark, Pampanga',15.1676,120.5806,1],['San Fernando City, Pampanga',15.0278,120.6934,1],['San Ildefonso, Bulacan',15.0781,120.9398,1],['San Jose del Monte City, Bulacan',14.8102,121.0474,1],['San Luis, Pampanga',15.0387,120.7898,1],['San Miguel, Bulacan',15.1405,120.9771,1],['San Pablo City, Laguna',14.0701,121.3256,1],['San Pedro City, Laguna',14.3639,121.0568,1],['San Rafael, Bulacan',14.9581,120.9637,1],['San Simon, Pampanga',14.9955,120.7792,1],['Santa Ana, Pampanga',15.0947,120.766,1],['Santa Cruz, Laguna',14.2818,121.4149,1],['Santa Maria, Bulacan',14.8188,120.9607,1],['Santa Maria, Laguna',14.47,121.423,1],['Santa Rita, Pampanga',15.0001,120.6173,1],['Santa Rosa City, Laguna',14.3141,121.1123,1],['Santo Tomas, Pampanga',14.9888,120.709,1],['Sasmuan, Pampanga',14.9362,120.6227,1],['Silang, Cavite',14.2234,120.9743,1],['Siniloan, Laguna',14.4215,121.4444,1],['Tagaytay City, Cavite',14.0993,120.9392,1],['Tanza, Cavite',14.4007,120.8573,1],['Ternate, Cavite',14.2862,120.716,1],['Trece Martires City, Cavite',14.2822,120.8684,1],['UP Los Baños, Laguna',14.1675,121.2434,1],['Victoria, Laguna',14.227,121.3281,1]];
+
 // ---------- Fares ----------
 const q4=x=>Math.round(x*4)/4, peso=x=>'₱'+(Number.isInteger(x)?x:x.toFixed(2));
 const FARE={
@@ -97,7 +100,7 @@ function build(data,osm){
  // searchable names
  const seen=new Set(),opts=[];
  const push=(label,p)=>{if(!seen.has(label)){seen.add(label);opts.push([label,p])}};
- PLACES.forEach(p=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]}));
+ [...PLACES,...PROV_PLACES].forEach(p=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]}));
  for(const [k,L] of Object.entries(LINES))if(k!=='CR')L.ids.forEach(i=>push(`${stops[i].name} (${L.name} station)`,{name:stops[i].name+' station',lat:stops[i].lat,lng:stops[i].lng}));
  const cnt={};stops.forEach(s=>{if(!s.line)cnt[s.name]=(cnt[s.name]||0)+1});
  stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng})});
@@ -121,9 +124,11 @@ function endLegs(p,o,isEnd){
  // walk to stops within 1 km; tricycle when nothing is walkable, or where tricycles are usual
  const out=[];const w=near(p,1.0);
  w.slice(0,40).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- if(w.length<3||p.tri)near(p,3).filter(([,d])=>d>0.6).slice(0,12).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1})]));
+ if(w.length<3||p.tri)near(p,p.tri&&!inMM(p)?5:3).filter(([,d])=>d>0.6).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1})]));
  return out;
 }
+// Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
+const inMM=p=>p.lat>=14.35&&p.lat<=14.80&&p.lng>=120.90&&p.lng<=121.15;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
  const wq=crit==='fast'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
@@ -151,7 +156,7 @@ function raptor(A,B,o,crit,ban){
      const c=C[R.s[b]]+wq(R,km,i-b);
      if(c<rideC[s]&&c<cur[s]){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b)}}
     }
-    if(C[s]<Infinity&&(!R.lh||stops[s].name))boards.push(i);
+    if(C[s]<Infinity&&(!R.lh||stops[s].name||(R.mode==='prov'&&!inMM(stops[s]))))boards.push(i);
    }
   }
   marked=new Set();
@@ -188,7 +193,7 @@ function plan(A,B,o){
  const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
  // look again while steering away from the rides already found, to surface real alternatives
  const ban=new Set();
- for(let r=0;r<2;r++){
+ for(let r=0;r<1;r++){
   for(const j of cands)if(j.sig!=='walk'&&score(j)<=score(best())*1.6+20)for(const l of j.legs)if(l.route!=null)ban.add(rkey(routes[l.route]));
   cands.push(...raptor(A,B,o,'fast',ban).map(sum));
  }
@@ -208,7 +213,9 @@ const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricy
 const fmtMin=m=>{m=Math.round(m/5)*5||5;return m<60?m+' min':Math.floor(m/60)+' '+t('oras','hr')+(m%60?' '+m%60+' min':'')};
 let RES=[],cur=0,A=null,B=null,O={tr:'mod'};
 function trafficNow(){const v=$('traffic').value;if(v!=='auto')return v;const d=new Date(),h=d.getHours()+d.getMinutes()/60,wk=d.getDay()%6!==0;if(h<5||h>=22)return'light';if(wk&&((h>=6&&h<9.5)||(h>=16.5&&h<20)))return'heavy';return'mod'}
-const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||t('isang hintuan sa daang ito','a stop on this road'));
+// unnamed stops: say which town or landmark they are near
+const nearTown=p=>{let best=null,bd=4;for(const q of [...PLACES,...PROV_PLACES]){const d=hav(p,{lat:q[1],lng:q[2]});if(d<bd){bd=d;best=q[0]}}return best?t('isang hintuan malapit sa ','a stop near ')+best:t('isang hintuan sa daang ito','a stop on this road')};
+const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||nearTown(stops[i]));
 function legHTML(l){
  const [mn,c]=MODE[l.mode];let what,detail,tag='';
  if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min)}
@@ -217,7 +224,7 @@ function legHTML(l){
   what=`${kind}${R.ref?' '+esc(R.ref):''}: <q>${esc(R.name)}</q>`;
   const on=where(l.from),off=where(l.to);
   detail=`${t('Sumakay sa ','Board at ')+esc(on)}${off?t(', bumaba sa ',', get off at ')+esc(off):''} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
-  tag=R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'||l.mode==='prov'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
+  tag=R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
   if(l.mode==='jeep'&&!R.jt)tag+='<div><span class="cm-tag">'+t('Hindi nakalista kung tradisyonal o modern. Pamasahe ng tradisyonal ang ginamit; '+peso(fareR({...R,jt:'mod'},l.km,O))+' kung modern.','Not listed as traditional or modern. Traditional fare used; '+peso(fareR({...R,jt:'mod'},l.km,O))+' if it is a modern jeep.')+'</span></div>'}
  else{const R=routes[l.route];what=t(`${esc(R.name)} mula ${esc(where(l.from))} hanggang ${esc(where(l.to))}`,`${esc(R.name)} from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
   if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}}
@@ -254,7 +261,8 @@ const M=(()=>{
  const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){}};
  if(!el||!window.L)return noop;
  const L=window.L;let next='from';
- const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false});
+ const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
+ // on touch screens one finger scrolls the page; two fingers pinch and move the map
  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  const icon=k=>L.divIcon({className:'cm-pin-w',html:`<span class="cm-pin ${k}"><i>${k==='from'?'A':'B'}</i></span>`,iconSize:[34,34],iconAnchor:[17,34]});

@@ -137,7 +137,9 @@ APPS.append(dict(
  script='/assets/papeles.js'))
 
 # ---------------------------------------------------------------- Commute Mo
-CM_CSS = '''.cm-via{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+CM_CSS = '''@media(max-width:520px){.cm-tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.cm-tr i{grid-column:1/-1}.cm-tr b{white-space:nowrap;text-align:right}.cm-traffic{gap:8px}}
+@media(max-width:600px){table.cm-rules thead{display:none}table.cm-rules,table.cm-rules tbody,table.cm-rules tr,table.cm-rules td{display:block;width:auto}table.cm-rules tr{padding:10px 0;border-top:1px solid var(--line)}table.cm-rules td{border:0;padding:2px 0}}
+.cm-via{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cm-trip{border:1.5px solid var(--line);border-radius:14px;margin:0 0 10px;background:var(--card)}
 .cm-trip[open]{border-color:var(--acd);box-shadow:0 0 0 1px var(--acd)}
 .cm-trip>summary{list-style:none;cursor:pointer;padding:12px 14px;position:relative}
@@ -200,8 +202,8 @@ APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS,
  head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js'],
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
- desc=('Ilagay kung saan ka galing at saan pupunta. Ipapakita ng Commute Mo ang ruta sa jeep, bus, P2P, provincial bus, LRT at MRT, ang pamasahe sa bawat sakay, at ang oras ng biyahe sa light, moderate at heavy traffic.',
-       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
+ desc=('Ilagay kung saan ka galing at saan pupunta. Ipapakita ng Commute Mo ang ruta sa jeep, bus, P2P, provincial bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, ang pamasahe sa bawat sakay, at ang oras ng biyahe sa light, moderate at heavy traffic.',
+       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite and Laguna, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
  h1=('Commute Mo', 'Commute Mo'),
  lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
        'Where are you coming from, and where are you going? See the fastest and cheapest way to commute, the total fare, and how long the trip takes depending on traffic.'),
@@ -221,7 +223,7 @@ APPS.append(dict(
   <div class="cm-mapbox">
    <div class="cm-pinbar" role="group" aria-label="Saan ilalagay ang pin" data-en-al="Where the pin goes"><span>''' + T('I-tap ang mapa para mag-pin:', 'Tap the map to pin:') + '''</span><button type="button" data-cm-pin="from" aria-pressed="true"><b class="cm-pin from">A</b> ''' + T('Mula', 'From') + '''</button><button type="button" data-cm-pin="to" aria-pressed="false"><b class="cm-pin to">B</b> ''' + T('Papunta', 'To') + '''</button></div>
    <div id="c-map" class="cm-map" role="application" aria-label="Mapa: i-tap para i-pin ang simula at pupuntahan" data-en-al="Map: tap to pin the start and destination"></div>
-   <p class="tiny">''' + T('Puwedeng i-drag ang pin para ilipat. Ang route ng napiling biyahe ay lalabas sa mapa.', 'Drag a pin to move it. The route of the chosen trip shows on the map.', 'span') + '''</p>
+   <p class="tiny">''' + T('Puwedeng i-drag ang pin para ilipat. Ang route ng napiling biyahe ay lalabas sa mapa. Sa phone, gumamit ng dalawang daliri para igalaw ang mapa.', 'Drag a pin to move it. The route of the chosen trip shows on the map. On a phone, use two fingers to move the map.', 'span') + '''</p>
   </div>
   <p class="row"><button type="submit" class="btn" id="c-go">''' + T('Hanapin ang ruta', 'Find a route') + '''</button></p>
   <datalist id="c-places"></datalist>
@@ -241,20 +243,20 @@ APPS.append(dict(
 
 <div class="call"><span class="i">ℹ️</span><div>''' + T(
  '<b>Ano ang kaya at hindi kaya ng Commute Mo</b><ul class="cm-notes">'
- '<li>Unang ginagamit ang kasalukuyang ruta mula sa OpenStreetMap (na-download Disyembre 20, 2026): 371 jeep, 153 city bus (kasama ang libreng Q City Bus at Pasig Bus), 26 UV Express, 58 P2P at 251 provincial bus. Hindi pa kumpleto ang OpenStreetMap.</li>'
+ '<li>Sakop ang Metro Manila at ang Bulacan, Pampanga, Cavite at Laguna. Unang ginagamit ang kasalukuyang ruta mula sa OpenStreetMap (na-download Disyembre 20, 2026): 419 jeep, 156 city bus (kasama ang libreng Q City Bus at Pasig Bus), 25 UV Express, 58 P2P, 254 provincial bus at ilang ruta ng tricycle. Hindi pa kumpleto ang OpenStreetMap, lalo na sa probinsya.</li>'
  '<li>Kung wala pa sa OpenStreetMap, ginagamit ang 1,522 ruta ng jeep mula sa 2015 route list ng gobyerno (DOTC/LTFRB GTFS). May marka ang mga ito, at baka nagbago na. Tingnan palagi ang signboard.</li>'
- '<li>Ang P2P at provincial bus ay sumasakay lang sa terminal at itinakdang hintuan. Puwedeng hanapin ang terminal sa pangalan.</li>'
+ '<li>Ang P2P ay sumasakay lang sa terminal at itinakdang hintuan. Ang provincial bus ay sa terminal lang sa Metro Manila, pero puwedeng pumara sa daan sa probinsya. Puwedeng hanapin ang terminal, bayan o lungsod sa pangalan.</li>'
  '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi.</li>'
  '<li>Tren: LRT-1 (hanggang Dr. Santos), LRT-2 (hanggang Antipolo) at MRT-3, ang mga linyang tumatakbo sa Metro Manila ngayong Disyembre 2026. Hindi pa bukas ang MRT-7, NSCR at Metro Manila Subway, at suspendido ang PNR sa Metro Manila.</li>'
- '<li>Lalabas lang ang tricycle sa una o huling bahagi kung walang hintuan na malalakad. Tantiya lang ang pamasahe nito.</li>'
+ '<li>Lalabas ang tricycle sa una o huling bahagi kung walang hintuan na malalakad (hanggang 5 km sa mga bayan sa probinsya). Tantiya lang ang pamasahe nito, at tuwid na linya lang ang guhit nito sa mapa.</li>'
  '<li>Hindi ito app ng DOTr o LTFRB. Laging sundin ang pamasaheng nakapaskil sa sasakyan.</li></ul>',
  '<b>What Commute Mo can and can\'t do</b><ul class="cm-notes">'
- '<li>Current routes from OpenStreetMap (downloaded December 20, 2026) come first: 371 jeepney, 153 city bus (including the free Q City Bus and Pasig Bus), 26 UV Express, 58 P2P and 251 provincial bus routes. OpenStreetMap doesn\'t have every route yet.</li>'
+ '<li>Covers Metro Manila plus Bulacan, Pampanga, Cavite and Laguna. Current routes from OpenStreetMap (downloaded December 20, 2026) come first: 419 jeepney, 156 city bus (including the free Q City Bus and Pasig Bus), 25 UV Express, 58 P2P and 254 provincial bus routes, plus a few tricycle routes. OpenStreetMap doesn\'t have every route yet, especially in the provinces.</li>'
  '<li>Where OpenStreetMap has no route yet, the app falls back on 1,522 jeepney routes from the government\'s 2015 route list (DOTC/LTFRB GTFS). Those are marked, and some may have changed. Always check the signboard.</li>'
- '<li>P2P and provincial buses only pick up at terminals and set stops. You can search for a terminal by name.</li>'
+ '<li>P2P buses only pick up at terminals and set stops. Provincial buses board only at terminals in Metro Manila, but can be flagged down on the road in the provinces. You can search for a terminal, town or city by name.</li>'
  '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night.</li>'
  '<li>Trains: LRT-1 (to Dr. Santos), LRT-2 (to Antipolo) and MRT-3, the lines running in Metro Manila as of December 2026. MRT-7, NSCR and the Metro Manila Subway aren\'t open yet, and PNR\'s Metro Manila trains are suspended.</li>'
- '<li>Tricycles appear only for the first or last stretch when no stop is within walking distance. Their fare is a guess.</li>'
+ '<li>Tricycles appear for the first or last stretch when no stop is within walking distance (up to 5 km in provincial towns). Their fare is a guess, and they are drawn as straight lines on the map.</li>'
  '<li>This is not a DOTr or LTFRB app. The fare posted in the vehicle always prevails.</li></ul>', 'div') + '''</div></div>
 <p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) at DOTC (2015 GTFS, ayon sa Sakay.ph). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) and DOTC (2015 GTFS, as kept by Sakay.ph). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
 ''',
