@@ -1,0 +1,101 @@
+# Builds data/commute/extra-routes.json: routes that Google Maps showed (Dec 2026) but our OpenStreetMap build lacks.
+# 1. BGC Bus routes, taken from an Overpass export (osm.py skips network=BGC Bus); the Night Route is left out.
+# 2. A few long-haul buses OSM has no relation for, typed in by hand from Google Maps transit directions.
+# Same format as osm-routes.json, plus a source per route ('osm' or 'manual').
+# 3. Which OSM route stops are on an expressway (see XWAY below).
+# Usage: python3 -I tools/commute/extra.py export.json data/commute/osm-routes.json data/commute/extra-routes.json
+import json,math,sys
+src,osm_path,out=sys.argv[1:4]
+def hav(a,b):
+    dl=math.radians(b[0]-a[0]);dn=math.radians(b[1]-a[1])
+    x=math.sin(dl/2)**2+math.cos(math.radians(a[0]))*math.cos(math.radians(b[0]))*math.sin(dn/2)**2
+    return 12742*math.asin(math.sqrt(x))
+S=[];idx={};R=[]
+def sid(key,lat,lng,name='',term=0):
+    if key not in idx:
+        idx[key]=len(S);S.append([round(lat,5),round(lng,5),name]+([1] if term else []))
+    return idx[key]
+
+# --- BGC Bus (OpenStreetMap). Google Maps showed a ₱12 fare on the West routes (Dec 2026); we use it for every route.
+BGC_FARE=12
+E=json.load(open(src))['elements']
+N={e['id']:e for e in E if e['type']=='node'}
+for r in E:
+    t=r.get('tags',{})
+    if r['type']!='relation' or t.get('network')!='BGC Bus' or t.get('ref')=='NR': continue
+    ids=[]
+    for m in r['members']:
+        if m['type']!='node' or m['ref'] not in N or not m['role'].startswith(('platform','stop')): continue
+        n=N[m['ref']];ll=(n['lat'],n['lon'])
+        if ids and hav(S[ids[-1]][:2],ll)<0.06: continue
+        ids.append(sid(('n',n['id']),*ll,n.get('tags',{}).get('name','')))
+    if len(ids)<2: continue
+    R.append([t.get('name','').strip(),t.get('ref',''),'bus',None,0,1.15,ids,BGC_FARE,'osm'])
+
+# --- Hand-entered routes. Stops are terminals from OpenStreetMap; f = road length over straight-line length (our estimate).
+# (name, operator ref, mode, f, fixed fare or None, [(stop name, lat, lng), ...])
+MANUAL=[
+ # Google Maps: "Alabang Town Center - Greenbelt 5", RRCG P2P, ₱110, non-stop
+ ('Alabang Town Center–Greenbelt 5 P2P','RRCG','p2p',1.25,110,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Greenbelt 5',14.55317,121.0216)]),
+ # Google Maps: "Calamba - One Ayala", Saint Rose Transit, non-stop from One Ayala
+ ('Calamba–One Ayala','Saint Rose','prov',1.25,None,[('One Ayala',14.55029,121.02816),('SM City Calamba',14.20311,121.15782)]),
+ # Google Maps: "Cubao - Hagonoy", First North Luzon Transit, Cubao to Malolos non-stop. Its Cubao stop is the Five Star terminal on EDSA.
+ ('Cubao–Hagonoy via Malolos','FNLT','prov',1.35,None,[('Five Star Cubao Terminal',14.62382,121.04968),('Malolos (Cubao bus stop)',14.85262,120.8164),('First North Luzon Transit Hagonoy Terminal',14.83361,120.73403)]),
+ # Rome2Rio and local guides: from Manila you reach Floridablanca by bus to San Fernando or Lubao, then jeep. OSM has no jeep routes there.
+ ('Floridablanca–San Fernando via Guagua','','jeep',1.2,None,[('Floridablanca town proper',14.9746,120.5277),('Guagua',14.9654,120.6336),('Bacolor',14.9966,120.6514),('San Fernando (Pampanga)',15.0278,120.6934)]),
+]
+for name,ref,mode,f,fare,st in MANUAL:
+    if mode=='jeep':
+        # jeeps stop anywhere: add a stop every ~0.8 km between the named points
+        pts=[]
+        for (n1,a1,b1),(n2,a2,b2) in zip(st,st[1:]):
+            k=max(1,round(hav((a1,b1),(a2,b2))/0.8))
+            pts+=[(n1 if j==0 else '',a1+(a2-a1)*j/k,b1+(b2-b1)*j/k) for j in range(k)]
+        st=pts+[st[-1]]
+    ids=[sid(('m',name,n,la),la,lo,n,0 if mode=='jeep' else 1) for n,la,lo in st]
+    R.append([name,ref,mode,None,0,f,ids,fare,'manual'])
+    R.append([name,ref,mode,None,0,f,ids[::-1],fare,'manual'])
+# --- OSM routes to leave out. These two Genesis/Bataan Transit buses (ref 818) come out of osm.py as jeeps, and their stops
+# run back and forth, so the planner rode them from Pasay toward Mariveles.
+DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighway, Roxas Boulevard, and EDSA',
+ 'Genesis and Bataan Transit: Mariveles → PITX']
+
+# --- OSM routes mapped in one direction only, whose buses plainly run both ways (the planner also rides these in reverse).
+# PITX–Olongapo City is mapped only toward PITX, so nobody could ride it from Manila to Guagua and Lubao.
+REVERSE=['PITX–Olongapo City']
+
+# --- Expressway stops. Provincial buses neither pick up nor drop off on SCTEX, NLEX, SLEX, TPLEX, CALAX or STAR.
+# We have no road types in our export, so each expressway is traced by a bus route that runs on it, cut to the stretch
+# between its first and last interchange (our reading of the map). An OSM route stop within 300 m of a trace is marked.
+# (route name, lat min, lat max, lng min, lng max)
+XWAY=[
+ ('Cubao–Baguio City via TPLEX (outbound)',14.68,15.17,120,122),   # NLEX, Valenzuela to Mabalacat
+ ('Cubao–Baguio City via TPLEX (outbound)',15.45,16.00,120,122),   # TPLEX, Tarlac to Rosario
+ ('Victory Liner: Dau → Olongapo',14.83,15.16,120,122),            # SCTEX, Clark to Tipo
+ ('Bus Route: Mariveles → Baguio City',14.88,15.45,120,122),       # SCTEX, Dinalupihan to Tarlac
+ ('San Pedro–Calamba via SLEX (southbound)',14.21,14.36,120,122),  # SLEX, San Pedro to Calamba
+ ('PITX–Santa Cruz, Laguna via Skyway, Pila (outbound)',14.21,14.36,120,122),
+ ('PITX–Balayan via CALAX (outbound)',14.22,14.33,120.985,121.08), # CALAX, Silang to Mamplasan
+ ('PITX–Batangas City via Skyway (outbound)',13.79,14.08,120,122), # STAR, Santo Tomas to Batangas
+]
+O=json.load(open(osm_path))
+OS=O['stops'];traces=[]
+for nm,la0,la1,lo0,lo1 in XWAY:
+    r=[r for r in O['routes'] if r[0]==nm]
+    if not r: print('no route',nm);continue
+    traces.append([OS[i][:2] for i in r[0][6] if la0<=OS[i][0]<=la1 and lo0<=OS[i][1]<=lo1])
+def segd(p,a,b):
+    # distance in km from p to segment ab (flat earth is fine at this scale)
+    k=111.32;c=math.cos(math.radians(p[0]))
+    ax,ay=(a[1]-p[1])*k*c,(a[0]-p[0])*k;bx,by=(b[1]-p[1])*k*c,(b[0]-p[0])*k
+    dx,dy=bx-ax,by-ay;L=dx*dx+dy*dy
+    t=0 if L==0 else max(0,min(1,-(ax*dx+ay*dy)/L))
+    return math.hypot(ax+t*dx,ay+t*dy)
+xw=[]
+for i,st in enumerate(OS):
+    if len(st)>3 and st[3]: continue   # terminals stay usable
+    p=st[:2]
+    if any(min(t[0][0],t[-1][0])-0.01<=p[0]<=max(t[0][0],t[-1][0])+0.01 and any(segd(p,a,b)<0.3 for a,b in zip(t,t[1:])) for t in traces if len(t)>1): xw.append(i)
+print(len(xw),'expressway stops')
+json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE},open(out,'w'),ensure_ascii=False,separators=(',',':'))
+print(len(S),'stops',len(R),'routes',[r[0] for r in R])
