@@ -309,7 +309,7 @@ document.addEventListener('presyo:lang',()=>{if(RES.length)render()});
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,find,stops,routes,build};
+window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown};
 
 async function load(){
  try{
@@ -320,6 +320,8 @@ async function load(){
   for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('Nilo-load ang 2015 na ruta ng jeep… ','Loading 2015 jeepney routes… ')+Math.round(got/1024)+' KB'}
   const text=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   build(JSON.parse(text),osm,await lmP);
+  // links like /commute/?from=Cubao&to=Makati open with the trip filled in
+  const q=new URLSearchParams(location.search);if(q.get('from'))$('from').value=q.get('from');if(q.get('to'))$('to').value=q.get('to');
   if(!$('from').value&&!$('to').value){$('from').value='SM North EDSA';$('to').value='Intramuros'}
   go();
  }catch(e){$('out').innerHTML='<div class="cm-empty">'+t('Hindi ma-load ang mga ruta. I-reload ang page para subukan ulit.','Could not load the routes. Reload the page to try again.')+'</div>'}

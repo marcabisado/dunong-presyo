@@ -3,6 +3,7 @@
 # Facts as of December 17, 2026. Each page lists its official sources.
 import html
 import json
+import re
 
 def esc(s): return html.escape(s, quote=True)
 
@@ -315,6 +316,9 @@ def render(app, ctx, topic_guides):
     en_g = ''.join('<a href="%s"><b>%s</b><span>%s</span></a>' % (u, esc(t), esc(d)) for l, u, t, d in topic_guides if l == 'en')
     srcs = ''.join('<li><a href="%s" target="_blank" rel="noopener">%s</a></li>' % (esc(u), esc(n)) for n, u in app['sources'])
     title, desc, h1, lead = app['title'], app['desc'], app['h1'], app['lead']
+    # hreflang pair when the page also has an English twin at /en/<slug>/
+    alt = ('<link rel="alternate" hreflang="fil" href="%s%s"><link rel="alternate" hreflang="en" href="%s/en%s">' % (ctx['SITE'], path, ctx['SITE'], path)) if app.get('en') else ''
+    ld = app['ld'] if app.get('ld') else f'''<script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"{esc(h1[0])}","url":"{ctx['SITE']}{path}","applicationCategory":"{app.get('category', 'FinanceApplication')}","description":{json.dumps(desc[0], ensure_ascii=False)},"operatingSystem":"Any","inLanguage":["fil","en"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"PHP"}},"publisher":{{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}}}</script>'''
     guides = ('<h2 class="sh">%s</h2>\n<div class="gl" data-ab="tl">%s</div>\n<div class="gl" data-ab="en" lang="en">%s</div>' % (T('Mga gabay', 'Guides'), tl_g, en_g)) if (tl_g or en_g) else ''
     return f'''<!DOCTYPE html>
 <!-- Made by Dunong (https://dunong.org). Free to use and share. Keep the visible "Made by Dunong" credit and do not sell it. -->
@@ -326,10 +330,10 @@ def render(app, ctx, topic_guides):
 (function(){{var l='tl';try{{l=localStorage.getItem('presyo.lang')==='en'?'en':'tl'}}catch(e){{}}document.documentElement.setAttribute('data-l',l);if(l==='en')document.documentElement.lang='en'}})()</script>
 <title data-en="{esc(title[1])} · Dunong Presyo">{esc(title[0])} · Dunong Presyo</title>
 <meta name="description" content="{esc(desc[0])}">
-<link rel="canonical" href="{ctx['SITE']}{path}">
+<link rel="canonical" href="{ctx['SITE']}{path}">{alt}
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}{app.get('og', '/assets/og.png')}"><meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"{esc(h1[0])}","url":"{ctx['SITE']}{path}","applicationCategory":"{app.get('category', 'FinanceApplication')}","description":{json.dumps(desc[0], ensure_ascii=False)},"operatingSystem":"Any","inLanguage":["fil","en"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"PHP"}},"publisher":{{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}}}</script>
+{ld}
 {ctx['HEAD_FONTS']}
 {app.get('head', '')}<style>{APP_CSS}{app.get('css', '')}</style>
 {ctx['BEACON']}
@@ -352,7 +356,80 @@ def render(app, ctx, topic_guides):
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/commute/">Commute Mo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {ctx['dfam_for'](path)}
 <script src="/assets/presyo.js"></script>
-{''.join('<script src="%s"></script>' % u for u in app.get('libs', []))}<script src="{app['script']}"></script>
+{''.join('<script src="%s"></script>' % u for u in app.get('libs', []))}{('<script src="%s"></script>' % app['script']) if app.get('script') else ''}
 </body>
 </html>
 '''
+
+
+# ---------------------------------------------------------------- Commute Mo guide pages
+import commute_pages
+EXTRA_PAGES, _cm_links = commute_pages.build(T, esc, CM_RULES_HTML, CHECKED, CHECKED_EN)
+for _a in APPS:
+    if _a['slug'] == 'commute':
+        _a['main'] += _cm_links
+        _a['en'] = True
+
+
+VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
+_ATTR = {'data-en-ph': 'placeholder', 'data-en-al': 'aria-label', 'data-en-title': 'title'}
+
+
+def to_english(page_html, app, site):
+    """English twin of a page: every element with data-en gets its English text (Tagalog kept in data-tl, so the
+    language buttons still work), html lang="en", English title and description, and /en/ in its own address."""
+    path = '/%s/' % app['slug']
+    out, i, cap = [], 0, None  # cap: [tag, depth, start index in out, open tag text, english]
+    for m in re.finditer(r'<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>|<(/?)([a-zA-Z0-9]+)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>', page_html, re.S):
+        text = page_html[i:m.start()]; i = m.end()
+        tok = m.group(0)
+        if cap is not None:
+            cap[5].append(text)
+            name = (m.group(2) or '').lower()
+            if m.group(2) and name == cap[0]:
+                if m.group(1):
+                    cap[1] -= 1
+                    if cap[1] == 0:
+                        inner = ''.join(cap[5])
+                        out.append(cap[3].replace(' data-en=', ' data-tl="%s" data-en=' % html.escape(inner, quote=True), 1) + html.unescape(cap[4]) + tok)
+                        cap = None
+                        continue
+                elif not tok.endswith('/>'):
+                    cap[1] += 1
+            cap[5].append(tok)
+            continue
+        out.append(text)
+        if not m.group(2) or m.group(1):
+            out.append(tok); continue
+        name = m.group(2).lower(); attrs = m.group(3)
+        for a, real in _ATTR.items():
+            am = re.search(r'\s%s="([^"]*)"' % a, attrs)
+            if am:
+                rm = re.search(r'\s%s="([^"]*)"' % real, attrs)
+                old = rm.group(1) if rm else ''
+                attrs = re.sub(r'\s%s="[^"]*"' % real, '', attrs)
+                attrs += ' %s="%s" data-tl-%s="%s"' % (real, am.group(1), real, old)
+        tok = '<%s%s>' % (m.group(2), attrs)
+        em = re.search(r'\sdata-en="([^"]*)"', attrs)
+        if em and name not in VOID and name != 'title':
+            cap = [name, 1, len(out), tok, em.group(1), []]
+            continue
+        if em and name == 'title':
+            j = page_html.index('</title>', i)
+            out.append(tok + html.unescape(em.group(1)))
+            i = j
+            continue
+        out.append(tok)
+    out.append(page_html[i:])
+    s = ''.join(out)
+    title, desc = app['title'], app['desc']
+    s = s.replace('<html lang="fil">', '<html lang="en">', 1)
+    s = s.replace("var l='tl';try{l=localStorage.getItem('presyo.lang')==='en'?'en':'tl'}", "var l='en';try{l=localStorage.getItem('presyo.lang')==='tl'?'tl':'en'}", 1)
+    s = s.replace('<link rel="canonical" href="%s%s">' % (site, path), '<link rel="canonical" href="%s/en%s">' % (site, path), 1)
+    s = s.replace('<meta property="og:url" content="%s%s">' % (site, path), '<meta property="og:url" content="%s/en%s">' % (site, path), 1)
+    for a, b in ((desc[0], desc[1]), (title[0], title[1])):
+        s = s.replace('content="%s"' % esc(a), 'content="%s"' % esc(b))
+    s = s.replace(json.dumps(desc[0], ensure_ascii=False), json.dumps(desc[1], ensure_ascii=False))
+    # links between Commute Mo pages stay in English
+    s = re.sub(r'href="/commute/', 'href="/en/commute/', s)
+    return s
