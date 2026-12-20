@@ -137,7 +137,31 @@ APPS.append(dict(
  script='/assets/papeles.js'))
 
 # ---------------------------------------------------------------- Commute Mo
-CM_CSS = '''.cm .cm-ft{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+CM_CSS = '''.cm-via{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-trip{border:1.5px solid var(--line);border-radius:14px;margin:0 0 10px;background:var(--card)}
+.cm-trip[open]{border-color:var(--acd);box-shadow:0 0 0 1px var(--acd)}
+.cm-trip>summary{list-style:none;cursor:pointer;padding:12px 14px;position:relative}
+.cm-trip>summary::-webkit-details-marker{display:none}
+.cm-trip>summary::after{content:"▾";position:absolute;right:14px;top:12px;font-size:18px;color:var(--soft);transition:transform .15s}
+.cm-trip[open]>summary::after{transform:rotate(180deg)}
+.cm-sum{display:grid;gap:6px;padding-right:22px}.cm-sum-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cm-sum-t:empty{display:none}
+.cm-alt{font-weight:600;font-size:14px;color:var(--soft)}
+.cm-badge{font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--band);color:var(--acd)}.cm-badge.fast{background:var(--acd);color:var(--bg)}.cm-badge.cheap{background:var(--greenbg);color:var(--green)}
+.cm-sum-n{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}.cm-sum-n b{font-size:22px;font-weight:800}.cm-sum-n span{color:var(--soft)}
+.cm-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.cm-chips .cm-mode{margin:0}.cm-arr{color:var(--soft);font-weight:700}
+.cm-body{padding:0 14px 12px;border-top:1px solid var(--line)}.cm-sub{margin:10px 0 4px;color:var(--soft);font-size:15px}
+.cm-fare small{display:block;font-weight:600;font-size:13.5px;color:var(--soft)}
+.cm-map{height:360px;border-radius:14px;border:1.5px solid var(--line);margin-top:6px;z-index:0}
+@media(max-width:600px){.cm-map{height:300px}}
+.cm-mapbox{margin-top:16px}.cm-pinbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600;font-size:15px}
+.cm-pinbar button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px 4px 6px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.cm-pinbar button[aria-pressed=true]{border-color:var(--acd);box-shadow:0 0 0 2px var(--acd) inset}
+.cm-pin{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);color:#fff;font:700 13px/1 Outfit,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.cm-pin.from{background:#1f6b3a}.cm-pin.to{background:#a3202c}
+.cm-pinbar .cm-pin{transform:none;border-radius:50%;width:24px;height:24px;box-shadow:none;border:0}
+.cm-pin-w{background:none;border:0}.cm-pin-w .cm-pin{width:32px;height:32px;margin:0 0 0 1px;font-size:15px}
+.cm-pin-w .cm-pin i{font-style:normal;transform:rotate(45deg)}
+.cm .cm-ft{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
 .cm-swap{min-height:48px;width:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
 .cm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px}
 @media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-swap{justify-self:start}}
@@ -174,6 +198,7 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 
 APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS,
+ head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js'],
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
  desc=('Ilagay kung saan ka galing at saan pupunta. Ipapakita ng Commute Mo ang ruta sa jeep, bus, P2P, provincial bus, LRT at MRT, ang pamasahe sa bawat sakay, at ang oras ng biyahe sa light, moderate at heavy traffic.',
        'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
@@ -191,9 +216,12 @@ APPS.append(dict(
   </div>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
-   <label class="f"><span>''' + T('Uri ng jeep', 'Jeepney type') + '''</span><select class="in" id="c-jeep"><option value="trad" data-en="Traditional jeep">Tradisyonal na jeep</option><option value="mod" data-en="Modern jeep">Modern jeep</option></select></label>
-   <label class="f"><span>''' + T('Tiket sa tren', 'Train ticket') + '''</span><select class="in" id="c-ticket"><option value="beep" data-en="Beep card">Beep card</option><option value="sjt" data-en="Single journey ticket">Single journey ticket</option></select></label>
    <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (time of day)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
+  </div>
+  <div class="cm-mapbox">
+   <div class="cm-pinbar" role="group" aria-label="Saan ilalagay ang pin" data-en-al="Where the pin goes"><span>''' + T('I-tap ang mapa para mag-pin:', 'Tap the map to pin:') + '''</span><button type="button" data-cm-pin="from" aria-pressed="true"><b class="cm-pin from">A</b> ''' + T('Mula', 'From') + '''</button><button type="button" data-cm-pin="to" aria-pressed="false"><b class="cm-pin to">B</b> ''' + T('Papunta', 'To') + '''</button></div>
+   <div id="c-map" class="cm-map" role="application" aria-label="Mapa: i-tap para i-pin ang simula at pupuntahan" data-en-al="Map: tap to pin the start and destination"></div>
+   <p class="tiny">''' + T('Puwedeng i-drag ang pin para ilipat. Ang route ng napiling biyahe ay lalabas sa mapa.', 'Drag a pin to move it. The route of the chosen trip shows on the map.', 'span') + '''</p>
   </div>
   <p class="row"><button type="submit" class="btn" id="c-go">''' + T('Hanapin ang ruta', 'Find a route') + '''</button></p>
   <datalist id="c-places"></datalist>
@@ -201,8 +229,7 @@ APPS.append(dict(
 </section>
 
 <section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">
- <h2 class="sh" id="h-cm-r">''' + T('Ruta at pamasahe', 'Route and fare') + '''</h2>
- <div class="cm-tabs" id="c-tabs" role="tablist"></div>
+ <h2 class="sh" id="h-cm-r">''' + T('Mga ruta at pamasahe', 'Routes and fares') + '''</h2>
  <div id="c-out"><div class="cm-empty" id="c-loading">''' + T('Nilo-load ang mga ruta ng jeep at bus…', 'Loading jeepney and bus routes…') + '''</div></div>
 </section>
 
@@ -284,7 +311,7 @@ def render(app, ctx, topic_guides):
 <meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"{esc(h1[0])}","url":"{ctx['SITE']}{path}","applicationCategory":"FinanceApplication","operatingSystem":"Any","inLanguage":["fil","en"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"PHP"}},"publisher":{{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}}}</script>
 {ctx['HEAD_FONTS']}
-<style>{APP_CSS}{app.get('css', '')}</style>
+{app.get('head', '')}<style>{APP_CSS}{app.get('css', '')}</style>
 {ctx['BEACON']}
 </head>
 <body>
@@ -305,7 +332,7 @@ def render(app, ctx, topic_guides):
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/commute/">Commute Mo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {ctx['dfam_for'](path)}
 <script src="/assets/presyo.js"></script>
-<script src="{app['script']}"></script>
+{''.join('<script src="%s"></script>' % u for u in app.get('libs', []))}<script src="{app['script']}"></script>
 </body>
 </html>
 '''
