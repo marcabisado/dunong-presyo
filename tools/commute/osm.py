@@ -19,8 +19,16 @@ def classify(r):
     t=r['tags'];g=lambda k:t.get(k,'');ref=g('ref');net=g('network');name=g('name')
     if ref.startswith('PNR') or ref in('1','EC','N','VNS','SNS1') or net in('BGC Bus','Love Bus','DOTr Medical Route') or 'Shuttle' in name or 'E-trike' in name: return None
     if net=='P2P' or 'P2P' in name or 'UBE Express' in name: return ('p2p',None,False)
-    if net in('Victory Liner','DCBus','PH:PUB') or 'Interregional' in net or 'Inter-Regional' in net or (('Region' in net or net=='LTFRB PUB') and g('bus')!='share_taxi' and 'PUJ' not in net and 'UV' not in name and not re.match(r'^\d',ref)): return ('prov',None,False)
-    if 'UV Express' in name or 'UV' in net: return ('uv',None,False)
+    if 'Tricycle' in name or g('route')=='tricycle': return ('tri',None,False)
+    if net=='JAPS' or 'Celyrosa' in name: return ('prov',None,False)
+    if name.startswith('City Bus') or name.startswith('Minibus'): return ('bus',None,False)
+    if 'UV Express' not in name and not re.search(r'\bUV\b',net) and (g('bus')=='share_taxi' or g('route')=='share_taxi' or 'Jeepney' in name or 'PUJ' in name or 'PUJ' in net or 'PUVMP' in net):
+        ch=g('charge');jt=None
+        if re.match(r'^T\d',ref) or re.match(r'^1[23] PHP',ch): jt='trad'
+        elif re.match(r'^15 PHP/4 km \+ 2\.20',ch) or 'Modern' in name or 'PUVMP' in net: jt='mod'
+        return ('jeep',jt,False)
+    if net in('Victory Liner','DCBus','PH:PUB') or 'Interregional' in net or 'Inter-Regional' in net or (('Region' in net or net=='LTFRB PUB') and g('bus')!='share_taxi' and 'PUJ' not in net and not re.search(r'\bUV\b',name) and not re.match(r'^\d',ref)): return ('prov',None,False)
+    if 'UV Express' in name or re.search(r'\bUV\b',net): return ('uv',None,False)
     if net in('QCityBus','Pasig Transport','PH:PUB:Pasig','Quezon City Bus Service') or g('fee')=='no': return ('bus',None,True)
     if g('bus')=='share_taxi' or g('route')=='share_taxi' or re.match(r'^T\d',ref) or 'Jeepney' in name or 'PUJ' in net:
         ch=g('charge');jt=None
@@ -34,7 +42,7 @@ def classify(r):
 def chain(r):
     pts=[]
     for m in r['members']:
-        if m['type']!='way' or m['ref'] not in WY or m['role'] not in('',): continue
+        if m['type']!='way' or m['ref'] not in WY or m['role'] not in('','route'): continue
         ns=[N[n] for n in WY[m['ref']] if n in N]
         if not ns: continue
         if pts:
@@ -49,7 +57,7 @@ def sample(pts,step=0.35,longhaul=False):
     out=[pts[0]];acc=0
     for a,b in zip(pts,pts[1:]):
         acc+=hav(a,b)
-        st=(None if longhaul else step) if inMM(b) else (5 if longhaul else 2)
+        st=(None if longhaul else step) if inMM(b) else (2 if longhaul else 0.8)
         if st and acc>=st: out.append(b);acc=0
     if out[-1]!=pts[-1]: out.append(pts[-1])
     return out
