@@ -166,7 +166,7 @@ function raptor(A,B,o,crit){
    let s=bs,p=fr[s];
    while(p&&p.t!=='acc'){
     if(p.t==='walk'){legs.unshift({...p.l,from:p.s,to:s});s=p.s;p=p.ride}
-    const R=routes[p.r];legs.unshift({...p.l,from:R.s[p.b],to:R.s[p.i],route:p.r,n:p.i-p.b});
+    const R=routes[p.r];legs.unshift({...p.l,from:R.s[p.b],to:R.s[p.i],route:p.r,n:p.i-p.b,b:p.b,i:p.i});
     s=R.s[p.b];p=from[p.k-1][s];
    }
    if(p)legs.unshift({...p.l,from:-1,to:s});
@@ -221,11 +221,62 @@ function show(){
  <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
  <p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues.')}</p>`;
 }
+
+// ---------- Map: tap to pin the start and destination, and see the route ----------
+// Street map from OpenStreetMap's tiles (credit on the map). Leaflet is in /assets/leaflet/.
+const pins={from:null,to:null};
+const pick=id=>{const v=$(id).value,p=pins[id];return p&&v===p.label?[p.label,p]:find(v)};
+const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00'};
+const M=(()=>{
+ const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){}};
+ if(!el||!window.L)return noop;
+ const L=window.L;let next='from';
+ const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false});
+ map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+ const icon=k=>L.divIcon({className:'cm-pin-w',html:`<span class="cm-pin ${k}"><i>${k==='from'?'A':'B'}</i></span>`,iconSize:[34,34],iconAnchor:[17,34]});
+ const mk={},layer=L.layerGroup().addTo(map);
+ const btns=[...document.querySelectorAll('[data-cm-pin]')];
+ const mode=k=>{next=k;btns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmPin===k)))};
+ btns.forEach(b=>b.addEventListener('click',()=>mode(b.dataset.cmPin)));
+ const nearName=ll=>{if(!stops.length)return'';const p={lat:ll.lat,lng:ll.lng};const n=near(p,1.5).find(([s])=>stops[s].name);return n?stops[n[0]].name:''};
+ function drop(k,ll){
+  const nm=nearName(ll);
+  const label='📍 '+(nm?t('Malapit sa ','Near ')+nm:ll.lat.toFixed(4)+', '+ll.lng.toFixed(4));
+  pins[k]={name:label.slice(3),label,lat:ll.lat,lng:ll.lng};
+  $(k).value=label;put(k,ll);
+ }
+ function put(k,ll){
+  if(mk[k])mk[k].setLatLng(ll);
+  else{mk[k]=L.marker(ll,{icon:icon(k),draggable:true,keyboard:false,title:k==='from'?t('Mula','From'):t('Papunta','To')}).addTo(map);
+   mk[k].on('dragend',()=>{drop(k,mk[k].getLatLng());if(both())go()})}
+ }
+ const both=()=>$('from').value.trim()&&$('to').value.trim();
+ map.on('click',e=>{const k=next;drop(k,e.latlng);mode(k==='from'?'to':'from');if(both())go()});
+ return{
+  set(k,p){put(k,[p.lat,p.lng])},
+  fit(){const ms=Object.values(mk);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())).pad(.25),{maxZoom:15})},
+  route(j){
+   layer.clearLayers();if(!j)return;
+   const pt=i=>i===-1?[A.lat,A.lng]:i===-2?[B.lat,B.lng]:[stops[i].lat,stops[i].lng];
+   const all=[];
+   for(const l of j.legs){
+    let ll;
+    if(l.route!=null){const R=routes[l.route];ll=R.s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng])}
+    else ll=[pt(l.from),pt(l.to)];
+    all.push(...ll);
+    L.polyline(ll,{interactive:false,color:HEX[l.mode]||'#1d5aa6',weight:l.mode==='walk'?4:6,opacity:.9,dashArray:l.mode==='walk'?'4 8':null}).addTo(layer);
+   }
+   if(all.length)map.fitBounds(L.latLngBounds(all).pad(.15),{maxZoom:16});
+  },
+  inval(){map.invalidateSize()}
+ };
+})();
 function go(){
  if(!stops.length)return;
- const a=find($('from').value),b=find($('to').value);
+ const a=pick('from'),b=pick('to');
  if(!a||!b||a[0]===b[0]){$('tabs').innerHTML='';$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
- $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];
+ $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];M.set('from',A);M.set('to',B);M.fit();
  const o={disc:$('pax').value==='disc',jeep:$('jeep').value,ticket:$('ticket').value,tr:trafficNow()};O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
  setTimeout(()=>{RES=plan(A,B,o);cur=0;render()},30);
@@ -235,12 +286,13 @@ function render(){
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+'</div>';return}
  show();
 }
+const _show=show;show=function(){_show();M.route(RES[cur]&&RES[cur].j)};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;show()}});
 $('form').addEventListener('submit',e=>{e.preventDefault();go()});
 document.addEventListener('presyo:lang',()=>{rules();if(RES.length)render()});
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());$('ticket').addEventListener('change',()=>RES.length&&go());$('jeep').addEventListener('change',()=>RES.length&&go());
-$('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;go()});
+$('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
 window.CommuteMo={plan,find,stops,routes,build};
 
 async function load(){
