@@ -241,16 +241,41 @@ function shareURL(){const u=new URL(location.pathname,location.origin);u.searchP
 function shareText(j){const sh=n=>n.replace(/^📍 /,'').split(/ \(|, /)[0];
  return t(`${sh(A.name)} papuntang ${sh(B.name)}: ${fmtMin(j.min)}, ${peso(j.fare)} (${j.legs.filter(l=>l.mode!=='walk').map(l=>MODE[l.mode][0]).join(' › ')||'lakad'}). Tingnan ang ruta sa Commute Mo:`,
   `${sh(A.name)} to ${sh(B.name)}: ${fmtMin(j.min)}, ${peso(j.fare)} (${j.legs.filter(l=>l.mode!=='walk').map(l=>MODE[l.mode][0]).join(' › ')||'walk'}). See the route on Commute Mo:`)}
+// Share link: the report server keeps a short link for the trip (presyo-api.dunong.org/t/<id>) whose Facebook preview
+// is a picture of this trip; tapping it opens Commute Mo with the same start and destination. If the server can't be
+// reached in time, the plain Commute Mo link is shared instead.
+const API=P.api||'https://presyo-api.dunong.org';
+function tripGeo(j){
+ const pt=i=>i===-1?[A.lat,A.lng]:i===-2?[B.lat,B.lng]:[stops[i].lat,stops[i].lng];
+ const thin=a=>{if(a.length<=60)return a;const k=(a.length-1)/59,o=[];for(let n=0;n<60;n++)o.push(a[Math.round(n*k)]);return o};
+ return j.legs.map(l=>[l.mode,thin(l.route!=null?routes[l.route].s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng]):[pt(l.from),pt(l.to)]).map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])]);
+}
+const LINKS=new Map();
+function shortLink(i){
+ const j=RES[i].j,plain=shareURL();
+ if(LINKS.has(j))return LINKS.get(j);
+ const sh=n=>n.replace(/^📍 /,'').split(/ \(|, /)[0];
+ const body={a:sh(A.name),b:sh(B.name),f:endParam('from'),t:endParam('to'),m:Math.round(j.min),p:j.fare,
+  r:j.legs.filter(l=>l.mode!=='walk').map(l=>MODE[l.mode][0]).join(' › ')||t('Lakad','Walk'),l:t('tl','en'),g:tripGeo(j)};
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);
+ const pr=fetch(API+'/api/trip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ctl.signal})
+  .then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.url)return plain;fetch(d.url+'.png',{mode:'no-cors'}).catch(()=>{});return d.url}).catch(()=>plain).finally(()=>clearTimeout(tm));
+ pr.then(u=>{if(u===plain)LINKS.delete(j)});
+ LINKS.set(j,pr);return pr;
+}
 async function share(kind,i,btn){
- const j=RES[i].j,url=shareURL(),text=shareText(j);
- if(kind==='native'){try{await navigator.share({title:'Commute Mo',text,url})}catch(e){}return}
- if(kind==='fb'){window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url),'_blank','noopener,width=640,height=560');return}
+ const j=RES[i].j,text=shareText(j),link=shortLink(i);
+ if(kind==='native'){const url=await link;try{await navigator.share({title:'Commute Mo',text,url})}catch(e){}return}
+ if(kind==='fb'){const w=window.open('about:blank','_blank','width=640,height=560');const url=await link;const fb='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url);if(w){w.opener=null;w.location.href=fb}else location.href=fb;return}
  const done=()=>{const o=btn.textContent;btn.textContent=t('Nakopya na','Copied');setTimeout(()=>btn.textContent=o,2000)};
- try{await navigator.clipboard.writeText(text+' '+url);done()}catch(e){window.prompt(t('Kopyahin ang link:','Copy the link:'),text+' '+url)}
+ // Safari only lets a page copy right after a tap, so the text is handed over as a promise while the link is made
+ try{if(window.ClipboardItem&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/plain':link.then(u=>new Blob([text+' '+u],{type:'text/plain'}))})])}
+  else{const url=await link;await navigator.clipboard.writeText(text+' '+url)}done()}
+ catch(e){const url=await link;window.prompt(t('Kopyahin ang link:','Copy the link:'),text+' '+url)}
 }
 function show(){
  $('out').innerHTML=RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
-$('out').querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b)));
+$('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointerdown',()=>shortLink(+b.dataset.i),{passive:true});b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b))});
  $('out').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
  cur=0;M.route(RES[0]&&RES[0].j);
 }
