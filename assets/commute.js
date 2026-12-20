@@ -77,12 +77,17 @@ function build(data,osm,lm,ex){
  // routes Google Maps showed that the OSM build lacks (tools/commute/extra.py)
  const e0=stops.length;
  if(ex)for(const [lat,lng,name,term] of ex.stops){stops.push({name:name||'',lat,lng,term:!!term});byStop.push([])}
+ if(ex&&ex.xway)for(const i of ex.xway)stops[o0+i].xw=1;
  for(const [k,L] of Object.entries(LINES)){
   L.ids=L.st.map(([n,lat,lng])=>{stops.push({name:n,lat,lng,line:k});byStop.push([]);return stops.length-1});
  }
  stops.forEach((s,i)=>{const c=cell(s.lat,s.lng);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(i)});
  for(const [name,ids] of data.routes)addRoute(name,'jeep',ids,null,1.08,{src:'2015',pen:4});
- for(const [name,ref,mode,jt,free,f,ids,charge] of osm.routes)addRoute(name,mode,ids.map(i=>i+o0),null,f,{ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'});
+ // tools/commute/extra.py lists broken OSM routes to drop and one-way ones to also ride in reverse
+ const drop=new Set(ex&&ex.drop||[]),rev=new Set(ex&&ex.rev||[]);
+ for(const [name,ref,mode,jt,free,f,ids,charge] of osm.routes){if(drop.has(name))continue;
+  const x={ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'},g=ids.map(i=>i+o0);
+  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x})}
  if(ex)for(const [name,ref,mode,jt,free,f,ids,charge,src] of ex.routes)addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'});
  for(const [k,L] of Object.entries(LINES)){addRoute(L.name,L.mode,L.ids,k,L.f);addRoute(L.name,L.mode,[...L.ids].reverse(),k,L.f)}
  // footpaths: 400 m between any stops, 600 m between train/Carousel stops of different lines
@@ -117,11 +122,20 @@ function endLegs(p,o,isEnd){
  const out=[];const w=near(p,1.0);
  // the 40 nearest stops, plus any bus terminal within walking distance (dense areas like Cubao have more than 40 stops nearby)
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- if(w.length<3||p.tri)near(p,p.tri&&!inMM(p)?5:3).filter(([,d])=>d>0.6).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1})]));
+ if(w.length<3||p.tri)near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
  return out;
 }
 // Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
 const inMM=p=>p.lat>=14.35&&p.lat<=14.80&&p.lng>=120.90&&p.lng<=121.15;
+// Where a long-haul bus may stop: terminals always; in Metro Manila and for P2P only named stops; elsewhere anywhere on the road
+// except on an expressway (SCTEX, NLEX, SLEX, TPLEX, CALAX, STAR: marked by tools/commute/extra.py), where buses don't stop.
+function canStop(s,R){
+ if(!R.lh)return true;const S=stops[s];if(S.term)return true;
+ if(R.mode==='p2p'||inMM(S))return !!S.name;
+ return !S.xw;
+}
+// Tricycles count 8 minutes extra when choosing, so a jeep is used where one runs (tricycles are the messy option)
+const TRI_PEN=8,triN=j=>j.legs.filter(l=>l.mode==='tri').length;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
  const wq=crit==='fast'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
@@ -134,7 +148,7 @@ function raptor(A,B,o,crit,ban){
  // direct walk or tricycle with no rides
  const dd=hav(A,B);
  if(dd<1.2)found.push({k:0,legs:[leg('walk',dd*1.3,o)]});
- else if(dd<3&&(A.tri||B.tri))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1})]});
+ else if(dd<3&&(A.tri||B.tri))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN})]});
  for(let k=1;k<=MAXR;k++){
   const C=cost[k-1],cur=C.slice(),fr=from[k-1].slice(),rideC=new Float64Array(N).fill(Infinity),rideF=new Array(N).fill(null);
   const rs=new Set();for(const s of marked)for(const [r] of byStop[s])rs.add(r);
@@ -147,9 +161,9 @@ function raptor(A,B,o,crit,ban){
     for(const b of boards){
      const km=R.cum[i]-R.cum[b];
      const c=C[R.s[b]]+wq(R,km,i-b);
-     if(c<rideC[s]&&c<cur[s]){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b)}}
+     if(c<rideC[s]&&c<cur[s]&&canStop(s,R)){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b)}}
     }
-    if(C[s]<Infinity&&(!R.lh||stops[s].name||(R.mode==='prov'&&!inMM(stops[s]))))boards.push(i);
+    if(C[s]<Infinity&&canStop(s,R))boards.push(i);
    }
   }
   marked=new Set();
@@ -182,7 +196,7 @@ function plan(A,B,o){
   sig:j.legs.filter(l=>l.mode!=='walk').map(l=>l.route!=null?rkey(routes[l.route]):l.mode).join('>')||'walk'});
  let cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum);
  if(!cands.length)return[];
- const score=j=>j.min+j.rides*5;
+ const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN,eff=j=>j.min+triN(j)*TRI_PEN;
  const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
  // look again while steering away from the rides already found, to surface real alternatives
  const ban=new Set();
@@ -191,7 +205,7 @@ function plan(A,B,o){
   cands.push(...raptor(A,B,o,'fast',ban).map(sum));
  }
  const by=new Map();for(const c of cands){const e=by.get(c.sig);if(!e||score(c)<score(e))by.set(c.sig,c)}
- const fast=cands.reduce((a,b)=>b.min<a.min-0.5||(Math.abs(b.min-a.min)<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
+ const fast=cands.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
  const cheap=list.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=list.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
  const alts=list.filter(c=>c.sig!==fast.sig).sort((a,b)=>a.min-b.min||a.rides-b.rides).slice(0,5);
