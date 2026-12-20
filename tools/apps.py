@@ -2,6 +2,7 @@
 # Built by tools/build.py. Tagalog text is the page text; English sits in data-en and is swapped in by assets/presyo.js.
 # Facts as of December 17, 2026. Each page lists its official sources.
 import html
+import json
 
 def esc(s): return html.escape(s, quote=True)
 
@@ -198,11 +199,28 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-scroll{overflow-x:auto}table.cm-rules th{width:auto}ul.cm-notes{margin:8px 0 0;padding-left:1.2em}ul.cm-notes li{margin:5px 0}
 '''
 
+CM_RULES = [
+    (('Tradisyonal na jeep', 'Traditional jeep'), ('₱14 sa unang 4 km, tapos ₱2 kada km', '₱14 for the first 4 km, then ₱2 per km'), ('Opisyal (LTFRB, Set. 28, 2026)', 'Official (LTFRB, Sept 28, 2026)'), 1),
+    (('Modern jeep', 'Modern jeep'), ('₱17 sa unang 4 km, tapos ₱2.40 kada km', '₱17 for the first 4 km, then ₱2.40 per km'), ('Opisyal (LTFRB, Set. 28, 2026)', 'Official (LTFRB, Sept 28, 2026)'), 1),
+    (('EDSA Carousel', 'EDSA Carousel'), ('Pamasahe ng city aircon bus: ₱18 sa unang 5 km, tapos ₱2.98 kada km, rounded sa piso', 'City aircon bus fare: ₱18 for the first 5 km, then ₱2.98 per km, rounded to the peso'), ('Opisyal na rate; tantiya namin na ito rin sa Carousel', 'Official rate; applying it to Carousel is our guess'), 0),
+    (('City bus', 'City bus'), ('Parehong aircon bus rate. Libre ang libreng city bus (Q City Bus, Pasig Bus).', 'Same aircon bus rate. Free city buses (Q City Bus, Pasig Bus) are ₱0.'), ('Opisyal', 'Official'), 1),
+    (('UV Express', 'UV Express'), ('₱2.60 kada km. Hindi bababa sa 4 km ang singil namin, dahil bihira ang maikling biyahe ng van.', '₱2.60 per km. We charge at least 4 km, since vans rarely take short trips.'), ('Opisyal na rate kada km; tantiya ang minimum', 'Official per-km rate; minimum is our guess'), 0),
+    (('Provincial bus (aircon)', 'Provincial bus (aircon)'), ('₱12.25 sa unang 5 km, tapos ₱2.45 kada km', '₱12.25 for the first 5 km, then ₱2.45 per km'), ('Opisyal (LTFRB, Marso 2026)', 'Official (LTFRB, March 2026)'), 1),
+    (('P2P bus', 'P2P bus'), ('Fixed na pamasahe bawat ruta. Kung nakalista sa OpenStreetMap, iyon ang gamit; kung hindi, tantiya: ₱13.50 sa unang 5 km, tapos ₱2.70 kada km.', 'Fixed fare per route. Where OpenStreetMap lists it we use it, otherwise we estimate ₱13.50 for the first 5 km, then ₱2.70 per km.'), ('Mula sa OpenStreetMap kung meron; tantiya ang iba', 'Listed fares from OpenStreetMap; others estimated'), 0),
+    (('Tricycle', 'Tricycle'), ('₱20 sa unang km, tapos ₱5 kada km, bawat pasahero. Bawat lungsod ang nagtatakda.', '₱20 for the first km, then ₱5 per km, per passenger. Each city sets its own.'), ('Tantiya', 'Guess'), 0),
+    (('LRT-1', 'LRT-1'), ('₱16.25 pagsakay at ₱1.47 kada km sa beep, ₱52 dulo hanggang dulo. Single journey ₱20 hanggang ₱55. Wala sa 50% na bawas, pero 50% off ang estudyante, senior at PWD.', '₱16.25 boarding plus ₱1.47 per km on beep, ₱52 end to end. Single journey ticket ₱20 to ₱55. Not part of the 50% cut, but students, seniors and PWDs get 50% off.'), ('Opisyal (LRMC fare matrix, Abril 2025)', 'Official (LRMC fare matrix, April 2025)'), 1),
+    (('LRT-2', 'LRT-2'), ('50% off para sa lahat mula March 23, 2026: ₱7 hanggang ₱16.50 sa beep, ₱8 hanggang ₱18 single journey. Ang nasa gitna ay mula sa per-km formula.', '50% off for everyone since March 23, 2026: ₱7 to ₱16.50 on beep, ₱8 to ₱18 single journey. In-between fares from the per-km formula.'), ('Opisyal ang dulo; tantiya ang nasa gitna', 'Official endpoints; in-between fares estimated'), 0),
+    (('MRT-3', 'MRT-3'), ('50% off para sa lahat mula March 23, 2026: ₱6, ₱8, ₱10, ₱12 o ₱14 depende sa dami ng istasyon.', '50% off for everyone since March 23, 2026: ₱6, ₱8, ₱10, ₱12 or ₱14 depending on how many stations you ride.'), ('Opisyal na halaga; ang grupo ng istasyon ay mula sa lumang matrix', 'Official fare levels; station grouping from the earlier matrix'), 0),
+    (('MRT-7, NSCR, Metro Manila Subway', 'MRT-7, NSCR, Metro Manila Subway'), ('Hindi pa bukas ngayong Disyembre 2026. Target buksan ang MRT-7 sa 2027; ang NSCR Valenzuela–Malolos ay inaasahan din sa 2027.', 'Not open yet as of December 2026. MRT-7 is set to open in 2027; NSCR Valenzuela–Malolos is also expected in 2027.'), ('Hindi kasama', 'Not included'), 0),
+    (('PNR', 'PNR'), ('Suspendido ang biyahe sa Metro Manila mula 2024 dahil sa NSCR. Maikling biyahe lang sa probinsya (San Pablo–Lucena, Naga–Lupi Viejo), walang nailathalang pamasahe.', 'Metro Manila trains suspended since 2024 for NSCR construction. Only short provincial trips run (San Pablo–Lucena, Naga–Lupi Viejo), with no published fares.'), ('Hindi kasama', 'Not included'), 0),
+]
+CM_RULES_HTML = ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (T(esc(a[0]), esc(a[1]), 'b'), T(esc(b[0]), esc(b[1])), T(esc(c[0]), esc(c[1]), 'span', 'class="cm-tag%s"' % (' ok' if ok else ''))) for a, b, c, ok in CM_RULES)
+
 APPS.append(dict(
- slug='commute', icon='🚌', topic='commute', css=CM_CSS,
+ slug='commute', icon='🚌', topic='commute', css=CM_CSS, category='TravelApplication', og='/assets/commute-og.png',
  head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js'],
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
- desc=('Ilagay kung saan ka galing at saan pupunta. Ipapakita ng Commute Mo ang ruta sa jeep, bus, P2P, provincial bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, ang pamasahe sa bawat sakay, at ang oras ng biyahe sa light, moderate at heavy traffic.',
+ desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, pamasahe, at oras ng biyahe ayon sa trapiko.',
        'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite and Laguna, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
  h1=('Commute Mo', 'Commute Mo'),
  lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
@@ -237,7 +255,7 @@ APPS.append(dict(
 
 <section class="card tool cm" aria-labelledby="h-cm-f">
  <h2 class="sh" id="h-cm-f">''' + T('Pamasaheng ginamit', 'Fares used') + '''</h2>
- <div class="cm-scroll"><table class="kv cm-rules"><thead><tr><th>''' + T('Sakay', 'Ride') + '''</th><th>''' + T('Pamasahe', 'Fare rule') + '''</th><th>''' + T('Status', 'Status') + '''</th></tr></thead><tbody id="c-rules"></tbody></table></div>
+ <div class="cm-scroll"><table class="kv cm-rules"><thead><tr><th>''' + T('Sakay', 'Ride') + '''</th><th>''' + T('Pamasahe', 'Fare rule') + '''</th><th>''' + T('Status', 'Status') + '''</th></tr></thead><tbody id="c-rules">''' + CM_RULES_HTML + '''</tbody></table></div>
  <p class="tiny">''' + T('Discount: 20% sa jeep, bus, UV Express, P2P, provincial bus at tricycle para sa estudyante, senior at PWD. Sa LRT-1, 50%. Ang MRT-3 at LRT-2 ay 50% off na para sa lahat mula March 23, 2026, at hindi namin ipinagpapalagay na nagpapatong ang discount.', 'Discounts: 20% off jeep, bus, UV Express, P2P, provincial bus and tricycle for students, seniors and PWDs. On LRT-1 they get 50% off. MRT-3 and LRT-2 have been 50% off for everyone since March 23, 2026, and we assume the discounts don\'t stack.', 'span') + '''</p>
 </section>
 
@@ -310,8 +328,8 @@ def render(app, ctx, topic_guides):
 <meta name="description" content="{esc(desc[0])}">
 <link rel="canonical" href="{ctx['SITE']}{path}">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}/assets/og.png"><meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"{esc(h1[0])}","url":"{ctx['SITE']}{path}","applicationCategory":"FinanceApplication","operatingSystem":"Any","inLanguage":["fil","en"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"PHP"}},"publisher":{{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}}}</script>
+<meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}{app.get('og', '/assets/og.png')}"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"{esc(h1[0])}","url":"{ctx['SITE']}{path}","applicationCategory":"{app.get('category', 'FinanceApplication')}","description":{json.dumps(desc[0], ensure_ascii=False)},"operatingSystem":"Any","inLanguage":["fil","en"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"PHP"}},"publisher":{{"@type":"Organization","name":"Dunong","url":"https://dunong.org"}}}}</script>
 {ctx['HEAD_FONTS']}
 {app.get('head', '')}<style>{APP_CSS}{app.get('css', '')}</style>
 {ctx['BEACON']}
