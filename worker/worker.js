@@ -22,6 +22,9 @@
      POST /api/stations/suggest              {city, name, brand, street, note, token?}
      GET  /img/:key                          a report photo
      GET  /api/promos                        fuel brands' promos that haven't ended (Manila date), cached 5 minutes
+     POST /api/trip                          Commute Mo: {a, b, f, t, m, p, r, l, g} a trip to share → {id, url}
+     GET  /t/:id                             the shared trip's link: Facebook preview tags, then on to Commute Mo
+     GET  /t/:id.png                         the shared trip's preview picture (1200×630)
    Every write sends the phone's random id in the X-Device header (kept on the phone; the Worker stores only a scrambled form).
    Moderator (Authorization: Bearer MOD_KEY)
      GET  /api/mod                           held and flagged reports, new stations, reporter codes, bans, totals
@@ -74,6 +77,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS promos (id TEXT PRIMARY KEY, brand TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, what TEXT, who TEXT, area TEXT,
      start TEXT, end TEXT, until TEXT, src TEXT, srcname TEXT, checked TEXT, status TEXT DEFAULT 'active', created INTEGER, updated INTEGER)`,
   `CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER, PRIMARY KEY (key, day, kind))`,
+  `CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER)`,
   `CREATE TABLE IF NOT EXISTS adjust (week TEXT PRIMARY KEY, eff INTEGER NOT NULL, gasoline REAL, diesel REAL, kerosene REAL, note TEXT, created INTEGER, updated INTEGER)`,
 ];
 let schemaReady = false;
@@ -621,6 +625,263 @@ async function cleanup(env) {
   return old.results.length;
 }
 
+/* ---------------- Commute Mo: shared trips ----------------
+   A shared trip gets a short link, presyo-api.dunong.org/t/<id>. Facebook (and other apps) read that page's
+   preview: a picture of the trip (/t/<id>.png: start, destination, time, fare, rides and the route drawn on a small map).
+   A person who taps it is sent on to presyo.dunong.org/commute/?from=…&to=…, which plans the same trip.
+   The picture is drawn here with no libraries: letters come from /assets/commute-og-font.bin on the site
+   (made by tools/commute/og_font.py), and the PNG is packed with the runtime's own deflate. */
+const TRIP_HEX = { walk: '#8a8f99', jeep: '#c0392b', tri: '#d26a00', bus: '#1d5aa6', uv: '#0f7f7f', p2p: '#5b4bb7', prov: '#8a5a14', l1: '#2a8a45', l2: '#7b3fa0', m3: '#b88a00' };
+const TRIP_PER_IP_DAY = 300, TRIP_POINTS = 800;
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function tripClean(b) {
+  if (!b || typeof b !== 'object') return null;
+  const a = str(b.a, 60), to = str(b.b, 60), f = str(b.f, 120), t = str(b.t, 120), r = str(b.r, 90);
+  const m = Math.round(Number(b.m)), p = Math.round(Number(b.p) * 100) / 100, l = b.l === 'en' ? 'en' : 'tl';
+  if (!a || !to || !f || !t || !(m > 0 && m <= 1440) || !(p >= 0 && p <= 5000)) return null;
+  const g = [];
+  let n = 0;
+  for (const s of Array.isArray(b.g) ? b.g.slice(0, 12) : []) {
+    if (!Array.isArray(s) || !TRIP_HEX[s[0]] || !Array.isArray(s[1])) return null;
+    const pts = [];
+    for (const q of s[1]) {
+      const la = Math.round(Number(q && q[0]) * 1e5) / 1e5, ln = Math.round(Number(q && q[1]) * 1e5) / 1e5;
+      if (!(la > 4 && la < 22 && ln > 115 && ln < 128)) return null;   /* the Philippines */
+      pts.push([la, ln]);
+      if (++n > TRIP_POINTS) return null;
+    }
+    if (pts.length >= 2) g.push([s[0], pts]);
+  }
+  return { a, b: to, f, t, m, p, r, l, g };
+}
+
+async function tripMake(req, env, url) {
+  const w = await who(req, env);
+  if (await rateHit(env.DB, w.ipd, 'trip-ip', TRIP_PER_IP_DAY)) return fail(req, 'Too many links today. Try again tomorrow.', 429);
+  const d = tripClean(await readJSON(req));
+  if (!d) return fail(req, 'Bad trip');
+  const data = JSON.stringify(d), id = (await sha('trip:' + data)).slice(0, 10);
+  await env.DB.prepare('INSERT OR IGNORE INTO trips (id, data, created) VALUES (?, ?, ?)').bind(id, data, Date.now()).run();
+  return json(req, { id, url: url.origin + '/t/' + id });
+}
+
+const tripMin = (m, en) => { m = Math.round(m / 5) * 5 || 5; return m < 60 ? m + ' min' : Math.floor(m / 60) + (en ? ' hr' : ' oras') + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
+const tripPeso = p => '₱' + (Number.isInteger(p) ? p : p.toFixed(2));
+const tripName = s => s.replace(/^📍\s*/, '');
+function tripLink(env, d) {
+  const q = new URLSearchParams({ from: d.f, to: d.t });
+  return site(env) + (d.l === 'en' ? '/en/commute/' : '/commute/') + '?' + q;
+}
+
+async function tripGet(env, id) {
+  const row = await env.DB.prepare('SELECT data FROM trips WHERE id = ?').bind(id).first();
+  return row ? JSON.parse(row.data) : null;
+}
+
+function tripPage(env, url, id, d) {
+  const en = d.l === 'en', go = tripLink(env, d), self = url.origin + '/t/' + id;
+  const title = en ? `${tripName(d.a)} to ${tripName(d.b)}: ${tripMin(d.m, en)}, ${tripPeso(d.p)}` : `${tripName(d.a)} papuntang ${tripName(d.b)}: ${tripMin(d.m, en)}, ${tripPeso(d.p)}`;
+  const desc = (d.r ? d.r + '. ' : '') + (en ? 'Tap to see the route on the map and other ways to go, on Commute Mo.' : 'Pindutin para makita ang ruta sa mapa at iba pang paraan ng pagpunta, sa Commute Mo.');
+  const img = self + '.png';
+  const html = `<!DOCTYPE html><html lang="${en ? 'en' : 'tl'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escH(title)} | Commute Mo</title><meta name="description" content="${escH(desc)}"><meta name="robots" content="noindex">
+<link rel="canonical" href="${escH(go)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Commute Mo · Dunong Presyo"><meta property="og:url" content="${escH(self)}">
+<meta property="og:title" content="${escH(title)}"><meta property="og:description" content="${escH(desc)}">
+<meta property="og:image" content="${escH(img)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${escH(title)}"><meta name="twitter:card" content="summary_large_image">
+<style>body{font:17px/1.5 system-ui,sans-serif;margin:0;padding:40px 20px;text-align:center;background:#d0e2f7;color:#13243a}a{color:#1d5aa6;font-weight:700}</style>
+<script>location.replace(${JSON.stringify(go).replace(/</g, '\\u003c')})</script></head>
+<body><p>${escH(title)}</p><p><a href="${escH(go)}">${en ? 'Open the route in Commute Mo' : 'Buksan ang ruta sa Commute Mo'}</a></p></body></html>`;
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+}
+
+/* --- drawing --- */
+let TRIP_FONT = null;
+async function tripFont(env) {
+  if (TRIP_FONT) return TRIP_FONT;
+  const r = await fetch(site(env) + '/assets/commute-og-font.bin', { cf: { cacheTtl: 86400, cacheEverything: true } });
+  if (!r.ok) throw new Error('font ' + r.status);
+  const buf = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  if (String.fromCharCode(...buf.subarray(0, 4)) !== 'CMF1') throw new Error('font file');
+  const n = new DataView(buf.buffer, buf.byteOffset).getUint32(4);
+  const f = JSON.parse(new TextDecoder().decode(buf.subarray(8, 8 + n)));
+  f.px = buf.subarray(8 + n);
+  return (TRIP_FONT = f);
+}
+const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function cvNew(w, h, bg) { const px = new Uint8Array(w * h * 3); px.set(rgb(bg)); for (let n = 3; n < px.length; n *= 2) px.copyWithin(n, 0, Math.min(n, px.length - n)); return { w, h, px }; }
+function cvDot(cv, x, y, c, a) {
+  if (a <= 0 || x < 0 || y < 0 || x >= cv.w || y >= cv.h) return;
+  if (a > 1) a = 1;
+  const i = (y * cv.w + x) * 3, p = cv.px;
+  p[i] += (c[0] - p[i]) * a; p[i + 1] += (c[1] - p[i + 1]) * a; p[i + 2] += (c[2] - p[i + 2]) * a;
+}
+function cvRect(cv, x0, y0, x1, y1, col, rad = 0) {
+  const c = rgb(col);
+  for (let y = Math.max(0, y0 | 0); y < Math.min(cv.h, Math.ceil(y1)); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(cv.w, Math.ceil(x1)); x++) {
+    let a = 1;
+    const cx = x + .5 < x0 + rad ? x0 + rad : x + .5 > x1 - rad ? x1 - rad : null, cy = y + .5 < y0 + rad ? y0 + rad : y + .5 > y1 - rad ? y1 - rad : null;
+    if (cx != null && cy != null) a = rad + .5 - Math.hypot(x + .5 - cx, y + .5 - cy);
+    cvDot(cv, x, y, c, a);
+  }
+}
+function cvSeg(cv, ax, ay, bx, by, wd, col) {
+  const c = rgb(col), r = wd / 2, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
+  for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r - 1)); y <= Math.min(cv.h - 1, Math.ceil(Math.max(ay, by) + r + 1)); y++)
+    for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - r - 1)); x <= Math.min(cv.w - 1, Math.ceil(Math.max(ax, bx) + r + 1)); x++) {
+      const px = x + .5, py = y + .5;
+      let t = ((px - ax) * dx + (py - ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      cvDot(cv, x, y, c, r + .5 - Math.hypot(px - ax - t * dx, py - ay - t * dy));
+    }
+}
+const cvDisc = (cv, x, y, r, col) => cvSeg(cv, x, y, x, y, 2 * r, col);
+/* letters missing from the font lose their accents (ā → a), else become "?" */
+function glyph(font, ch) { return font.g[ch] || font.g[ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || font.g['?']; }
+function textW(F, key, s, sc) { const f = F.fonts[key]; let w = 0; for (const ch of s) w += glyph(f, ch)[6]; return w * sc; }
+function cvText(cv, F, key, s, x, y, col, sc = 1) {
+  const f = F.fonts[key], c = rgb(col), W = F.w, A = F.px;
+  for (const ch of s) {
+    const [gx, gy, gw, gh, dx, dy, adv] = glyph(f, ch);
+    if (gw && gh) {
+      const ox = x + dx * sc, oy = y + dy * sc, tw = Math.ceil(gw * sc) + 1, th = Math.ceil(gh * sc) + 1, X0 = Math.floor(ox), Y0 = Math.floor(oy);
+      for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+        /* bilinear sample of the glyph at this pixel's centre */
+        const sx = (X0 + tx + .5 - ox) / sc - .5, sy = (Y0 + ty + .5 - oy) / sc - .5;
+        const ix = Math.floor(sx), iy = Math.floor(sy), fx = sx - ix, fy = sy - iy, o = (gy + iy) * W + gx + ix;
+        const xa = ix >= 0 && ix < gw, xb = ix + 1 >= 0 && ix + 1 < gw, ya = iy >= 0 && iy < gh, yb = iy + 1 >= 0 && iy + 1 < gh;
+        const v = ((ya && xa ? A[o] : 0) * (1 - fx) + (ya && xb ? A[o + 1] : 0) * fx) * (1 - fy) + ((yb && xa ? A[o + W] : 0) * (1 - fx) + (yb && xb ? A[o + W + 1] : 0) * fx) * fy;
+        if (v > 0) cvDot(cv, X0 + tx, Y0 + ty, c, v / 255);
+      }
+    }
+    x += adv * sc;
+  }
+  return x;
+}
+/* fit one line into maxW: shrink down to `min` of the size, then cut with "…" */
+function fitText(F, key, s, sc, maxW, min = .62) {
+  const w = textW(F, key, s, sc);
+  if (w <= maxW) return [s, sc];
+  if (w * min <= maxW) return [s, sc * maxW / w];
+  sc *= min;
+  let t = [...s];
+  while (t.length > 1 && textW(F, key, t.join('') + '…', sc) > maxW) t.pop();
+  return [t.join('').trimEnd() + '…', sc];
+}
+
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+async function pngOf(cv) {
+  const { w, h, px } = cv, row = w * 3 + 1, raw = new Uint8Array(row * h);
+  for (let y = 0; y < h; y++) raw.set(px.subarray(y * w * 3, (y + 1) * w * 3), y * row + 1);
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const chunk = (type, data) => {
+    const b = new Uint8Array(12 + data.length), dv = new DataView(b.buffer);
+    dv.setUint32(0, data.length); for (let i = 0; i < 4; i++) b[4 + i] = type.charCodeAt(i);
+    b.set(data, 8); dv.setUint32(8 + data.length, crc32(b.subarray(4, 8 + data.length)));
+    return b;
+  };
+  const ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 2;
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+const TRIP_BASE = {};
+const TC = { ink: '#13243a', blue: '#1d5aa6', green: '#1f7a3a', red: '#b3261e' }, TMAP = [640, 48, 1152, 582];
+/* what every picture shares (background, title, the map's frame), drawn once per language and copied after that */
+function tripBase(F, en) {
+  const k = en ? 'en' : 'tl';
+  if (TRIP_BASE[k]) return TRIP_BASE[k];
+  const cv = cvNew(1200, 630, '#d0e2f7'), [MX0, MY0, MX1, MY1] = TMAP;
+  cvText(cv, F, 'B', 'Commute Mo', 64, 96, TC.blue, .6);
+  cvSeg(cv, 82, 196, 82, 300, 5, '#8a9bb3');
+  cvDisc(cv, 82, 176, 16, '#ffffff'); cvDisc(cv, 82, 176, 12, TC.green);
+  cvText(cv, F, 'R', en ? 'to' : 'papuntang', 112, 262, '#4a5a70', .95);
+  cvDisc(cv, 82, 322, 16, '#ffffff'); cvDisc(cv, 82, 322, 12, TC.red);
+  cvText(cv, F, 'B', en ? 'Tap to see the route  ›' : 'Pindutin para sa ruta  ›', 64, 586, TC.blue, .44);
+  cvRect(cv, MX0, MY0, MX1, MY1, '#f6f9fd', 28);
+  for (let gx = MX0 + 64; gx < MX1 - 20; gx += 64) cvRect(cv, gx, MY0 + 14, gx + 1, MY1 - 14, '#e3eaf3');
+  for (let gy = MY0 + 64; gy < MY1 - 20; gy += 64) cvRect(cv, MX0 + 14, gy, MX1 - 14, gy + 1, '#e3eaf3');
+  const osm = '© OpenStreetMap contributors';
+  cvText(cv, F, 'R', osm, MX1 - 22 - textW(F, 'R', osm, .5), MY1 - 16, '#7a879a', .5);
+  return (TRIP_BASE[k] = cv.px);
+}
+
+function tripDraw(F, d) {
+  const en = d.l === 'en', { ink, green, red } = TC;
+  const cv = { w: 1200, h: 630, px: new Uint8Array(tripBase(F, en)) };
+  /* left: the trip in words */
+  const LX = 112, LW = 560 - LX;
+  /* a place name: one line, made smaller if it must; a long one goes on two lines */
+  const name = (s, y) => {
+    s = tripName(s);
+    if (textW(F, 'B', s, .62) <= LW) { const [t, sc] = fitText(F, 'B', s, .86, LW, .72); return cvText(cv, F, 'B', t, LX, y, ink, sc); }
+    const wds = s.split(' ');
+    let best = 1, bw = Infinity;
+    for (let i = 1; i < wds.length; i++) { const w = Math.max(textW(F, 'B', wds.slice(0, i).join(' '), 1), textW(F, 'B', wds.slice(i).join(' '), 1)); if (w < bw) { bw = w; best = i; } }
+    const l1 = wds.length > 1 ? wds.slice(0, best).join(' ') : s, l2 = wds.length > 1 ? wds.slice(best).join(' ') : '';
+    const sc = Math.max(.46, Math.min(.56, LW / bw)), [t1, s1] = fitText(F, 'B', l1, sc, LW, 1), [t2, s2] = fitText(F, 'B', l2, sc, LW, 1);
+    cvText(cv, F, 'B', t1, LX, y - 21, ink, s1);
+    if (t2) cvText(cv, F, 'B', t2, LX, y + 22, ink, s2);
+  };
+  name(d.a, 198);
+  name(d.b, 344);
+  let x = 64;
+  for (const s of [tripMin(d.m, en), tripPeso(d.p)]) {
+    const w = textW(F, 'B', s, .72);
+    cvRect(cv, x, 392, x + w + 44, 470, '#ffffff', 18);
+    cvText(cv, F, 'B', s, x + 22, 450, s[0] === '₱' ? green : ink, .72);
+    x += w + 64;
+  }
+  if (d.r) { const [t, sc] = fitText(F, 'R', d.r, 1, 600 - 64); cvText(cv, F, 'R', t, 64, 524, ink, sc); }
+  /* right: the route on a plain map */
+  const [MX0, MY0, MX1, MY1] = TMAP, pts = d.g.flatMap(s => s[1]);
+  if (pts.length >= 2) {
+    let la0 = Infinity, la1 = -Infinity, ln0 = Infinity, ln1 = -Infinity;
+    for (const [la, ln] of pts) { la0 = Math.min(la0, la); la1 = Math.max(la1, la); ln0 = Math.min(ln0, ln); ln1 = Math.max(ln1, ln); }
+    const k = Math.cos((la0 + la1) / 2 * Math.PI / 180), pad = 56;
+    const spanX = Math.max((ln1 - ln0) * k, .004), spanY = Math.max(la1 - la0, .004);
+    const s = Math.min((MX1 - MX0 - 2 * pad) / spanX, (MY1 - MY0 - 2 * pad) / spanY);
+    const cx = (MX0 + MX1) / 2, cy = (MY0 + MY1) / 2, mlx = (ln0 + ln1) / 2, mla = (la0 + la1) / 2;
+    const P = ([la, ln]) => [cx + (ln - mlx) * k * s, cy - (la - mla) * s];
+    /* screen points, dropping ones closer than 3 px to the last */
+    const segs = d.g.map(([md, ps]) => { const o = [P(ps[0])]; for (let i = 1; i < ps.length; i++) { const q = P(ps[i]), l = o[o.length - 1]; if (i === ps.length - 1 || Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) >= 3) o.push(q); } return [md, o]; });
+    for (const [md, o] of segs) if (md !== 'walk') for (let i = 1; i < o.length; i++) cvSeg(cv, o[i - 1][0], o[i - 1][1], o[i][0], o[i][1], 16, '#ffffff');
+    for (const [md, o] of segs) for (let i = 1; i < o.length; i++) {
+      const a = o[i - 1], b = o[i];
+      if (md === 'walk') { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 13)); for (let j = 0; j <= n; j++) cvDisc(cv, a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 3.5, TRIP_HEX.walk); }
+      else cvSeg(cv, a[0], a[1], b[0], b[1], 10, TRIP_HEX[md]);
+    }
+    const A = segs[0][1][0], Bq = segs[segs.length - 1][1], B = Bq[Bq.length - 1];
+    for (const [p, col] of [[A, green], [B, red]]) { cvDisc(cv, p[0], p[1], 19, '#ffffff'); cvDisc(cv, p[0], p[1], 14, col); }
+    cvText(cv, F, 'B', 'A', A[0] - 7.5, A[1] + 7, '#ffffff', .3);
+    cvText(cv, F, 'B', 'B', B[0] - 7.5, B[1] + 7, '#ffffff', .3);
+  }
+  return cv;
+}
+
+/* Drawn once: kept in R2 (when it is on) and in the edge cache. If drawing fails, the plain Commute Mo picture is shown. */
+async function tripImage(req, env, ctx, id) {
+  const u = new URL(req.url), cache = caches.default, key = new Request(u.origin + u.pathname);   /* one picture per trip, whatever is added after ? */
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const head = { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' };
+  const keep = res => { ctx.waitUntil(cache.put(key, res.clone())); return res; };
+  const o = env.IMG && await env.IMG.get('trips/' + id + '.png');
+  if (o) return keep(new Response(o.body, { headers: head }));
+  const d = await tripGet(env, id);
+  if (!d) return new Response('Not found', { status: 404 });
+  let png;
+  try { png = await pngOf(tripDraw(await tripFont(env), d)); }
+  catch (e) { console.error('trip picture', e && e.stack || e); return Response.redirect(site(env) + '/assets/commute-og.png', 302); }
+  if (env.IMG) ctx.waitUntil(env.IMG.put('trips/' + id + '.png', png, { httpMetadata: { contentType: 'image/png' } }));
+  return keep(new Response(png, { headers: head }));
+}
+
 /* ---------------- router ---------------- */
 export default {
   async fetch(req, env, ctx) {
@@ -647,6 +908,12 @@ export default {
       }
       if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
       if (p === '/api/promos' && m === 'GET') return promos(req, env, ctx);
+      if (p === '/api/trip' && m === 'POST') return tripMake(req, env, url);
+      if ((r = /^\/t\/([a-f0-9]{10})(\.png)?$/.exec(p)) && m === 'GET') {
+        if (r[2]) return tripImage(req, env, ctx, r[1]);
+        const d = await tripGet(env, r[1]);
+        return d ? tripPage(env, url, r[1], d) : Response.redirect(site(env) + '/commute/', 302);
+      }
       if (p.startsWith('/api/mod')) {
         if (!authed(req, env.MOD_KEY)) return fail(req, 'Mali ang moderator key.', 401);
         if (p === '/api/mod' && m === 'GET') return modList(req, env);
