@@ -139,7 +139,10 @@ APPS.append(dict(
  script='/assets/papeles.js'))
 
 # ---------------------------------------------------------------- Commute Mo
-CM_CSS = '''@media(max-width:520px){.cm-tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.cm-tr i{grid-column:1/-1}.cm-tr b{white-space:nowrap;text-align:right}.cm-traffic{gap:8px}}
+CM_CSS = '''.cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.cm-share button{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--acd);font-weight:700;cursor:pointer}
+.cm-share button[data-share=fb]{background:#1877f2;border-color:#1877f2;color:#fff}
+@media(max-width:520px){.cm-tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.cm-tr i{grid-column:1/-1}.cm-tr b{white-space:nowrap;text-align:right}.cm-traffic{gap:8px}}
 @media(max-width:600px){table.cm-rules thead{display:none}table.cm-rules,table.cm-rules tbody,table.cm-rules tr,table.cm-rules td{display:block;width:auto}table.cm-rules tr{padding:10px 0;border-top:1px solid var(--line)}table.cm-rules td{border:0;padding:2px 0}}
 .cm-via{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cm-trip{border:1.5px solid var(--line);border-radius:14px;margin:0 0 10px;background:var(--card)}

@@ -232,10 +232,25 @@ function tripHTML(r,i){
   <div class="cm-chips">${chips}</div>${via?`<div class="cm-via">${via}</div>`:''}</div></summary>
   <div class="cm-body"><p class="cm-sub">${t('Oras sa','Time in')} ${TL[O.tr].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
   <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
-  <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div></div></details>`;
+  <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
+  <div class="cm-share" role="group" aria-label="${t('Ibahagi ang biyaheng ito','Share this trip')}">${navigator.share?`<button type="button" data-share="native" data-i="${i}">${t('Ibahagi','Share')}</button>`:''}<button type="button" data-share="fb" data-i="${i}">Facebook</button><button type="button" data-share="copy" data-i="${i}">${t('Kopyahin ang link','Copy link')}</button></div></div></details>`;
+}
+// ---------- Share a trip: link opens Commute Mo with the same start and destination ----------
+const endParam=k=>{const p=pins[k];return p&&$(k).value===p.label?'@'+p.lat.toFixed(5)+','+p.lng.toFixed(5):$(k).value};
+function shareURL(){const u=new URL(location.pathname,location.origin);u.searchParams.set('from',endParam('from'));u.searchParams.set('to',endParam('to'));return u.toString()}
+function shareText(j){const sh=n=>n.replace(/^📍 /,'').split(/ \(|, /)[0];
+ return t(`${sh(A.name)} papuntang ${sh(B.name)}: ${fmtMin(j.min)}, ${peso(j.fare)} (${j.legs.filter(l=>l.mode!=='walk').map(l=>MODE[l.mode][0]).join(' › ')||'lakad'}). Tingnan ang ruta sa Commute Mo:`,
+  `${sh(A.name)} to ${sh(B.name)}: ${fmtMin(j.min)}, ${peso(j.fare)} (${j.legs.filter(l=>l.mode!=='walk').map(l=>MODE[l.mode][0]).join(' › ')||'walk'}). See the route on Commute Mo:`)}
+async function share(kind,i,btn){
+ const j=RES[i].j,url=shareURL(),text=shareText(j);
+ if(kind==='native'){try{await navigator.share({title:'Commute Mo',text,url})}catch(e){}return}
+ if(kind==='fb'){window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url),'_blank','noopener,width=640,height=560');return}
+ const done=()=>{const o=btn.textContent;btn.textContent=t('Nakopya na','Copied');setTimeout(()=>btn.textContent=o,2000)};
+ try{await navigator.clipboard.writeText(text+' '+url);done()}catch(e){window.prompt(t('Kopyahin ang link:','Copy the link:'),text+' '+url)}
 }
 function show(){
  $('out').innerHTML=RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
+$('out').querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b)));
  $('out').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
  cur=0;M.route(RES[0]&&RES[0].j);
 }
@@ -243,10 +258,10 @@ function show(){
 // ---------- Map: tap to pin the start and destination, and see the route ----------
 // Street map from OpenStreetMap's tiles (credit on the map). Leaflet is in /assets/leaflet/.
 const pins={from:null,to:null};
-const pick=id=>{const v=$(id).value,p=pins[id];return p&&v===p.label?[p.label,p]:find(v)};
+const pick=id=>{const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
 const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00'};
 const M=(()=>{
- const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){}};
+ const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
  if(!el||!window.L)return noop;
  const L=window.L;let next='from';
  const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
@@ -274,6 +289,7 @@ const M=(()=>{
  map.on('click',e=>{const k=next;drop(k,e.latlng);mode(k==='from'?'to':'from');if(both())go()});
  return{
   set(k,p){put(k,[p.lat,p.lng])},
+  pin(k,lat,lng){drop(k,L.latLng(lat,lng))},
   fit(){const ms=Object.values(mk);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())).pad(.25),{maxZoom:15})},
   route(j){
    layer.clearLayers();if(!j)return;
