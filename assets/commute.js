@@ -233,7 +233,7 @@ function tripHTML(r,i){
   <div class="cm-body"><p class="cm-sub">${t('Oras sa','Time in')} ${TL[O.tr].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
   <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
   <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
-  <div class="cm-share" role="group" aria-label="${t('Ibahagi ang biyaheng ito','Share this trip')}">${navigator.share?`<button type="button" data-share="native" data-i="${i}">${t('Ibahagi','Share')}</button>`:''}<button type="button" data-share="fb" data-i="${i}">Facebook</button><button type="button" data-share="copy" data-i="${i}">${t('Kopyahin ang link','Copy link')}</button></div></div></details>`;
+  <div class="cm-share" role="group" aria-label="${t('Ibahagi ang biyaheng ito','Share this trip')}">${navigator.share?`<button type="button" data-share="native" data-i="${i}">${t('Ibahagi','Share')}</button>`:''}<button type="button" data-share="fb" data-i="${i}">Facebook</button><button type="button" data-share="copy" data-i="${i}">${t('Kopyahin ang link','Copy link')}</button><button type="button" data-share="text" data-i="${i}">${t('Kopyahin bilang comment','Copy as comment')}</button></div></div></details>`;
 }
 // ---------- Share a trip: link opens Commute Mo with the same start and destination ----------
 const endParam=k=>{const p=pins[k];return p&&$(k).value===p.label?'@'+p.lat.toFixed(5)+','+p.lng.toFixed(5):$(k).value};
@@ -263,7 +263,19 @@ function shortLink(i){
  pr.then(u=>{if(u===plain)LINKS.delete(j)});
  LINKS.set(j,pr);return pr;
 }
+// The whole route as plain text, for a Facebook comment where links get declined; the plain Commute Mo link goes last
+function commentText(j){
+ const sh=n=>n.replace(/^📍 /,'').split(/ \(|, /)[0],div=document.createElement('div');
+ const steps=j.legs.map((l,k)=>{div.innerHTML='<ol>'+legHTML(l)+'</ol>';div.querySelectorAll('q').forEach(q=>q.replaceWith('“'+q.textContent+'”'));
+  const what=div.querySelector('h3').textContent.trim(),on=div.querySelector('p').textContent.split(' · ')[0];
+  return `${k+1}. ${what}${/^(Sumakay|Board)/.test(on)?' ('+on+')':''} · ${fmtMin(l.min)}${l.fare?' · '+peso(l.fare):''}`});
+ return [t(`${sh(A.name)} papuntang ${sh(B.name)}`,`${sh(A.name)} to ${sh(B.name)}`),
+  t(`${fmtMin(j.min)} · ${peso(j.fare)} kabuuang pamasahe · ${j.rides} sakay`,`${fmtMin(j.min)} · ${peso(j.fare)} total fare · ${j.rides} ${j.rides===1?'ride':'rides'}`),'',
+  ...steps,'',t('Tantiya lang ang oras at pamasahe. Ruta at mapa sa Commute Mo:','Times and fares are estimates. Route and map on Commute Mo:'),shareURL()].join('\n');
+}
 async function share(kind,i,btn){
+ if(kind==='text'){const txt=commentText(RES[i].j),o=btn.textContent;
+  try{await navigator.clipboard.writeText(txt);btn.textContent=t('Nakopya na. I-paste sa comment','Copied. Paste it in a comment');setTimeout(()=>btn.textContent=o,2500)}catch(e){window.prompt(t('Kopyahin:','Copy:'),txt)}return}
  const j=RES[i].j,text=shareText(j),link=shortLink(i);
  if(kind==='native'){const url=await link;try{await navigator.share({title:'Commute Mo',text,url})}catch(e){}return}
  if(kind==='fb'){const w=window.open('about:blank','_blank','width=640,height=560');const url=await link;const fb='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url);if(w){w.opener=null;w.location.href=fb}else location.href=fb;return}
