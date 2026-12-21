@@ -145,19 +145,5 @@
   "rule": "detour",
   "why": "Tanza–Imus jeeps are missing from our data (none published that we could find), so trips go around via Bacoor or General Trias.",
   "example": "covers 38.4 km for a 9.1 km trip"
- },
- {
-  "from": "Tarlac City, Tarlac",
-  "to": "Balanga City, Bataan",
-  "rule": "detour",
-  "why": "Tarlac–Bataan and Bataan–Manila buses that stay on the direct road are missing from our data.",
-  "example": "covers 253.4 km for a 89.7 km trip"
- },
- {
-  "from": "Tarlac City, Tarlac",
-  "to": "Dinalupihan, Bataan",
-  "rule": "detour",
-  "why": "Tarlac–Bataan and Bataan–Manila buses that stay on the direct road are missing from our data.",
-  "example": "covers 259.4 km for a 68.7 km trip"
  }
 ]
