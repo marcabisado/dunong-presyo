@@ -163,7 +163,25 @@ ol.ct-steps li b{margin-right:4px}ol.ct-steps li.done{opacity:.5}ol.ct-steps li.
 .ct-ctx{margin:12px 0 0;font-size:14px}.ct-ctx summary{cursor:pointer;color:var(--acd);font-weight:600}.ct-ctx pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:var(--band);padding:8px 10px;border-radius:10px;max-height:180px;overflow:auto}
 .ct-resume{margin:0 0 16px}
 '''
-CM_CSS = '''.cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+CM_CSS = '''.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
+.cm-sv-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:2px 0 6px}.cm-sv-h{font-weight:700;font-size:15px}
+.cm-sv-tg{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);font-weight:600}
+.cm-sv-tg button{min-height:36px;min-width:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;display:inline-grid;place-items:center}
+.cm-sv-tg button[aria-pressed=true]{border-color:var(--acd);box-shadow:0 0 0 2px var(--acd) inset}.cm-sv-tg .cm-pin,.cm-sv-opt .cm-pin{transform:none;border-radius:50%;width:22px;height:22px;box-shadow:none;border:0;font-size:12px}
+.cm-sv-list{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cm-sv-c{display:inline-flex;align-items:center}
+.cm-sv-p{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-sv-empty,.cm-sv-add{border-style:dashed;border-color:var(--soft);color:var(--soft);font-weight:600}.cm-sv-empty small{font-size:15px}
+.cm-sv-x{min-height:36px;min-width:36px;margin-left:2px;border-radius:50%;border:0;background:var(--redbg);color:var(--red);font-size:20px;font-weight:700;cursor:pointer}
+.cm-sv-ed,.cm-sv-link{background:none;border:0;padding:6px 2px;color:var(--acd);font-weight:700;font-size:15px;cursor:pointer;text-decoration:underline}
+.cm-sv-rec{list-style:none;margin:0;padding:0}.cm-sv-rec li{display:flex;align-items:center;gap:4px;margin:4px 0}
+.cm-sv-r{flex:1;display:flex;gap:8px;align-items:center;min-height:42px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15.5px;text-align:left;cursor:pointer;min-width:0}
+.cm-sv-r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.cm-sv-r i{font-style:normal;color:var(--soft);flex:none}
+.cm-sv-sync{margin:8px 0 0;font-size:14.5px;color:var(--soft)}.cm-sv-sync .cm-sv-link{font-size:14.5px;padding:2px 0;text-align:left}
+.cm-sv-dlg{border:0;border-radius:16px;padding:18px 18px 8px;max-width:min(92vw,430px);width:100%;color:var(--ink);background:var(--card)}.cm-sv-dlg::backdrop{background:rgba(10,20,40,.45)}
+.cm-sv-dlg h3{margin:0 0 8px}.cm-sv-dlg fieldset{border:0;padding:0;margin:10px 0}.cm-sv-dlg legend{font-weight:700;padding:0;margin-bottom:4px}
+.cm-sv-opt{display:flex;gap:8px;align-items:center;min-height:40px;font-size:16px}.cm-sv-opt input{width:20px;height:20px;accent-color:#1d5aa6}.cm-sv-dlg .in{width:100%;margin-top:4px}
+.cm-sv-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.cm-sv-btns .btn{min-height:44px;padding:8px 18px;font-size:16px}.cm-sv-msg{color:var(--red);font-weight:600;margin:4px 0;min-height:1em}.cm-sv-g{min-height:44px;margin:12px 0}
+.cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .cm-share button{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--acd);font-weight:700;cursor:pointer}
 .cm-share button[data-share=fb]{background:#1877f2;border-color:#1877f2;color:#fff}
 @media(max-width:520px){.cm-tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.cm-tr i{grid-column:1/-1}.cm-tr b{white-space:nowrap;text-align:right}.cm-traffic{gap:8px}}
@@ -262,6 +280,7 @@ APPS.append(dict(
    <button type="button" class="cm-swap" id="c-swap" aria-label="Pagpalitin ang mula at papunta" data-en-al="Swap from and to">⇄</button>
    <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
   </div>
+  <div id="c-saved" class="cm-saved" hidden></div>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
    <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (time of day)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
@@ -315,7 +334,7 @@ APPS.append(dict(
   ('OpenStreetMap, routes in the Philippines (ODbL)', 'https://www.openstreetmap.org/copyright'),
   ('Sakay.ph, DOTC 2015 GTFS', 'https://github.com/sakayph/gtfs'),
  ],
- script='/assets/commute.js'))
+ script='/assets/commute.js', after=['/assets/commute-saved.js']))
 
 APP_CSS = """
 .tool{margin:22px 0}.tool h2.sh{margin-top:0}
@@ -383,7 +402,7 @@ def render(app, ctx, topic_guides):
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/commute/">Commute Mo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {ctx['dfam_for'](path)}
 {''.join('<script src="%s"></script>' % u for u in app.get('pre', []))}<script src="/assets/presyo.js"></script>
-{''.join('<script src="%s"></script>' % u for u in app.get('libs', []))}{('<script src="%s"></script>' % app['script']) if app.get('script') else ''}
+{''.join('<script src="%s"></script>' % u for u in app.get('libs', []))}{('<script src="%s"></script>' % app['script']) if app.get('script') else ''}{''.join('<script src="%s"></script>' % u for u in app.get('after', []))}
 </body>
 </html>
 '''
