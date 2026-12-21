@@ -1,0 +1,59 @@
+name: Check Commute Mo trips
+
+# Plans about 650 real trips across Luzon with the real planner and fails on trips no commuter would take
+# (going out and back, long detours, stops on expressways, very long walks, needless transfers, wrong "heading to" labels).
+# Problems already listed in tools/commute/check-known.json (with the reason) don't fail the check.
+# The full report is on the run's summary page and kept as the commute-check-report artifact.
+on:
+  pull_request:
+    paths:
+      - 'assets/commute*.js'
+      - 'commute/**'
+      - 'data/commute/**'
+      - 'tools/commute/**'
+      - '.github/workflows/commute-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/commute*.js'
+      - 'data/commute/**'
+      - 'tools/commute/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commute-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright (uses the runner's Google Chrome)
+        run: pip install playwright==1.*
+      - name: The rules catch trips people reported
+        run: python3 tools/commute/check.py --selftest
+      - name: Serve the site
+        run: |
+          python3 -m http.server 8777 --bind 127.0.0.1 >/tmp/site.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8777/commute/ && break; sleep 1; done
+      - name: Plan the trips and check them
+        env:
+          WORKERS: '4'
+        run: python3 tools/commute/check.py http://127.0.0.1:8777 /tmp/commute-check.md --json /tmp/commute-check.json
+      - name: Report
+        if: always()
+        run: '[ -f /tmp/commute-check.md ] && cat /tmp/commute-check.md >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: commute-check-report
+          path: /tmp/commute-check.*
+          if-no-files-found: ignore
