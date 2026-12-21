@@ -82,6 +82,24 @@ Until both are set, reports work without the bot check.
 
 Photos are JPEG only, up to 700 KB, made smaller on the phone (which also drops the location data), and can only be added by the same phone within 30 minutes.
 
+## Commute Mo route reports
+
+The "May mali o kulang na ruta? I-report" buttons on Commute Mo send a report to `POST /api/route-report`: what is wrong (route changed or gone, missing route, fare, stop or place, travel time, other), the rider's words, the ride's name, an optional email or number, and the trip they were looking at. Nothing is shown to other riders. They are listed on the moderator page under "Commute Mo: mga report sa ruta", where you mark one done (with an optional note), delete it, or delete it and ban the phone (the same ban list as Krudo).
+
+Spam checks: the Turnstile bot check (when it is on), a hidden field that only bots fill (they get "ok" and nothing is saved), a form sent less than 3 seconds after it opened is refused, at most 2 links in the text, 8 reports a day per phone and 40 per internet address, and the same text from the same phone within a day is saved once. Contact details are cleared by the nightly job after 90 days. The table is `route_reports`, made on the first request like the others, and is in the nightly backup.
+## Commute Mo: Google sign-in for saved places (optional)
+
+Saved places (Home, Work, your own) and recent trips work with no setup: they stay on the phone. Signing in with Google only adds syncing between a person's phones and computers. Until the steps below are done, the sign-in link is hidden.
+
+1. **Google OAuth client** (Google Cloud Console, console.cloud.google.com, any Google account):
+   - Make a project (for example `Dunong Presyo`).
+   - Google Auth Platform › Branding (the OAuth consent screen): app name `Commute Mo`, your support email, home page `https://presyo.dunong.org/commute/`, privacy page if you have one, authorized domain `dunong.org`. Audience: **External**, then **Publish app** (the basic sign-in scopes need no Google review).
+   - Google Auth Platform › Clients › Create client › type **Web application**, name `Commute Mo`. Authorized JavaScript origins: `https://presyo.dunong.org` (add `http://localhost:8788` and `http://127.0.0.1:8788` for local testing). No redirect URI is needed. Create, then copy the **Client ID** (ends in `.apps.googleusercontent.com`). No client secret is used.
+2. **GitHub repository variable** (Settings › Secrets and variables › Actions › **Variables** tab › New repository variable): `GOOGLE_CLIENT_ID` = that Client ID. It is not a secret.
+3. Run **Actions › Deploy the report server › Run workflow** once. Check: https://presyo-api.dunong.org/api/auth/config shows the Client ID. The page picks it up within 6 hours (or at once in a new browser).
+
+What the server keeps: a scrambled form of the Google account id, the saved list, and a random sign-in key per device (180 days). No email, name or picture. "Burahin ang naka-sync" on the page deletes the list and every sign-in key. The list is in the nightly backup like the other tables.
+
 ## Backups
 
 - Nightly into `presyo-backup/backups/YYYYMMDD/HHMM/`, one JSONL file per table; the last 35 runs are kept.
