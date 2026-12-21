@@ -25,6 +25,7 @@
      POST /api/trip                          Commute Mo: {a, b, f, t, m, p, r, l, g} a trip to share → {id, url}
      GET  /t/:id                             the shared trip's link: Facebook preview tags, then on to Commute Mo
      GET  /t/:id.png                         the shared trip's preview picture (1200×630)
+     GET  /api/advisories                    Commute Mo: LRT-1, LRT-2 and MRT-3 status and notices from the operators' own pages (cached 10 minutes)
      POST /api/route-report                  Commute Mo: {kind, msg, route?, frm?, dest?, trip?, link?, contact?, lang?, el, hp, token?}
                                              a wrong or missing route, fare or stop → {ok, id}
      GET  /api/auth/config                   Commute Mo sign-in: {google: the Google OAuth client id, or '' when sign-in is off}
@@ -1076,6 +1077,143 @@ async function syncRoute(req, env, p, m) {
   return fail(req, 'Not found', 404);
 }
 
+/* ---------------- Commute Mo: train status and advisories ----------------
+   Read from the operators' own public pages, every 10 minutes at most (edge cache), and kept in D1 so a page that is
+   down shows the last good copy with its time:
+     LRT-2   www.lrta.gov.ph/feed/  (LRTA WordPress feed; "Operations Status Update" posts give trains running and crowd control)
+     LRT-1   lrmc.ph/feed/          (LRMC, the private operator; schedule and service notices)
+     MRT-3   dotrmrt3.gov.ph/news   (DOTr MRT-3 news list; parsed from the page, no feed)
+   PNR has no readable page (Cloudflare check), and DOTr/MMDA post EDSA Carousel notices only on Facebook, so the app
+   links to their official pages instead. A notice counts when it was posted in the last day or names a date from
+   today to 7 days ahead; old news and press releases are left out. */
+const ADV_TTL = 600, ADV_UA = 'CommuteMo/1.0 (+https://presyo.dunong.org/commute/)';
+const ADV_SRC = {
+  l2: { name: 'LRT-2', by: 'LRTA', url: 'https://www.lrta.gov.ph/feed/', home: 'https://www.lrta.gov.ph/category/news/' },
+  l1: { name: 'LRT-1', by: 'LRMC', url: 'https://lrmc.ph/feed/', home: 'https://lrmc.ph/category/company-news/' },
+  m3: { name: 'MRT-3', by: 'DOTr MRT-3', url: 'https://dotrmrt3.gov.ph/news', home: 'https://dotrmrt3.gov.ph/news' },
+};
+const ADV_MON = { jan: 0, january: 0, enero: 0, feb: 1, february: 1, pebrero: 1, mar: 2, march: 2, marso: 2, apr: 3, april: 3, abril: 3, may: 4, mayo: 4,
+  jun: 5, june: 5, hunyo: 5, jul: 6, july: 6, hulyo: 6, aug: 7, august: 7, agosto: 7, sep: 8, sept: 8, september: 8, setyembre: 8,
+  oct: 9, october: 9, oktubre: 9, nov: 10, november: 10, nobyembre: 10, dec: 11, december: 11, disyembre: 11 };
+const ADV_ALERT = /suspend|suspension|limited (?:operation|service|run)|limitado|provisional|technical (?:issue|problem|glitch)|glitch|aberya|delay|naantala|walang biyahe|no (?:train )?operations?\b|tigil|\bfault|unload|stalled|power (?:outage|interruption)|disrupt/;
+const ADV_OK = /resum|back to normal|normal (?:na )?(?:ang )?(?:operations?|operasyon|ops)|balik[- ]normal|fully operational|restored/;
+const ADV_NOTICE = /shorten|adjust|extend|operating hours|schedule|iskedyul|crowd control|libreng sakay|free ride|maintenance|\bclos(?:e|ed|ure|ing)\b|reopen|holiday|first trip|last trip|unang biyahe|huling biyahe/;
+const advText = s => String(s || '').normalize('NFKC').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+  .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+const mnlDay = t => { const d = new Date(t + 8 * H); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };   /* Manila midnight, as a UTC day number */
+/* Dates a notice names ("December 24 and 31, 2026", "Dec. 7 to 23", "Hunyo 12"), as Manila day numbers; the year defaults to the post's. */
+function advDates(text, posted) {
+  const out = [], y0 = new Date(posted + 8 * H).getUTCFullYear();
+  const re = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|enero|pebrero|marso|abril|mayo|hunyo|hulyo|agosto|setyembre|oktubre|nobyembre|disyembre)\.?\s+(\d{1,2})((?:\s*(?:,|-|–|to|and|at|&|hanggang)\s*\d{1,2}\b(?!:))*)(?:,?\s*(20\d\d))?/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    const mo = ADV_MON[m[1].toLowerCase().replace(/\.$/, '')];
+    if (mo == null) continue;
+    let y = m[4] ? +m[4] : y0;
+    const days = [+m[2], ...(m[3].match(/\d{1,2}/g) || []).map(Number)].filter(d => d >= 1 && d <= 31);
+    if (!m[4] && mo < new Date(posted + 8 * H).getUTCMonth() - 6) y++;   /* "January 2" posted in December */
+    const range = /-|–|to|hanggang/.test(m[3]);
+    if (range && days.length === 2) for (let d = days[0]; d <= days[1]; d++) out.push(Date.UTC(y, mo, d));
+    else for (const d of days) out.push(Date.UTC(y, mo, d));
+  }
+  return out;
+}
+/* One post → a notice the app shows, or null when it is not about service (or is old). */
+function advItem(line, title, url, posted, body, now) {
+  const text = advText(title + '\n' + body), low = text.toLowerCase();
+  const alert = ADV_ALERT.test(low), notice = alert || ADV_NOTICE.test(low) || ADV_OK.test(low);
+  if (!notice || !posted) return null;
+  const today = mnlDay(now), age = now - posted;
+  const days = advDates(text, posted).filter(d => Math.abs(d - mnlDay(posted)) < 120 * DAY);
+  const ahead = [...new Set(days.filter(d => d >= today && d <= today + 10 * DAY))].sort((a, b) => a - b);
+  const until = /until|hanggang/.test(low) && days.length ? Math.max(...days) : null;
+  const ongoing = /starting|simula|beginning|effective|until|hanggang/.test(low) && days.some(d => d <= today) && age < 14 * DAY && !(until != null && until < today);
+  if (!(age < DAY || ahead.length || (ongoing && age < 14 * DAY))) return null;
+  if (days.length && !ahead.length && !ongoing && age >= 12 * H) return null;   /* names only past days */
+  const sum = text.split('\n').slice(title ? 1 : 0).join(' ').replace(/The post .*? appeared first on .*$/i, '').replace(/\s*continue reading.*$/i, '').replace(/…|\u2026/g, '…').trim();
+  const ok = ADV_OK.test(low);
+  return { line, kind: ok ? 'ok' : alert && age < DAY ? 'alert' : 'notice', title: advText(title).slice(0, 160), url, at: posted,
+    today: ahead.includes(today) || ongoing, dates: ahead.slice(0, 8).map(d => new Date(d).toISOString().slice(0, 10)), text: sum.slice(0, 280) + (sum.length > 280 ? '…' : '') };
+}
+function advRss(xml) {
+  return xml.split(/<item[\s>]/).slice(1, 25).map(it => {
+    const g = tag => { const m = new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>').exec(it); return m ? m[1].replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1') : ''; };
+    return { title: g('title'), url: advText(g('link')), at: Date.parse(g('pubDate')) || 0, body: g('content:encoded') || g('description'),
+      cats: [...it.matchAll(/<category>\s*(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?\s*<\/category>/g)].map(m => m[1]) };
+  });
+}
+/* LRT-2's latest "Operations Status Update": trains running, headway, crowd control. */
+function advLrta(posts, now) {
+  const p = posts.find(x => x.cats.some(c => /operations status/i.test(c)) || /train operations report|operations (?:status )?update/i.test(advText(x.title + x.body)));
+  if (!p || now - p.at > 18 * H) return null;
+  const t = advText(p.body).replace(/The post [\s\S]*$/, '').trim(), low = t.toLowerCase();
+  const num = re => { const m = re.exec(t); return m ? +m[1] : null; };
+  const words = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  let trains = num(/current status:[^\n]*?\(\s*(\d+)\s*\)\s*trains?/i) ?? num(/(\d+)\s+trains? (?:running|deployed)/i) ?? num(/trains currently deployed:\s*(\d+)/i) ?? num(/(\d+)\s+operational trains/i);
+  if (trains == null) { const m = /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b[^\n]{0,8}trains? running/i.exec(t); if (m) trains = words[m[1].toLowerCase()]; }
+  const hw = /headway[^:\n]*:\s*([\d–-]+\s*min\w*)/i.exec(t);
+  const crowdNow = /crowd control[^\n.]*(?:is currently in effect|currently implemented|now in effect)/i.test(t) && !/no crowd control measure is currently/i.test(t);
+  return { at: p.at, url: p.url, trains, headway: hw ? hw[1].replace(/minutes?|mins?/i, 'min').trim() : null, crowd: crowdNow,
+    alert: ADV_ALERT.test(low), text: t.split('\n').filter(s => /status|current|crowd|headway|trains/i.test(s)).slice(0, 4).join(' ').slice(0, 280) };
+}
+function advMrt3(html) {
+  const out = [], i = html.indexOf('article-list'), s = i < 0 ? html : html.slice(i, i + 60000);
+  for (const m of s.matchAll(/<a class="article-list__item" href="([^"]+)"[\s\S]*?details__date">([^<]+)<[\s\S]*?details__title">([^<]+)</g)) {
+    const at = Date.parse(m[2] + ' 00:00 GMT+0800');
+    out.push({ title: m[3], url: new URL(m[1], 'https://dotrmrt3.gov.ph/').href, at: at ? at + 9 * H : 0, body: '', cats: [] });   /* date only: count it as 9 AM */
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+async function advFetch(k) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(ADV_SRC[k].url, { headers: { 'User-Agent': ADV_UA, 'Accept': k === 'm3' ? 'text/html' : 'application/rss+xml, text/xml' }, signal: ctl.signal, cf: { cacheTtl: 300 } });
+    if (!r.ok) throw new Error(ADV_SRC[k].url + ' ' + r.status);
+    const body = await r.text();
+    const posts = k === 'm3' ? advMrt3(body) : advRss(body);
+    if (!posts.length) throw new Error(ADV_SRC[k].url + ' has no posts we can read');
+    return posts;
+  } finally { clearTimeout(tm); }
+}
+function advLine(k, posts, now, fetched, stale) {
+  const S = ADV_SRC[k], all = posts.map(p => advItem(k, p.title, p.url, p.at, p.body, now)).filter(Boolean);
+  const back = Math.max(0, ...all.filter(x => x.kind === 'ok').map(x => x.at));   /* "back to normal" closes the alerts posted before it */
+  const items = all.filter(x => !(x.kind === 'alert' && x.at <= back))
+    .filter(x => !(k === 'l2' && /train operations report/i.test(x.title) && x.kind === 'notice'))   /* the daily report is shown as ops, not as a notice */
+    .sort((a, b) => (b.kind === 'alert') - (a.kind === 'alert') || b.today - a.today || b.at - a.at).slice(0, 4);
+  const ops = k === 'l2' ? advLrta(posts, now) : null;
+  const status = fetched == null ? 'unknown' : items.some(x => x.kind === 'alert') || ops?.alert ? 'alert' : items.some(x => x.kind === 'notice') || ops?.crowd ? 'notice' : 'ok';
+  return { name: S.name, by: S.by, src: S.home, status, items, ops, checked: fetched, stale: !!stale };
+}
+async function advisories(req, env, ctx) {
+  const cacheKey = new Request(new URL('/api/advisories', req.url).toString());
+  const hit = await caches.default.match(cacheKey);
+  if (hit) { const r = new Response(hit.body, hit); Object.entries(cors(req)).forEach(([k, v]) => r.headers.set(k, v)); return r; }
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS advisories (src TEXT PRIMARY KEY, posts TEXT NOT NULL, at INTEGER)').run();
+  const now = Date.now(), lines = {};
+  await Promise.all(Object.keys(ADV_SRC).map(async k => {
+    let posts, at = now, stale = false;
+    try {
+      posts = await advFetch(k);
+      ctx.waitUntil(env.DB.prepare('INSERT OR REPLACE INTO advisories (src, posts, at) VALUES (?, ?, ?)').bind(k, JSON.stringify(posts.map(p => ({ ...p, body: String(p.body).slice(0, 4000) }))), now).run());
+    } catch (e) {
+      console.error('advisories', k, e && e.message || e);
+      const row = await env.DB.prepare('SELECT posts, at FROM advisories WHERE src = ?').bind(k).first();
+      if (row) { posts = JSON.parse(row.posts); at = row.at; } else posts = [];
+      stale = true;
+    }
+    lines[k] = advLine(k, posts, now, stale && !posts.length ? null : at, stale);
+  }));
+  lines.pnr = { name: 'PNR', by: 'PNR', src: 'https://pnr.gov.ph/', status: 'off', items: [], checked: null, stale: false };
+  lines.cr = { name: 'EDSA Carousel', by: 'DOTr', src: 'https://dotr.gov.ph/', status: 'unknown', items: [], checked: null, stale: false };
+  const data = { at: now, lines };
+  ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + ADV_TTL } })));
+  return json(req, data, 200, { 'Cache-Control': 'public, max-age=120' });
+}
+
 /* ---------------- router ---------------- */
 export default {
   async fetch(req, env, ctx) {
@@ -1102,6 +1240,7 @@ export default {
       }
       if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
       if (p === '/api/promos' && m === 'GET') return promos(req, env, ctx);
+      if (p === '/api/advisories' && m === 'GET') return advisories(req, env, ctx);
       if (p === '/api/trip' && m === 'POST') return tripMake(req, env, url);
       if (p === '/api/route-report' && m === 'POST') return routeReport(req, env);
       if (p.startsWith('/api/auth/') || p.startsWith('/api/me/')) return syncRoute(req, env, p, m);

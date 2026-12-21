@@ -250,6 +250,15 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
 .cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
 .cm-tag.ok{border-color:var(--green);color:var(--green)}
+.cm-tag.bad{border-color:var(--red);color:var(--red)}a.cm-tag{text-decoration:none}a.cm-tag:hover{text-decoration:underline}
+.cm-badge.warn{background:var(--redbg);color:var(--red)}
+.cm-status{display:grid;gap:6px}.cm-status>.tiny{margin:6px 0 0}
+.cm-adv{border:1.5px solid var(--line);border-radius:12px;padding:0 12px}.cm-adv>summary{cursor:pointer;padding:9px 0;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-right:18px;position:relative}.cm-adv .cm-mode{white-space:nowrap;flex:none}
+.cm-adv>summary::-webkit-details-marker{display:none}.cm-adv>summary::after{content:"▾";position:absolute;right:0;top:9px;color:var(--soft)}.cm-adv[open]>summary::after{transform:rotate(180deg)}
+.cm-adv-st{font-size:15px;white-space:nowrap}.cm-adv-n{color:var(--soft);font-size:14px;margin-left:6px}.cm-adv-st::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--green)}
+.cm-adv.notice .cm-adv-st::before{background:var(--acd)}.cm-adv.alert{border-color:var(--red)}.cm-adv.alert .cm-adv-st{color:var(--red)}.cm-adv.alert .cm-adv-st::before{background:var(--red)}
+.cm-adv.unknown .cm-adv-st::before,.cm-adv.off .cm-adv-st::before{background:var(--soft)}.cm-adv.unknown .cm-adv-st,.cm-adv.off .cm-adv-st{color:var(--soft)}
+.cm-adv p{margin:0 0 8px;font-size:15px}.cm-adv-ops{font-weight:600}.cm-adv-list{margin:0 0 8px;padding-left:1.1em;font-size:15px}.cm-adv-list li{margin:4px 0}.cm-adv-list small,.cm-adv-list span{color:var(--soft)}.cm-adv-list li.alert>a{color:var(--red);font-weight:700}
 .cm-end{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding-top:4px;font-weight:700}
 .cm-end i{width:19px;height:19px;border-radius:4px;background:var(--ink);margin:3px auto 0}
 .cm-empty{padding:22px;border:2px dashed var(--line);border-radius:12px}
@@ -277,8 +286,8 @@ APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS + CM_TRIP_CSS, category='TravelApplication', og='/assets/commute-og.png',
  head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-trip.js'],
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
- desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, pamasahe, at oras ng biyahe ayon sa trapiko.',
-       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite and Laguna, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
+ desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite, Laguna at mga lungsod sa buong bansa, pamasahe, at oras ng biyahe ayon sa trapiko.',
+       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite, Laguna and cities around the country, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
  h1=('Commute Mo', 'Commute Mo'),
  lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
        'Where are you coming from, and where are you going? See the fastest and cheapest way to commute, the total fare, and how long the trip takes depending on traffic.'),
@@ -310,6 +319,11 @@ APPS.append(dict(
  </form>
 </section>
 
+<section class="card tool cm" aria-labelledby="h-cm-s">
+ <h2 class="sh" id="h-cm-s">''' + T('Lagay ng tren ngayon', 'Train status now') + '''</h2>
+ <div id="c-status" class="cm-status"><p class="tiny">''' + T('Tinitingnan ang abiso ng LRT-1, LRT-2 at MRT-3…', 'Checking LRT-1, LRT-2 and MRT-3 notices…', 'span') + '''</p></div>
+</section>
+
 <section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">
  <h2 class="sh" id="h-cm-r">''' + T('Mga ruta at pamasahe', 'Routes and fares') + '''</h2>
  <div id="c-out"><div class="cm-empty" id="c-loading">''' + T('Nilo-load ang mga ruta ng jeep at bus…', 'Loading jeepney and bus routes…') + '''</div></div>
@@ -325,6 +339,7 @@ APPS.append(dict(
  '<b>Ano ang kaya at hindi kaya ng Commute Mo</b><ul class="cm-notes">'
  '<li>Sakop ang Metro Manila at ang Bulacan, Pampanga, Cavite at Laguna. Unang ginagamit ang kasalukuyang ruta mula sa OpenStreetMap (na-download Disyembre 20, 2026): 419 jeep, 156 city bus (kasama ang libreng Q City Bus at Pasig Bus), 25 UV Express, 58 P2P, 254 provincial bus at ilang ruta ng tricycle. Hindi pa kumpleto ang OpenStreetMap, lalo na sa probinsya.</li>'
  '<li>Kung wala pa sa OpenStreetMap, ginagamit ang 1,522 ruta ng jeep mula sa 2015 route list ng gobyerno (DOTC/LTFRB GTFS). May marka ang mga ito, at baka nagbago na. Tingnan palagi ang signboard.</li>'
+ '<li>Sa ibang bahagi ng bansa: mga jeep sa Baguio, Bacolod, Iloilo at Puerto Princesa na sinundan ng GPS ng SafeTravelPH (2026); mga ruta mula sa route plan ng Cebu, Cagayan de Oro, Davao, Naga at Tacloban (Lugar.ph); at mga ruta sa Batangas, Quezon, Bataan at Bicol mula sa OpenStreetMap. Puwedeng hanapin ang mahigit 1,300 bayan at lungsod sa buong bansa, pero kulang pa ang ruta sa maraming probinsya.</li>'
  '<li>Ang P2P ay sumasakay lang sa terminal at itinakdang hintuan. Ang provincial bus ay sa terminal lang sa Metro Manila, pero puwedeng pumara sa daan sa probinsya. Puwedeng hanapin ang terminal, bayan, lungsod, barangay, mall, ospital, paaralan o simbahan sa pangalan.</li>'
  '<li>Habang nagta-type ka, hinahanap din ang mga 300,000 pang lugar: tindahan at convenience store, kainan, gusali, kalye, bangko, klinika at iba pa (mula sa Overture Maps at OpenStreetMap, Disyembre 2026). Iyong mga titik lang na tina-type mo ang dina-download. Puwedeng idagdag ang lungsod o kalye, gaya ng "Ministop Aurora".</li>'
  '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi. Puwedeng piliin ang oras ng alis o ang oras na dapat nandoon ka na; bawat sakay ay tinatantiya ayon sa trapiko sa oras na sasakay ka. Hindi isinasama ang tren kapag sarado na (karaniwang oras, hindi holiday schedule), at mas matagal ang hintay sa jeep at bus mula 11 PM hanggang 4 AM.</li>'
@@ -334,13 +349,14 @@ APPS.append(dict(
  '<b>What Commute Mo can and can\'t do</b><ul class="cm-notes">'
  '<li>Covers Metro Manila plus Bulacan, Pampanga, Cavite and Laguna. Current routes from OpenStreetMap (downloaded December 20, 2026) come first: 419 jeepney, 156 city bus (including the free Q City Bus and Pasig Bus), 25 UV Express, 58 P2P and 254 provincial bus routes, plus a few tricycle routes. OpenStreetMap doesn\'t have every route yet, especially in the provinces.</li>'
  '<li>Where OpenStreetMap has no route yet, the app falls back on 1,522 jeepney routes from the government\'s 2015 route list (DOTC/LTFRB GTFS). Those are marked, and some may have changed. Always check the signboard.</li>'
+ '<li>Elsewhere in the country: jeepney routes in Baguio, Bacolod, Iloilo and Puerto Princesa traced by GPS by SafeTravelPH (2026); routes from the route plans of Cebu, Cagayan de Oro, Davao, Naga and Tacloban (Lugar.ph); and routes in Batangas, Quezon, Bataan and Bicol from OpenStreetMap. You can search more than 1,300 towns and cities nationwide, but many provinces still have few or no routes.</li>'
  '<li>P2P buses only pick up at terminals and set stops. Provincial buses board only at terminals in Metro Manila, but can be flagged down on the road in the provinces. You can search for a terminal, town, city, barangay, mall, hospital, school or church by name.</li>'
  '<li>As you type, it also searches about 300,000 more places: shops and convenience stores, eateries, buildings, streets, banks, clinics and more (from Overture Maps and OpenStreetMap, December 2026). Only the letters you type are downloaded. Add a city or street to narrow it down, like "Ministop Aurora".</li>'
  '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night. You can pick when you leave or when you need to arrive; each ride is timed with the traffic at the hour you board it. Trains are left out when they are closed (regular hours, not holiday schedules), and jeep and bus waits are longer from 11 PM to 4 AM.</li>'
  '<li>Trains: LRT-1 (to Dr. Santos), LRT-2 (to Antipolo) and MRT-3, the lines running in Metro Manila as of December 2026. MRT-7, NSCR and the Metro Manila Subway aren\'t open yet, and PNR\'s Metro Manila trains are suspended.</li>'
  '<li>Tricycles appear for the first or last stretch when no stop is within walking distance (up to 5 km in provincial towns). Their fare is a guess, and they are drawn as straight lines on the map.</li>'
  '<li>This is not a DOTr or LTFRB app. The fare posted in the vehicle always prevails.</li></ul>', 'div') + '''</div></div>
-<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) at DOTC (2015 GTFS, ayon sa Sakay.ph). Mga lugar mula rin sa <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA-Permissive-2.0). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) and DOTC (2015 GTFS, as kept by Sakay.ph). Places also from the <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA-Permissive-2.0). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
+<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, ayon sa Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) at GeoNames (CC BY 4.0). Mga lugar mula rin sa <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA-Permissive-2.0). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, as kept by Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) and GeoNames (CC BY 4.0). Places also from the <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA-Permissive-2.0). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
 ''',
  sources=[
   ('SunStar, LTFRB sets new PUV rates effective Sept 28, 2026', 'https://www.sunstar.com.ph/manila/ltfrb-sets-new-puv-rates-effective-sept-28'),
@@ -350,6 +366,9 @@ APPS.append(dict(
   ('Philstar, DOTr approves LRT-1 fare increase (Feb 2025)', 'https://www.philstar.com/nation/2025/02/19/2422547/dotr-approves-lrt-1-fare-increase'),
   ('OpenStreetMap, routes in the Philippines (ODbL)', 'https://www.openstreetmap.org/copyright'),
   ('Sakay.ph, DOTC 2015 GTFS', 'https://github.com/sakayph/gtfs'),
+  ('SafeTravelPH, PARASOL GTFS for selected cities (MIT)', 'https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities'),
+  ('Lugar.ph routes, jeepney route plans by city (ODbL)', 'https://github.com/lugarph/lugar-ph-routes'),
+  ('ph-geo, city and town points from GeoNames (CC BY 4.0)', 'https://github.com/kon2raya24/ph-geo'),
   ('Overture Maps Foundation, Places (CDLA-Permissive-2.0)', 'https://docs.overturemaps.org/attribution/'),
  ],
  script='/assets/commute.js', after=['/assets/commute-saved.js']))

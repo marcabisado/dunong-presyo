@@ -1,7 +1,9 @@
 # Builds data/commute/osm-routes.json from Overpass JSON exports of PH bus/jeepney routes.
-# Usage: python3 -I tools/commute/osm.py export1.json,export2.json data/commute/jeepney-routes.json data/commute/osm-routes.json
+# Usage: python3 -I tools/commute/osm.py export1.json,export2.json data/commute/jeepney-routes.json data/commute/osm-routes.json [wide]
+#   wide (used for the regional packs, tools/commute/packs.py): also keep intercity buses of companies the
+#   rules below don't name (Supreme, Philtranco, ...) as provincial buses
 import json,re,math,sys,collections
-src,gtfs,out=sys.argv[1:4]
+src,gtfs,out=sys.argv[1:4];WIDE=len(sys.argv)>4 and sys.argv[4]=='wide'
 E=[];seen=set();ts=[]
 for f in src.split(','):
     d=json.load(open(f));ts.append(d['osm3s']['timestamp_osm_base'])
@@ -66,8 +68,14 @@ def sid(key,ll):
     if key not in stops: stops[key]=len(S);S.append([round(ll[0],5),round(ll[1],5)])
     return stops[key]
 term={};routes=[];skipped=collections.Counter();modes=collections.Counter()
-for r in R:
+def classify_wide(r):
     c=classify(r)
+    if c or not WIDE: return c
+    t=r['tags'];txt=t.get('name','')+' '+t.get('network','')+' '+t.get('operator','')
+    if t.get('route') in('bus','coach') and t.get('name') and not re.search(r'Shuttle|School|Medical|E-trike|Love Bus|BGC|Libreng|Loop|Carousel|PNR|Citylink',txt) and not t.get('ref','').startswith('PNR'): return ('prov',None,False)
+    return None
+for r in R:
+    c=classify_wide(r)
     if not c: skipped[r['tags'].get('network','')]+=1;continue
     mode,jt,free=c
     nodes=[m['ref'] for m in r['members'] if m['type']=='node' and m['ref'] in N and m['role'].startswith(('platform','stop'))]
