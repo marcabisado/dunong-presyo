@@ -206,13 +206,16 @@ const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge
 const smR=R=>R.line==='CR'?'cr':R.mode;
 function leg(mode,km,o,extra){const l={mode,sm:mode,km,fare:FARE[mode](km,o),min:mins(mode,km,o.tr),...extra};return l}
 function rleg(R,km,o,n){return{mode:R.mode,sm:smR(R),km,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr),pen:R.pen}}
-function endLegs(p,o,isEnd){
+function endLegs(p,o,isEnd,q){
  // walk to stops within 1 km; tricycle when nothing is walkable, or where tricycles are usual
  // with tricycles avoided, walk up to 1.5 km instead
- const noTri=o.avoid&&o.avoid.has('tri'),out=[];const w=near(p,noTri?1.5:1.0);
+ // q is the other end of the trip: a first ride is never boarded, nor a last one left, at a stop that lies the wrong way
+ // (it once sent people from SM City Clark by tricycle toward Porac, to ride a jeep back past SM Clark to Dau)
+ const D=q?hav(p,q):0,away=([s])=>!q||hav(stops[s],q)<=D+Math.max(1,0.25*D);
+ const noTri=o.avoid&&o.avoid.has('tri'),out=[];const w=near(p,noTri?1.5:1.0).filter(away);
  // the 40 nearest stops, plus any bus terminal within walking distance (dense areas like Cubao have more than 40 stops nearby)
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
+ if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
  return out;
 }
 // Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
@@ -224,26 +227,30 @@ function canStop(s,R){
  const S=stops[s];if(S.term)return true;
  if(S.xn&&!R.line)return false;
  if(!R.lh)return !(S.xw&&!R.line&&!inMM(S));
- if(R.mode==='p2p'||inMM(S))return !!S.name;
+ if(R.mode==='p2p'||inMM(S))return !!S.name&&!S.xw;
  return !S.xw;
 }
 // Tricycles count 8 minutes extra when choosing, so a jeep is used where one runs (tricycles are the messy option)
 // A provincial bus is not taken for a short hop (it once had people ride an Olongapo bus 3 km within Dau)
-const MIN_PROV=8;
+const MIN_PROV=8,LONG_WALK=2;
 const TRI_PEN=8,triN=j=>j.legs.filter(l=>l.mode==='tri').length;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
  const wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
  const cost=[],from=[];
+ // No ride may leave you much farther from B than where you boarded it (rides out and back made 50 km trips of 10 km ones),
+ // nor farther from B than A is, by more than the same slack (else one route ridden in two pieces gets around the first rule)
+ const D=hav(A,B),slack=Math.max(1.5,0.25*D),dB=new Float64Array(N);for(let s=0;s<N;s++)dB[s]=hav(stops[s],B);
  cost[0]=new Float64Array(N).fill(Infinity);from[0]=new Array(N).fill(null);
  let marked=new Set();
- for(const [s,l] of endLegs(A,o)){const c=w(l);if(c<cost[0][s]){cost[0][s]=c;from[0][s]={t:'acc',l};marked.add(s)}}
- const egress=new Map();for(const [s,l] of endLegs(B,o,1)){const c=w(l);if(!egress.has(s)||c<w(egress.get(s)))egress.set(s,l)}
+ for(const [s,l] of endLegs(A,o,0,B)){const c=w(l);if(c<cost[0][s]){cost[0][s]=c;from[0][s]={t:'acc',l};marked.add(s)}}
+ const egress=new Map();for(const [s,l] of endLegs(B,o,1,A)){const c=w(l);if(!egress.has(s)||c<w(egress.get(s)))egress.set(s,l)}
  const found=[];
  // direct walk or tricycle with no rides
  const dd=hav(A,B);
  if(dd<1.2)found.push({k:0,legs:[leg('walk',dd*1.3,o,{from:-1,to:-2})]});
- else if(dd<3&&(A.tri||B.tri)&&!(o.avoid&&o.avoid.has('tri')))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN,from:-1,to:-2})]});
+ // outside Metro Manila a tricycle goes farther (up to 7 km), as it does for the first and last ride
+ else if(dd<(inMM(A)||inMM(B)?3:7)&&(A.tri||B.tri)&&!(o.avoid&&o.avoid.has('tri')))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN,from:-1,to:-2})]});
  for(let k=1;k<=MAXR;k++){
   const C=cost[k-1],cur=C.slice(),fr=from[k-1].slice(),rideC=new Float64Array(N).fill(Infinity),rideF=new Array(N).fill(null);
   const rs=new Set();for(const s of marked)for(const [r] of byStop[s])rs.add(r);
@@ -256,7 +263,7 @@ function raptor(A,B,o,crit,ban){
     const s=R.s[i];
     for(const b of boards){
      const km=R.cum[i]-R.cum[b];
-     if(R.mode==='prov'&&km<MIN_PROV)continue;
+     if(R.mode==='prov'&&km<(o.shortProv?3:MIN_PROV)||dB[s]-dB[R.s[b]]>slack||dB[s]>D+slack)continue;
      const c=C[R.s[b]]+wq(R,km,i-b);
      if(c<rideC[s]&&c<cur[s]&&canStop(s,R)){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b)}}
     }
@@ -287,6 +294,27 @@ function raptor(A,B,o,crit,ban){
  return found;
 }
 const rkey=R=>R.line||R.mode+':'+R.name;
+// A trip that changes rides for nothing: a later ride also passes (within 400 m) a spot the trip reached before its earlier
+// rides, or a ride goes on to where the next rides take you, and riding it is about as quick. Alternatives found while
+// steering away from some routes are prone to this. A train in between is a fair reason to change, so it is left alone.
+// Trips no commuter would take: they change rides for nothing, cover more than twice the ground of the straight line,
+// stray far to one side, or ride a jeep or bus for less than 500 m. plan() and refine() drop them unless every trip is like that.
+function oddTrip(j,A,B){
+ const D=hav(A,B),P=k=>k<0?(k===-1?A:B):stops[k];
+ return needless(j,A,B)||j.legs.reduce((s,l)=>s+l.km,0)>2*D+3||j.legs.some(l=>{const p=P(l.to);return hav(A,p)+hav(p,B)-D>Math.max(3.5,0.55*D)})
+  ||j.legs.length>1&&j.legs.some(l=>l.route!=null&&!routes[l.route].line&&l.km<0.5);
+}
+function needless(j,A,B){
+ const L=j.legs,P=k=>k===0?A:k>=L.length?B:stops[L[k-1].to];
+ const mn=(u,v)=>L.slice(u,v).reduce((s,l)=>s+l.min,0),ok=(u,v)=>{const x=L.slice(u,v);return x.some(l=>l.mode!=='walk')&&!x.some(l=>RAIL.test(l.mode))};
+ for(let k=0;k<L.length;k++){const l=L[k];if(l.route==null)continue;const R=routes[l.route],sp=SPEED.mod[smR(R)];
+  for(let at=0;at<k;at++){if(!ok(at,k))continue;const p=P(at);
+   for(let n=0;n<l.b;n++){const s=R.s[n];if(hav(stops[s],p)<=0.4&&canStop(s,R)&&(R.cum[l.b]-R.cum[n])/sp*60<=mn(at,k)+2)return true}}
+  for(let at=k+2;at<=L.length;at++){if(!ok(k+1,at))continue;const p=P(at);
+   for(let n=l.i+1;n<R.s.length;n++){const s=R.s[n];if(hav(stops[s],p)<=0.4&&canStop(s,R)&&(R.cum[n]-R.cum[l.i])/sp*60<=mn(k+1,at)+2)return true}}
+ }
+ return false;
+}
 // Kinds of ride a person can choose to avoid
 const GRP={jeep:'jeep',tri:'tri',bus:'bus',p2p:'bus',prov:'bus',uv:'uv',l1:'rail',l2:'rail',m3:'rail'};
 // Fastest trip first, then up to 5 other ways to go (different rides), each tagged if it is the cheapest or has the fewest rides.
@@ -304,6 +332,8 @@ function plan(A,B,o){
  const sum=j=>({...j,fare:j.legs.reduce((s,l)=>s+l.fare,0),min:j.legs.reduce((s,l)=>s+l.min,0),rides:j.legs.filter(l=>l.mode!=='walk').length,
   sig:j.legs.filter(l=>l.mode!=='walk').map(l=>l.route!=null?rkey(routes[l.route]):l.mode).join('>')||'walk'});
  let cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum);
+ // where the data has no jeep, a short provincial bus ride beats no answer (buses on the MacArthur Highway do drop people off)
+ if(!cands.length&&!o.shortProv){o={...o,shortProv:1};cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum)}
  if(!cands.length)return[];
  const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN,eff=j=>j.min+triN(j)*TRI_PEN;
  const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
@@ -316,6 +346,7 @@ function plan(A,B,o){
  const pref=o.pref||'fast',walkKm=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0);
  if(pref==='walk')cands.push(...raptor(A,B,o,'walk').map(sum));
  {const ok=cands.filter(j=>!roundabout(j,A,B));if(ok.length)cands=ok}
+ {const ok=cands.filter(j=>!oddTrip(j,A,B));if(ok.length)cands=ok}
  const by=new Map();for(const c of cands){const e=by.get(c.sig);if(!e||score(c)<score(e))by.set(c.sig,c)}
  const fast=cands.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
  const cheap=list.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
@@ -492,6 +523,11 @@ async function refine(res,o,A0,B0){
   }
  }));
  for(const r of res){const j=r.j;j.fare=j.legs.reduce((s,l)=>s+l.fare,0);j.min=j.legs.reduce((s,l)=>s+l.min,0)}
+ // a stop 400 m away as the crow flies can be 2 km or more on foot (around an expressway, a river or a gated village):
+ // such trips are dropped when another one is left
+ // so are trips that the street paths show to be roundabout
+ const far=r=>r.j.legs.length>1&&r.j.legs.some(l=>l.mode==='walk'&&l.km>LONG_WALK)||oddTrip(r.j,A0,B0);
+ if(res.some(r=>!far(r)))res=res.filter(r=>!far(r));
  // with a departure or arrival time, time the trips again (tricycle times follow the traffic at that hour)
  if(o.at!=null)for(const r of res)fitTime(r.j,o);
  // other "Unahin" choices keep plan()'s order and tags
@@ -556,18 +592,22 @@ const rname=R=>R.name.replace(/^(Jeepney|Jeep|Bus Route|Bus):\s*/i,'').replace(/
 const townOf=p=>{let best='',bd=6;for(const q of [...PROV_PLACES,...TOWNS,...PLACES]){const d=hav(p,{lat:q[1],lng:q[2]});if(d<bd){bd=d;best=q[0]}}
  return best.split(', ')[0]};
 // Which way the ride is heading: its last stop, or on a loop route the farthest point ahead of where you board
-function headTo(l){
+// the name shown, and the point it stands for (for tools/commute/check.py)
+function headTo(l){return headAt(l)[0]}
+function headAt(l){
  const R=routes[l.route],last=R.s[R.s.length-1],b=stops[R.s[l.b]];let to=last;
- if(hav(stops[R.s[0]],stops[last])<2){let bd=-1;for(let k=l.i;k<R.s.length;k++){const d=hav(b,stops[R.s[k]]);if(d>bd){bd=d;to=R.s[k]}}}
- const S=stops[to];if(S.line)return S.name;
+ // (also when the route ends back near where you board: it goes out and comes back, so name the far end)
+ if(hav(stops[R.s[0]],stops[last])<2||hav(b,stops[last])<2){let bd=-1;for(let k=l.i;k<R.s.length;k++){const d=hav(b,stops[R.s[k]]);if(d>bd){bd=d;to=R.s[k]}}}
+ const S=stops[to];if(S.line)return [S.name,S];
  // the end of the route's own name that lies that way (e.g. "Malanday" in "Ayala–Malanday"), when we can place it
- let nm='',bd=8;for(const part of rname(R).replace(/\s+via\s.*$/i,'').split(/\s*(?:–|—|→| - )\s*/)){
+ let nm=null,bd=8;for(const part of rname(R).replace(/\s+via\s.*$/i,'').split(/\s*(?:–|—|→| - )\s*/)){
   const k=part.toLowerCase();if(k.length<3)continue;
   const hit=places.find(o=>{const n=o[0].toLowerCase();return n===k||n.startsWith(k+',')||n.startsWith(k+' city')});
-  if(hit){const d=hav(S,hit[1]);if(d<bd){bd=d;nm=part}}}
+  // and only a place the ride does get closer to (a "Cubao–Parang" jeep boarded near Cubao is not heading to Cubao)
+  if(hit){const d=hav(S,hit[1]);if(d<bd&&d<hav(b,hit[1])-0.5){bd=d;nm=[part,hit[1]]}}}
  if(nm)return nm;
  // otherwise: a long-haul bus's last terminal, or the town a provincial jeep is heading to; city stop names would only confuse
- return R.lh&&S.name?S.name.split(', ')[0]:R.lh||!inMM(S)?townOf(S):'';
+ return [R.lh&&S.name?S.name.split(', ')[0]:R.lh||!inMM(S)?townOf(S):'',S];
 }
 // Other routes of the same kind that also run from near where you board to near where you get off
 function alsoRides(l){
@@ -880,6 +920,8 @@ window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,sto
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
 // for trip mode and route reports (assets/commute-trip.js): the shown trips and how they are written
 Object.assign(window.CommuteMo,{at:i=>RES[i]&&{j:RES[i].j,A,B,O},legHTML,where,commentText,shareURL,MODE,HEX,fmtMin});
+// for the trip checker (tools/commute/check.py)
+Object.assign(window.CommuteMo,{needless,headTo,headAt,canStop,inMM,hav,near,byStop});
 
 async function load(){
  try{
