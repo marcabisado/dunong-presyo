@@ -3,14 +3,14 @@
   "from": "Angeles City, Pampanga",
   "to": "Floridablanca, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "goes 13.8 km out of the way for a 20.0 km trip"
  },
  {
   "from": "Angeles City, Pampanga",
   "to": "Porac, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "covers 27.2 km for a 9.4 km trip"
  },
  {
@@ -21,171 +21,108 @@
   "example": "covers 205.7 km for a 50.5 km trip"
  },
  {
-  "from": "Baliwag City, Bulacan",
-  "to": "Bocaue, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 44.5 km for a 17.9 km trip"
- },
- {
-  "from": "Baliwag City, Bulacan",
-  "to": "Guiguinto, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 51.2 km for a 14.2 km trip"
- },
- {
-  "from": "Baliwag City, Bulacan",
-  "to": "Santa Maria, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 44.9 km for a 16.4 km trip"
- },
- {
   "from": "Clark International Airport, Pampanga",
   "to": "Floridablanca, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "goes 15.4 km out of the way for a 23.8 km trip"
  },
  {
   "from": "Floridablanca, Pampanga",
   "to": "Angeles City, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "goes 13.4 km out of the way for a 20.0 km trip"
+ },
+ {
+  "from": "Floridablanca, Pampanga",
+  "to": "Clark International Airport, Pampanga",
+  "rule": "detour",
+  "why": "No Floridablanca–Porac, Floridablanca–Lubao or Porac–Angeles jeep in our data (none published that we could find), so trips between western Pampanga towns ride to Guagua or San Fernando and back.",
+  "example": "covers 70.3 km for a 23.8 km trip"
+ },
+ {
+  "from": "Floridablanca, Pampanga",
+  "to": "Lubao, Pampanga",
+  "rule": "detour",
+  "why": "No Floridablanca–Porac, Floridablanca–Lubao or Porac–Angeles jeep in our data (none published that we could find), so trips between western Pampanga towns ride to Guagua or San Fernando and back.",
+  "example": "goes 6.8 km out of the way for a 8.8 km trip"
+ },
+ {
+  "from": "Floridablanca, Pampanga",
+  "to": "Porac, Pampanga",
+  "rule": "detour",
+  "why": "No Floridablanca–Porac, Floridablanca–Lubao or Porac–Angeles jeep in our data (none published that we could find), so trips between western Pampanga towns ride to Guagua or San Fernando and back.",
+  "example": "covers 318.0 km for a 11.0 km trip"
  },
  {
   "from": "Floridablanca, Pampanga",
   "to": "SM City Clark, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "goes 13.7 km out of the way for a 22.2 km trip"
- },
- {
-  "from": "General Trias City, Cavite",
-  "to": "Dasmariñas City, Cavite",
-  "rule": "detour",
-  "why": "Imus–Kawit and General Trias jeeps are missing from our data, so trips go around via Bacoor.",
-  "example": "goes 7.6 km out of the way for a 9.0 km trip"
- },
- {
-  "from": "Guagua, Pampanga",
-  "to": "Clark International Airport, Pampanga",
-  "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
-  "example": "covers 74.7 km for a 25.8 km trip"
  },
  {
   "from": "Imus City, Cavite",
   "to": "General Trias City, Cavite",
   "rule": "detour",
-  "why": "Imus–Kawit and General Trias jeeps are missing from our data, so trips go around via Bacoor.",
+  "why": "Imus–Kawit jeeps are missing from our data (not in OpenStreetMap or any published route list we could find), so trips go around.",
   "example": "goes 5.1 km out of the way for a 7.7 km trip"
  },
  {
   "from": "Imus City, Cavite",
   "to": "Kawit, Cavite",
   "rule": "detour",
-  "why": "Imus–Kawit and General Trias jeeps are missing from our data, so trips go around via Bacoor.",
+  "why": "Imus–Kawit jeeps are missing from our data (not in OpenStreetMap or any published route list we could find), so trips go around.",
   "example": "goes 4.0 km out of the way for a 3.9 km trip"
  },
  {
   "from": "Kawit, Cavite",
   "to": "Imus City, Cavite",
   "rule": "detour",
-  "why": "Imus–Kawit and General Trias jeeps are missing from our data, so trips go around via Bacoor.",
+  "why": "Imus–Kawit jeeps are missing from our data (not in OpenStreetMap or any published route list we could find), so trips go around.",
   "example": "covers 11.7 km for a 3.9 km trip"
  },
  {
   "from": "Lubao, Pampanga",
   "to": "Floridablanca, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "covers 32.3 km for a 8.8 km trip"
+ },
+ {
+  "from": "Mabalacat City, Pampanga",
+  "to": "Porac, Pampanga",
+  "rule": "detour",
+  "why": "No Floridablanca–Porac, Floridablanca–Lubao or Porac–Angeles jeep in our data (none published that we could find), so trips between western Pampanga towns ride to Guagua or San Fernando and back.",
+  "example": "covers 52.1 km for a 17.3 km trip"
  },
  {
   "from": "Magalang, Pampanga",
   "to": "Mabalacat City, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "goes 5.8 km out of the way for a 9.5 km trip"
- },
- {
-  "from": "Marilao, Bulacan",
-  "to": "Baliwag City, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
-  "example": "covers 72.1 km for a 22.5 km trip"
- },
- {
-  "from": "Marilao, Bulacan",
-  "to": "Malolos City, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
-  "example": "covers 46.1 km for a 17.6 km trip"
- },
- {
-  "from": "Marilao, Bulacan",
-  "to": "Plaridel, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
-  "example": "covers 59.9 km for a 17.2 km trip"
- },
- {
-  "from": "Mexico, Pampanga",
-  "to": "Floridablanca, Pampanga",
-  "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
-  "example": "covers 68.3 km for a 23.0 km trip"
- },
- {
-  "from": "Meycauayan City, Bulacan",
-  "to": "Guiguinto, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
-  "example": "covers 47.5 km for a 13.4 km trip"
- },
- {
-  "from": "Plaridel, Bulacan",
-  "to": "Bocaue, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 34.0 km for a 12.3 km trip"
- },
- {
-  "from": "Plaridel, Bulacan",
-  "to": "Santa Maria, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 34.3 km for a 13.2 km trip"
  },
  {
   "from": "Porac, Pampanga",
   "to": "Angeles City, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "covers 25.9 km for a 9.4 km trip"
  },
  {
   "from": "Porac, Pampanga",
-  "to": "Mexico, Pampanga",
+  "to": "Floridablanca, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
-  "example": "covers 50.6 km for a 19.1 km trip"
- },
- {
-  "from": "Porac, Pampanga",
-  "to": "San Fernando City, Pampanga",
-  "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
-  "example": "covers 50.1 km for a 16.9 km trip"
+  "why": "No Floridablanca–Porac, Floridablanca–Lubao or Porac–Angeles jeep in our data (none published that we could find), so trips between western Pampanga towns ride to Guagua or San Fernando and back.",
+  "example": "covers 46.6 km for a 11.0 km trip"
  },
  {
   "from": "SM City Clark, Pampanga",
   "to": "Floridablanca, Pampanga",
   "rule": "detour",
-  "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around.",
   "example": "goes 14.0 km out of the way for a 22.2 km trip"
  },
  {
@@ -203,25 +140,11 @@
   "example": "covers 98.5 km for a 34.0 km trip"
  },
  {
-  "from": "Santa Maria, Bulacan",
-  "to": "Malolos City, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
-  "example": "covers 39.0 km for a 16.3 km trip"
- },
- {
   "from": "Tanza, Cavite",
-  "to": "Dasmariñas City, Cavite",
+  "to": "Imus City, Cavite",
   "rule": "detour",
-  "why": "Tanza–Dasmariñas jeeps are missing from our data; every trip found walks 2.3 km to SM City Rosario or goes around.",
-  "example": "goes 7.6 km out of the way for a 11.9 km trip"
- },
- {
-  "from": "Tanza, Cavite",
-  "to": "Dasmariñas City, Cavite",
-  "rule": "walk",
-  "why": "Tanza–Dasmariñas jeeps are missing from our data; every trip found walks 2.3 km to SM City Rosario or goes around.",
-  "example": "leg 1 walks 2.3 km"
+  "why": "Tanza–Imus jeeps are missing from our data (none published that we could find), so trips go around via Bacoor or General Trias.",
+  "example": "covers 38.4 km for a 9.1 km trip"
  },
  {
   "from": "Tarlac City, Tarlac",

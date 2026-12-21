@@ -87,6 +87,8 @@ const near=(p,km)=>{const out=[],r=Math.ceil(km/0.55),a=Math.floor(p.lat/0.005),
  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(const s of grid.get((a+i)+':'+(b+j))||[]){const d=hav(p,stops[s]);if(d<=km)out.push([s,d])}
  return out.sort((x,y)=>x[1]-y[1])};
 const gridAdd=i=>{const s=stops[i],c=cell(s.lat,s.lng);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(i)};
+// extra minutes for rides whose path we estimated (Lugar.ph plans, LTFRB/LGU route lists) or traced by GPS
+const SRC_PEN={lugar:2,parasol:1,lgu:2};
 function addRoute(name,mode,ids,line,f,x={}){
  const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+hav(stops[ids[i-1]],stops[ids[i]])*f;
  const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
@@ -113,7 +115,7 @@ function build(data,osm,lm,ex){
  for(const [name,ref,mode,jt,free,f,ids,charge] of osm.routes){if(drop.has(name))continue;
   const x={ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'},g=ids.map(i=>i+o0);
   addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x})}
- if(ex)for(const [name,ref,mode,jt,free,f,ids,charge,src] of ex.routes)addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'});
+ if(ex)for(const [name,ref,mode,jt,free,f,ids,charge,src] of ex.routes)addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,pen:(mode==='prov'||mode==='p2p'?3:0)+(SRC_PEN[src]||0),lh:mode==='prov'||mode==='p2p'});
  for(const [k,L] of Object.entries(LINES)){addRoute(L.name,L.mode,L.ids,k,L.f);addRoute(L.name,L.mode,[...L.ids].reverse(),k,L.f)}
  // footpaths: 400 m between any stops, 600 m between train/Carousel stops of different lines
  stops.forEach((s,i)=>{foot[i]=near(s,0.6).filter(([t,d])=>t!==i&&(d<=0.4||((s.line||stops[t].line)&&s.line!==stops[t].line))).map(([t,d])=>[t,d*1.3])});
@@ -132,7 +134,7 @@ function build(data,osm,lm,ex){
 }
 // ---------- Regional route packs (tools/commute/packs.py): loaded when a trip starts or ends in, or crosses, their area ----------
 let PACKS=[],TOWNS=[];const packP=new Map();
-const SRC_PEN={lugar:2,parasol:1};
+
 function addPack(P){
  const s0=stops.length;
  for(const [lat,lng,name,term] of P.stops){stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||'')});byStop.push([]);gridAdd(stops.length-1)}
@@ -632,6 +634,7 @@ function legHTML(l){
   detail=`<span class="cm-bo"><b>${t('Sakay:','Board:')}</b> ${two(on)}</span><i class="cm-sep"> · </i>${off?`<span class="cm-bo"><b>${t('Baba:','Get off:')}</b> ${two(off)}</span><i class="cm-sep"> · </i>`:''}<span class="cm-km">${l.km.toFixed(1)} km · ${fmtMin(l.min)}</span>`;
   tag=R.src==='manual'?'<div><span class="cm-tag">'+t('Idinagdag namin mula sa Google Maps (Dis. 2026). Tingnan ang signboard.','Added by us from Google Maps (Dec 2026). Check the signboard.')+'</span>'+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
   if(R.src==='parasol')tag='<div><span class="cm-tag">'+t('Mula sa SafeTravelPH (sinundan gamit ang GPS, 2026). Tingnan ang signboard.','From SafeTravelPH (traced by GPS, 2026). Check the signboard.')+'</span></div>';
+  else if(R.src==='lgu')tag='<div><span class="cm-tag">'+t('Mula sa listahan ng ruta ng LTFRB o ng LGU. Tantiya namin ang dinadaanan; tingnan ang signboard.','From an LTFRB or LGU route list. The path is our estimate; check the signboard.')+'</span></div>';
   else if(R.src==='lugar')tag='<div><span class="cm-tag">'+t('Mula sa route plan ng lungsod (Lugar.ph). Tantiya ang dinadaanan; tingnan ang signboard.','From the city\'s route plan (Lugar.ph). The path is estimated; check the signboard.')+'</span></div>';
   if(R.cum[R.s.length-1]-R.cum[l.i]>5&&!inMM(stops[l.to]))tag+='<div><span class="cm-tag ok">'+t('Hindi mo ito sasakyan hanggang dulo ng ruta.','You get off before the end of the route.')+'</span></div>';
   // route numbers as chips; routes with no number are only counted (their names are in "Detalye ng ruta")
