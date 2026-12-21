@@ -387,6 +387,8 @@ window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown,
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
+// for trip mode and route reports (assets/commute-trip.js): the shown trips and how they are written
+Object.assign(window.CommuteMo,{at:i=>RES[i]&&{j:RES[i].j,A,B,O},legHTML,where,commentText,shareURL,MODE,HEX,fmtMin});
 
 async function load(){
  try{

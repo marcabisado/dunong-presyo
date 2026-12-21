@@ -139,6 +139,30 @@ APPS.append(dict(
  script='/assets/papeles.js'))
 
 # ---------------------------------------------------------------- Commute Mo
+# Trip mode and route reports (assets/commute-trip.js)
+CM_TRIP_CSS = '''.ct-go{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px}.ct-go .btn{flex:0 1 auto}
+.ct-replink{background:none;border:0;padding:6px 2px;color:var(--acd);font-weight:600;text-decoration:underline;cursor:pointer;font-size:15px}
+.ct-missing{margin:14px 0 0}
+html.ct-on{overflow:hidden}
+dialog.ct{max-width:none;width:100%;height:100%;max-height:none;margin:0;border-radius:0;inset:0}
+dialog.ct .ct-in{max-width:620px;margin:0 auto;padding:14px 16px 28px}
+.ct-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.ct-top>div{min-width:0}.ct-top .btn{flex:none;white-space:nowrap}.ct-top h3{margin:0;font-size:19px;line-height:1.25}.ct-top small{color:var(--soft);font-weight:600}
+.ct-gps{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--soft)}.ct-gps.ok{color:var(--green)}.ct-gps.bad{color:var(--red)}
+.ct-alert{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--mat);color:#13233a;font-size:17px;animation:ctp 1s ease-in-out 3}
+.ct-alert.now{background:var(--red);color:#fff}.ct-alert b{display:block;font-size:22px}.ct-alert .btn{margin-top:8px;background:#13233a;border-color:#13233a;color:#fff}
+@keyframes ctp{50%{transform:scale(1.02)}}@media(prefers-reduced-motion:reduce){.ct-alert{animation:none}}
+.ct-now{margin:12px 0 0;padding:14px;border:2px solid var(--acd);border-radius:16px;background:var(--card)}
+.ct-now h4{margin:6px 0 4px;font-size:19px;line-height:1.3}.ct-now p{margin:4px 0}.ct-step{display:block;font-size:13.5px;font-weight:700;color:var(--soft)}
+.ct-now .cm-mode{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:999px;background:var(--c);color:#fff;font-size:13.5px;font-weight:700}
+.ct-off{font-size:16px}.ct-big{font-size:30px;font-weight:800;line-height:1.15;margin-top:10px!important}.ct-big small{font-size:16px;font-weight:600;color:var(--soft)}.ct-meta{color:var(--soft);font-weight:600}
+.ct-nav{display:flex;gap:10px;margin:12px 0 0}.ct-nav .btn{flex:1 1 0}.ct-nav .btn:last-child{flex:2 1 0}
+.ct-map{height:230px;margin:12px 0 0;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+ol.ct-steps{list-style:none;margin:12px 0 0;padding:0}ol.ct-steps li{padding:8px 0 8px 14px;border-left:4px solid var(--c,var(--line));margin:0 0 4px;font-size:15px}
+ol.ct-steps li b{margin-right:4px}ol.ct-steps li.done{opacity:.5}ol.ct-steps li.on{background:var(--band);border-radius:0 10px 10px 0;font-weight:600}ol.ct-steps li.end{--c:var(--ink)}
+.ct-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ct-ctx{margin:12px 0 0;font-size:14px}.ct-ctx summary{cursor:pointer;color:var(--acd);font-weight:600}.ct-ctx pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:var(--band);padding:8px 10px;border-radius:10px;max-height:180px;overflow:auto}
+.ct-resume{margin:0 0 16px}
+'''
 CM_CSS = '''.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
 .cm-sv-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:2px 0 6px}.cm-sv-h{font-weight:700;font-size:15px}
 .cm-sv-tg{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);font-weight:600}
@@ -239,8 +263,8 @@ CM_RULES = [
 CM_RULES_HTML = ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (T(esc(a[0]), esc(a[1]), 'b'), T(esc(b[0]), esc(b[1])), T(esc(c[0]), esc(c[1]), 'span', 'class="cm-tag%s"' % (' ok' if ok else ''))) for a, b, c, ok in CM_RULES)
 
 APPS.append(dict(
- slug='commute', icon='🚌', topic='commute', css=CM_CSS, category='TravelApplication', og='/assets/commute-og.png',
- head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js'],
+ slug='commute', icon='🚌', topic='commute', css=CM_CSS + CM_TRIP_CSS, category='TravelApplication', og='/assets/commute-og.png',
+ head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-trip.js'],
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
  desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, pamasahe, at oras ng biyahe ayon sa trapiko.',
        'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite and Laguna, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
@@ -377,7 +401,7 @@ def render(app, ctx, topic_guides):
 </main>
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/">{T('₱20 na Bigas', '₱20 Rice')}</a><a href="/padala/">Padala Check</a><a href="/papeles/">{T('Presyo ng Papeles', 'Document Fees')}</a><a href="/krudo/">Krudo</a><a href="/commute/">Commute Mo</a><a href="/guides/" data-en="Guides">Mga gabay</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 {ctx['dfam_for'](path)}
-<script src="/assets/presyo.js"></script>
+{''.join('<script src="%s"></script>' % u for u in app.get('pre', []))}<script src="/assets/presyo.js"></script>
 {''.join('<script src="%s"></script>' % u for u in app.get('libs', []))}{('<script src="%s"></script>' % app['script']) if app.get('script') else ''}{''.join('<script src="%s"></script>' % u for u in app.get('after', []))}
 </body>
 </html>
