@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Commute Mo</string>
+    <string name="title_activity_main">Commute Mo</string>
+    <string name="package_name">org.dunong.commutemo</string>
+    <string name="custom_url_scheme">org.dunong.commutemo</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Biyahe (Trip)</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_commute</string>
+    <string name="capacitor_background_geolocation_notification_color">#F8C432</string>
+</resources>

@@ -5,14 +5,28 @@ Commute Mo is one web app, presyo.dunong.org/commute/, that also installs as a p
 | Where | How | Files |
 |---|---|---|
 | Any phone browser | Installable web app (PWA): own home screen icon, opens full screen, works offline | `commute/manifest.webmanifest`, `commute/sw.js`, `assets/commute-pwa.js`, `assets/commute-icon-*.png` |
-| Google Play | Trusted Web Activity built with Bubblewrap | `app/android/twa-manifest.json`, workflow **Build the Android app** |
-| Apple App Store | Capacitor shell that opens the same page (App-Bound Domain, so offline works) | `app/ios/`, workflow **Build the iPhone app** |
+| Google Play and Apple App Store | One Capacitor app (`app/native/`, `android/` and `ios/`) that opens the same page, plus native background GPS and notifications so the get-off alert works with the phone locked | `app/native/`, workflows **Build the Android app** and **Build the iPhone app** |
 
-Both store apps show the live site, so a site update reaches the apps at once, with no new store upload. Upload a new store build only when the icon, name, colors or the wrapper change.
+Both store apps show the live site (`/commute/?app=native`), so a site update reaches the apps at once, with no new store upload. Upload a new store build only when the icon, name, colors, permissions or native plugins change. Pull requests that touch `app/native/` build both apps as a check.
+
+## App mode
+
+When Commute Mo runs as an app (installed from the browser, or the store apps), the page head adds `cm-am` to `<html>`: the Dunong bar, header text, footer, guides and sources are hidden, the options fold into one line, "Find a route" sits above the map, and the results scroll into view after a search. Short links at the bottom lead to the fare guide, popular routes and privacy page.
+
+## Get-off alerts with the phone locked
+
+In a browser the page can only follow GPS while the screen is on, so trip mode keeps the screen awake. In the store apps, `assets/commute-trip.js` uses the native plugins instead (found through `window.Capacitor`):
+- `@capacitor-community/background-geolocation`: GPS keeps coming with the phone locked. On Android it shows a "Commute Mo: trip in progress" notification while a trip runs (required by Android). On iPhone the blue location pill shows.
+- `@capacitor/local-notifications`: the two get-off alerts, on a loud pop-up channel on Android.
+Google sign-in is hidden in the store apps, because Google does not allow its sign-in inside an app's web view; saved places stay on the phone there.
+
+## Map
+
+The street map is OpenFreeMap's vector tiles (free, no key, allows apps), drawn by MapLibre GL (`assets/maplibre/`, loaded only when a map shows) inside the Leaflet maps, by `assets/commute-basemap.js`. Without WebGL, or if OpenFreeMap can't be reached, it falls back to OpenStreetMap's raster tiles.
 
 ## Offline
 
-`commute/sw.js` saves the planner page, its scripts and styles, and the route, place and fare data in `/data/commute/` the first time Commute Mo is opened with internet. After that, trips can be planned with no signal. Data packs loaded later (provinces, more places) are saved as they are used. The map only shows tiles the phone has already shown (at most 1,500, each kept a week), because OpenStreetMap's tile policy does not allow bulk downloads. Sharing a trip needs internet.
+`commute/sw.js` saves the planner page, its scripts and styles, and the route, place and fare data in `/data/commute/` the first time Commute Mo is opened with internet. After that, trips can be planned with no signal. Data packs loaded later (provinces, more places) are saved as they are used. The map only shows tiles the phone has already shown (at most 2,500 files, each kept a week); there is no bulk download, which both OpenFreeMap's and OpenStreetMap's terms limit. Sharing a trip needs internet.
 
 Bump `VERSION` in `commute/sw.js` only to throw away every saved copy on every phone.
 
@@ -27,8 +41,8 @@ The "Commute Mo" wordmark (Gemini, for dark backgrounds) is cut out with a clear
 1. **Make a Google Play developer account** at play.google.com/console (US$25 once). A personal account must pass identity checks, and new personal accounts must run a **closed test with at least 12 testers for 14 days** before they can publish. An organization account (needs a D-U-N-S number) skips that test.
 2. In the repository, **Settings > Secrets and variables > Actions > New repository secret**: `ANDROID_KEYSTORE_PASSWORD`, a long password you choose. Keep it in your password manager.
 3. **Actions > Build the Android app > Run workflow** (build number 1, version 1.0.0). On this first run it makes your upload key: download **upload-key** from the run page within a day, open `ANDROID_KEYSTORE_B64.txt`, and paste its text into a new secret `ANDROID_KEYSTORE_B64`. Keep the file somewhere safe too.
-4. Download **commute-mo-android**. In Play Console: **Create app** (name Commute Mo, App, Free), then fill **App content** (privacy policy: `https://presyo.dunong.org/pangako/`, ads: no, target audience 18+ or 13+, data safety: location used on the phone only, not collected), the store listing (icon `app/store/play-icon-512.png`, feature graphic `app/store/play-feature-1024x500.png`, at least 2 phone screenshots), then upload the `.aab` to **Closed testing** (or Production for an organization account).
-5. Play Console > **Test and release > App integrity > App signing**: copy the **SHA-256 certificate fingerprint**. Send it with the upload key SHA-256 from the run's summary, so both go into `/.well-known/assetlinks.json`. Until that file is live, the app shows a small browser bar at the top.
+4. Download **commute-mo-android**. In Play Console: **Create app** (name Commute Mo, App, Free), then fill **App content** (privacy policy: `https://presyo.dunong.org/pangako/`, ads: no, target audience 18+ or 13+, data safety and the rest: see `app/store-listing/forms.md`), the store listing (icon `app/store/play-icon-512.png`, feature graphic `app/store/play-feature-1024x500.png`, at least 2 phone screenshots), then upload the `.aab` to **Closed testing** (or Production for an organization account).
+5. Play Console > **App content > Foreground service permissions**: declare **Location** for "following a trip the user started, to alert them before their stop" and give a short video link of trip mode (a phone screen recording is enough).
 6. Each later upload: run the workflow again with the build number one higher.
 
 ## Apple App Store: steps for the account owner
@@ -38,6 +52,6 @@ The "Commute Mo" wordmark (Gemini, for dark backgrounds) is cut out with a clear
 3. **appstoreconnect.apple.com > Users and Access > Integrations > App Store Connect API**: make a key with the **App Manager** role. Put its Key ID in `ASC_KEY_ID`, the Issuer ID in `ASC_ISSUER_ID`, and the whole text of the downloaded `.p8` file in `ASC_KEY_P8`.
 4. **App Store Connect > Apps > + New App**: iOS, name Commute Mo, bundle ID `org.dunong.commutemo` (register it first under Certificates, Identifiers & Profiles > Identifiers if it is not offered), SKU `commutemo`.
 5. **Actions > Build the iPhone app > Run workflow** (version 1.0.0). No Mac is needed: GitHub's Mac builds, signs and sends it. It shows in TestFlight after Apple processes it.
-6. Fill the listing (6.9-inch iPhone screenshots, description, keywords, support URL, privacy policy `https://presyo.dunong.org/pangako/`, privacy answers: location not collected), pick the build, and **Submit for Review**.
+6. Fill the listing (6.9-inch iPhone screenshots, description, keywords, support URL, privacy policy `https://presyo.dunong.org/pangako/`, privacy answers: see `app/store-listing/app-store.md`), pick the build, and **Submit for Review**.
 
-Apple can reject apps that are "just a website" (guideline 4.2). In the review notes, say that Commute Mo plans trips fully offline, uses the phone's location for the start point, and is built for phones. Phone features such as the "get off" alert make a rejection less likely; add them before submitting if they are ready.
+Apple can reject apps that are "just a website" (guideline 4.2). The native get-off alerts (background location and notifications, which a website can't do) and offline planning are the answer: say so in the review notes. Apple also checks the background location use: the review notes must show how to start a trip.

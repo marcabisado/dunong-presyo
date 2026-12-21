@@ -30,7 +30,18 @@
   window.CmBasemap = function (map) {
     if (!webgl()) { raster(map); return; }
     load().then(function () {
-      window.L.maplibreGL({ style: STYLE, attribution: '' }).addTo(map);
+      var gl = window.L.maplibreGL({ style: STYLE, attribution: '' }), styled = false, fell = false, hooked = false;
+      // tile or style errors (no signal, blocked host) stay quiet; if the style itself never loads, the raster map is added
+      // under it (the GL layer stays, with nothing drawn, so its late errors still have this listener)
+      var hook = function () {
+        var m = !hooked && gl.getMaplibreMap && gl.getMaplibreMap();
+        if (!m) return;
+        hooked = true;
+        m.on('style.load', function () { styled = true; });
+        m.on('error', function () { if (!styled && !fell) { fell = true; raster(map); } });
+      };
+      gl.on('add', hook);   // a map with no view yet adds its layers later
+      gl.addTo(map); hook();
     }).catch(function () {
       map.attributionControl && map.attributionControl.removeAttribution(ATTR);
       raster(map);

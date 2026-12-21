@@ -113,6 +113,31 @@ function buildUI() {
   return ui;
 }
 
+/* In the Play and App Store apps (Capacitor), GPS and the get-off notifications are native, so they keep working with the
+   phone locked or another app open: BackgroundGeolocation (with a "trip in progress" notification on Android) and
+   LocalNotifications. In a browser, the page's own GPS and notifications are used, and the screen is kept on. */
+const NATIVE = (() => {
+  try {
+    const C = window.Capacitor;
+    if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.registerPlugin) return null;
+    return { geo: C.registerPlugin('BackgroundGeolocation'), note: C.registerPlugin('LocalNotifications') };
+  } catch (e) { return null; }
+})();
+let noteId = 1;
+function watchNative() {
+  NATIVE.note.requestPermissions().catch(() => {});
+  // Android: a loud, pop-up channel for the get-off alerts (iPhone has no channels and ignores this)
+  NATIVE.note.createChannel({ id: 'getoff', name: t('Paalala bago bumaba', 'Get-off alerts'), importance: 5, vibration: true, visibility: 1 }).catch(() => {});
+  return NATIVE.geo.addWatcher({
+    backgroundTitle: t('Commute Mo: nasa biyahe ka', 'Commute Mo: trip in progress'),
+    backgroundMessage: t('Sinusundan ang biyahe para sa paalala bago bumaba.', 'Following your trip for the get-off alert.'),
+    requestPermissions: true, stale: false, distanceFilter: 10
+  }, (loc, err) => {
+    if (err) { onErr({ code: err.code === 'NOT_AUTHORIZED' ? 1 : 2 }); return; }
+    if (loc) onPos({ coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy, speed: loc.speed } });
+  }).then((id) => { if (watch && watch.pending) watch = { native: id }; else NATIVE.geo.removeWatcher({ id }).catch(() => {}); });
+}
+
 function start(trip) {
   T = trip; save(); buildUI();
   unlockSound();
@@ -121,14 +146,19 @@ function start(trip) {
   document.documentElement.classList.add('ct-on');
   keepAwake();
   drawMap();
-  if (navigator.geolocation) {
+  if (NATIVE) {
+    if (watch && watch.native) NATIVE.geo.removeWatcher({ id: watch.native }).catch(() => {});
+    watch = { pending: true }; watchNative();
+    gps(t('Hinahanap ang lokasyon mo…', 'Finding your location…'));
+  } else if (navigator.geolocation) {
     watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
     gps(t('Hinahanap ang lokasyon mo…', 'Finding your location…'));
   } else gps(t('Walang GPS ang browser na ito. Pindutin ang "Susunod" sa bawat hakbang.', 'This browser has no GPS. Tap "Next" at each step.'), 'bad');
   paint();
 }
 function stop(clear) {
-  if (watch != null && navigator.geolocation) navigator.geolocation.clearWatch(watch);
+  if (watch && watch.native && NATIVE) NATIVE.geo.removeWatcher({ id: watch.native }).catch(() => {});
+  else if (watch != null && typeof watch !== 'object' && navigator.geolocation) navigator.geolocation.clearWatch(watch);
   watch = null; last = null;
   if (lock) { lock.release().catch(() => {}); lock = null; }
   if (clear) { forget(); T = null; }
@@ -165,6 +195,7 @@ function beep(n) {
   } catch (e) {}
 }
 async function notify(title, body) {
+  if (NATIVE) { try { await NATIVE.note.schedule({ notifications: [{ id: noteId++, title, body, channelId: 'getoff' }] }); } catch (e) {} return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opt = { body, tag: 'commute-getoff', renotify: true, requireInteraction: true, icon: '/assets/icon-180.png', vibrate: [400, 150, 400, 150, 800] };
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opt); return; } } catch (e) {}
@@ -180,7 +211,7 @@ function alarm(kind, step) {
   a.querySelector('#ct-ok').addEventListener('click', () => { a.hidden = true; });
   if (!(T && T.quiet) && navigator.vibrate) try { navigator.vibrate(strong ? [500, 200, 500, 200, 900] : [300, 150, 300]); } catch (e) {}
   beep(strong ? 3 : 2);
-  if (document.visibilityState !== 'visible' || strong) notify(title, body);
+  if (document.visibilityState !== 'visible' || strong || NATIVE) notify(title, body);
 }
 
 /* ---------------- following the rider ---------------- */

@@ -1,6 +1,7 @@
 name: Build the iPhone app (Commute Mo)
 
-# Builds app/ios (a Capacitor shell that opens presyo.dunong.org/commute/; offline comes from commute/sw.js).
+# Builds app/native/ios (Capacitor shell that opens presyo.dunong.org/commute/, with background GPS and notifications
+# for get-off alerts; offline comes from commute/sw.js).
 # Without the Apple secrets it only checks that the app compiles (for the iPhone simulator).
 # With them it signs the app and sends it to App Store Connect (TestFlight), ready to submit for review.
 # Secrets (Settings > Secrets and variables > Actions), see app/README.md:
@@ -13,7 +14,7 @@ on:
         description: 'Version people see (e.g. 1.0.0)'
         default: '1.0.0'
   pull_request:
-    paths: ['app/ios/**', '.github/workflows/ios-app.yml']
+    paths: ['app/native/**', '.github/workflows/ios-app.yml']
 
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
         with:
           node-version: '24'
       - name: Capacitor
-        working-directory: app/ios
+        working-directory: app/native
         run: |
           npm install --no-audit --no-fund
           npx cap sync ios
@@ -50,13 +51,13 @@ jobs:
           fi
       - name: Build for the simulator (check only)
         if: steps.s.outputs.sign == '0'
-        working-directory: app/ios/ios/App
+        working-directory: app/native/ios/App
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -20
       - name: Sign and send to App Store Connect
         if: steps.s.outputs.sign == '1'
-        working-directory: app/ios/ios/App
+        working-directory: app/native/ios/App
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KID: ${{ secrets.ASC_KEY_ID }}
