@@ -101,6 +101,8 @@ jobs:
       - name: Deploy the Worker
         if: steps.check.outputs.ready == '1'
         working-directory: /tmp/w
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: |
           cp "$GITHUB_WORKSPACE/worker/worker.js" .
           {
@@ -121,6 +123,8 @@ jobs:
             fi
             printf '\n[triggers]\ncrons = ["0 19 * * *"]\n'
             printf '\n[vars]\nSITE = "https://presyo.dunong.org"\nHOLD_MARGIN = "3"\n'
+            # Commute Mo sign-in: the Google OAuth web client id, from the repository variable GOOGLE_CLIENT_ID ('' keeps sign-in off)
+            printf 'GOOGLE_CLIENT_ID = "%s"\n' "$(printf '%s' "$GOOGLE_CLIENT_ID" | tr -cd 'A-Za-z0-9.,_-')"
           } > wrangler.toml
           npx wrangler deploy
 
