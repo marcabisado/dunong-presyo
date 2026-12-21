@@ -36,31 +36,10 @@
  },
  {
   "from": "Baliwag City, Bulacan",
-  "to": "San Jose del Monte City, Bulacan",
-  "rule": "transfer",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "leg 8 (19 Route 19: Norzagaray FVR–Santa Cruz via Marilao Exit) also passes the end of leg 4: board it there and ride 4.77 km instead of 3.76 km of other legs"
- },
- {
-  "from": "Baliwag City, Bulacan",
   "to": "Santa Maria, Bulacan",
   "rule": "detour",
   "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
   "example": "covers 44.9 km for a 16.4 km trip"
- },
- {
-  "from": "Baliwag City, Bulacan",
-  "to": "Santa Maria, Bulacan",
-  "rule": "transfer",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "leg 6 (MONUMENTO - STA MARIA via EXPRESSWAY) also passes the end of leg 2: board it there and ride 7.3 km instead of 7.11 km of other legs"
- },
- {
-  "from": "Bocaue, Bulacan",
-  "to": "Guiguinto, Bulacan",
-  "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 17.2 km for a 6.2 km trip"
  },
  {
   "from": "Clark International Airport, Pampanga",
@@ -133,11 +112,25 @@
   "example": "goes 5.8 km out of the way for a 9.5 km trip"
  },
  {
-  "from": "Malolos City, Bulacan",
-  "to": "Guiguinto, Bulacan",
+  "from": "Marilao, Bulacan",
+  "to": "Baliwag City, Bulacan",
   "rule": "detour",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "covers 31.4 km for a 7.4 km trip"
+  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
+  "example": "covers 72.1 km for a 22.5 km trip"
+ },
+ {
+  "from": "Marilao, Bulacan",
+  "to": "Malolos City, Bulacan",
+  "rule": "detour",
+  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
+  "example": "covers 46.1 km for a 17.6 km trip"
+ },
+ {
+  "from": "Marilao, Bulacan",
+  "to": "Plaridel, Bulacan",
+  "rule": "detour",
+  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
+  "example": "covers 59.9 km for a 17.2 km trip"
  },
  {
   "from": "Mexico, Pampanga",
@@ -145,6 +138,13 @@
   "rule": "detour",
   "why": "No direct jeep in our data for this part of Pampanga (Porac, Floridablanca, Lubao, Mexico and Magalang jeeps to Angeles or San Fernando are not in OpenStreetMap), so every trip found goes around.",
   "example": "covers 68.3 km for a 23.0 km trip"
+ },
+ {
+  "from": "Meycauayan City, Bulacan",
+  "to": "Guiguinto, Bulacan",
+  "rule": "detour",
+  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
+  "example": "covers 47.5 km for a 13.4 km trip"
  },
  {
   "from": "Plaridel, Bulacan",
@@ -159,13 +159,6 @@
   "rule": "detour",
   "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
   "example": "covers 34.3 km for a 13.2 km trip"
- },
- {
-  "from": "Plaridel, Bulacan",
-  "to": "Santa Maria, Bulacan",
-  "rule": "transfer",
-  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, so trips go around via Meycauayan or NLEX.",
-  "example": "leg 6 (MONUMENTO - STA MARIA via EXPRESSWAY) also passes the end of leg 2: board it there and ride 7.3 km instead of 7.11 km of other legs"
  },
  {
   "from": "Porac, Pampanga",
@@ -208,6 +201,13 @@
   "rule": "detour",
   "why": "La Union–Baguio jeeps and buses on Naguilian or Marcos Highway are missing from our data.",
   "example": "covers 98.5 km for a 34.0 km trip"
+ },
+ {
+  "from": "Santa Maria, Bulacan",
+  "to": "Malolos City, Bulacan",
+  "rule": "detour",
+  "why": "MacArthur Highway and Plaridel–Santa Maria jeeps are missing from our data, and buses no longer stop on NLEX, so trips go around via Meycauayan.",
+  "example": "covers 39.0 km for a 16.3 km trip"
  },
  {
   "from": "Tanza, Cavite",
