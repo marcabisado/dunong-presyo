@@ -42,6 +42,22 @@ MANUAL=[
  # Google Maps: "Cubao - Hagonoy", First North Luzon Transit, Cubao to Malolos non-stop. Its Cubao stop is the Five Star terminal on EDSA.
  ('Cubao–Hagonoy via Malolos','FNLT','prov',1.35,None,[('Five Star Cubao Terminal',14.62382,121.04968),('Malolos (Cubao bus stop)',14.85262,120.8164),('First North Luzon Transit Hagonoy Terminal',14.83361,120.73403)]),
  # Rome2Rio and local guides: from Manila you reach Floridablanca by bus to San Fernando or Lubao, then jeep. OSM has no jeep routes there.
+ # Google Maps check of all trip-checker trips (Dec 21, 2026; tools/commute/gmaps.py). Stops are the ones Google lists;
+ # where we have no terminal in OSM we use the town's point (data/commute/towns.json), so walk/tricycle ends are rough.
+ # Google Maps: "Alabang - Greenhills", RRCG P2P, non-stop, 37 min; drops off on Ortigas Ave beside Greenhills Shopping Center
+ ('Alabang Town Center–Greenhills P2P','RRCG','p2p',1.3,None,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Greenhills (Ortigas Ave)',14.60278,121.05006)]),
+ # Google Maps: "Lubao, Pampanga - Clark Airport", Genesis: Clark Airport, SM Clark, San Fernando (non-stop on NLEX), Lubao
+ ('Clark Airport–Lubao via SM Clark, San Fernando','Genesis','prov',1.3,None,[('Clark International Airport Terminal 2',15.19593,120.56072),('SM City Clark Bus Station',15.16705,120.58013),('Robinsons Starmills Bus Terminal, San Fernando',15.04865,120.69977),('Lubao Municipal Hall',14.92638,120.58937)]),
+ # Google Maps: "Olongapo - Tarlac City", Victory Liner, non-stop on SCTEX, 2 h 36
+ ('Olongapo–Tarlac City','Victory Liner','prov',1.3,None,[('Victory Liner Olongapo',14.8388,120.28321),('Tarlac City',15.4802,120.5979)]),
+ # Google Maps: "Balanga, Bataan - Baguio", Genesis, via Tarlac; stops on the Roman Highway (Abucay, Orani, Hermosa, Dinalupihan)
+ ('Balanga–Baguio via Tarlac','Genesis','prov',1.3,None,[('Balanga',14.6761,120.5361),('Abucay',14.7335,120.5336),('Orani',14.8006,120.5371),('Hermosa',14.8314,120.5081),('Dinalupihan',14.8783,120.4522),('Tarlac City',15.4802,120.5979),('Genesis Baguio',16.4089,120.6006)]),
+ # Google Maps: "Olongapo - Balanga", Victory Liner, 5 stops
+ ('Olongapo–Balanga','Victory Liner','prov',1.25,None,[('Victory Liner Olongapo',14.8388,120.28321),('Dinalupihan',14.8783,120.4522),('Hermosa',14.8314,120.5081),('Orani',14.8006,120.5371),('Abucay',14.7335,120.5336),('Balanga',14.6761,120.5361)]),
+ # Google Maps: "Clark - Dagupan", Victory Liner: Dagupan, SM Urdaneta (non-stop), then TPLEX/SCTEX to Clark
+ ('Dagupan–Clark Airport via Urdaneta','Victory Liner','prov',1.3,None,[('Dagupan',16.04276,120.34393),('SM City Urdaneta',15.9761,120.5711),('Clark International Airport Terminal 2',15.19593,120.56072)]),
+ # Google Maps: "Olongapo - Cabanatuan", Victory Liner, along the Olongapo–Gapan road: Dinalupihan, Lubao, San Fernando, Mexico
+ ('Olongapo–Cabanatuan via San Fernando','Victory Liner','prov',1.25,None,[('Victory Liner Olongapo',14.8388,120.28321),('Dinalupihan',14.8783,120.4522),('Lubao Municipal Hall',14.92638,120.58937),('Robinsons Starmills Bus Terminal, San Fernando',15.04865,120.69977),('Mexico Public Market',15.06488,120.72052),('Cabanatuan',15.48346,120.96553)]),
  ('Floridablanca–San Fernando via Guagua','','jeep',1.2,None,[('Floridablanca town proper',14.9746,120.5277),('Guagua',14.9654,120.6336),('Bacolor',14.9966,120.6514),('San Fernando (Pampanga)',15.0278,120.6934)]),
 ]
 for name,ref,mode,f,fare,st in MANUAL:
@@ -62,7 +78,8 @@ DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighw
 
 # --- OSM routes mapped in one direction only, whose buses plainly run both ways (the planner also rides these in reverse).
 # PITX–Olongapo City is mapped only toward PITX, so nobody could ride it from Manila to Guagua and Lubao.
-REVERSE=['PITX–Olongapo City']
+# Google Maps (Dec 21): Victory Liner runs Clark–Olongapo both ways ("Clark - Subic"), and Dagupan buses run to Manila too.
+REVERSE=['PITX–Olongapo City','Victory Liner: Dau → Olongapo','PITX–Dagupan']
 
 # --- Expressway stops. Provincial buses neither pick up nor drop off on SCTEX, NLEX, SLEX, TPLEX, CALAX or STAR.
 # We have no road types in our export, so each expressway is traced by a bus route that runs on it, cut to the stretch
