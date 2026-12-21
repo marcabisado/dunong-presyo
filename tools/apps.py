@@ -266,6 +266,7 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-leg h3{margin:0;font-size:16.5px;line-height:1.3;display:inline}
 .cm-leg p{margin:4px 0 0;color:var(--soft);font-size:15px}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
+.cm-rn{display:block;font-size:14px;font-weight:600;color:var(--muted,#5b6577);margin-top:2px}.cm-also{font-size:14px;color:var(--muted,#5b6577);margin-top:6px}
 .cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
 .cm-tag.ok{border-color:var(--green);color:var(--green)}
 .cm-steps{margin-top:6px;font-size:15px}.cm-steps summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px;display:flex;align-items:center}.cm-steps ol{margin:4px 0 0;padding-left:22px;color:var(--soft)}.cm-steps li{padding:3px 0}.cm-steps li span{color:var(--soft);font-size:13.5px;white-space:nowrap}

@@ -69,7 +69,7 @@ REVERSE=['PITX–Olongapo City']
 # between its first and last interchange (our reading of the map). An OSM route stop within 300 m of a trace is marked.
 # (route name, lat min, lat max, lng min, lng max)
 XWAY=[
- ('Cubao–Baguio City via TPLEX (outbound)',14.68,15.17,120,122),   # NLEX, Valenzuela to Mabalacat
+ ('Cubao–Baguio City via TPLEX (outbound)',14.68,15.175,120,122),  # NLEX, Valenzuela to the Dau toll plaza
  ('Cubao–Baguio City via TPLEX (outbound)',15.45,16.00,120,122),   # TPLEX, Tarlac to Rosario
  ('Victory Liner: Dau → Olongapo',14.83,15.16,120,122),            # SCTEX, Clark to Tipo
  ('Bus Route: Mariveles → Baguio City',14.88,15.45,120,122),       # SCTEX, Dinalupihan to Tarlac
