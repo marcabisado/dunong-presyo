@@ -167,6 +167,7 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 .cm-am main.wrap{display:flex;flex-direction:column;padding-top:8px}.cm-am main.wrap>section.cm-amk{margin:0 0 12px}.cm-am #c-app{order:0}.cm-am .cm-amk-form{order:1}.cm-am .cm-amk-out{order:2}.cm-am .cm-amk-st{order:3}.cm-am .cm-amlinks{order:4}
 .cm-am .hero{padding:10px 0 8px}.cm-am .hero-in{display:flex;align-items:center;gap:10px;flex-direction:row-reverse;justify-content:space-between}.cm-am .hero h1{font-size:24px;margin:0;display:flex;align-items:center;gap:8px}.cm-am .hero h1::before{content:"";width:30px;height:30px;border-radius:8px;background:url(/assets/commute-icon-192.png) center/cover}.cm-am .lsw{margin:0}
 .cm-am .cm-amk-form .sh{display:none}.cm-am #c-form{display:flex;flex-direction:column}.cm-am #c-form>.cm-mapbox{order:9;margin-top:6px}.cm-am #c-form>.row{margin:10px 0}.cm-am #c-go{width:100%}
+@media(max-width:700px){#c-form{display:flex;flex-direction:column}#c-form>.cm-mapbox{order:9;margin-top:6px}#c-form>.row{margin:10px 0}#c-go{width:100%}}
 .cm-optd{margin:8px 0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.cm-optd>summary{cursor:pointer;padding:10px 12px;font-weight:700;color:var(--acd);font-size:15px;list-style-position:inside}.cm-optd[open]>summary{border-bottom:1px solid var(--line)}.cm-optd>.cm-opts,.cm-optd>.cm-avoid{padding:4px 10px 8px;margin:0}.cm-optd>.cm-avoid{border:0}
 .cm-amlinks{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:4px 0 28px;font-size:14.5px}.cm-amlinks a{color:var(--acd);font-weight:600}
 .cm-app{margin:0 0 14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
@@ -332,6 +333,7 @@ APPS.append(dict(
    <div class="cm-loc-row"><button type="button" class="cm-loc" id="c-loc"><span class="cm-loc-i" aria-hidden="true"></span>''' + T('Simulan sa lokasyon ko', 'Start from my location') + '''</button><span class="cm-loc-msg" id="c-locmsg" role="status" aria-live="polite"></span></div>
   </div>
   <div id="c-saved" class="cm-saved" hidden></div>
+  <details class="cm-optd"><summary id="c-optsum">''' + T('Mga opsyon (pasahero, oras, iwasan)', 'Options (passenger, time, avoid)') + '''</summary>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
    <label class="f"><span>''' + T('Kailan', 'When') + '''</span><select class="in" id="c-when"><option value="now" data-en="Leave now">Aalis ngayon</option><option value="dep" data-en="Depart at">Aalis nang</option><option value="arr" data-en="Arrive by">Darating bago</option></select></label>
@@ -339,7 +341,7 @@ APPS.append(dict(
    <label class="f"><span>''' + T('Unahin', 'Show first') + '''</span><select class="in" id="c-pref"><option value="fast" data-en="Fastest">Pinakamabilis</option><option value="cheap" data-en="Cheapest">Pinakamura</option><option value="few" data-en="Fewest rides">Kaunting sakay</option><option value="walk" data-en="Least walking">Kaunting lakad</option></select></label>
    <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (by time)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
   </div>
-  <fieldset class="cm-avoid"><legend>''' + T('Iwasan', 'Avoid') + '''</legend>''' + ''.join('<label><input type="checkbox" data-cm-avoid value="%s"> %s</label>' % (v, T(tl, en)) for v, tl, en in [('jeep', 'Jeep', 'Jeepney'), ('tri', 'Tricycle', 'Tricycle'), ('bus', 'Bus', 'Bus'), ('uv', 'UV Express', 'UV Express'), ('rail', 'Tren (LRT/MRT)', 'Train (LRT/MRT)')]) + '''</fieldset>
+  <fieldset class="cm-avoid"><legend>''' + T('Iwasan', 'Avoid') + '''</legend>''' + ''.join('<label><input type="checkbox" data-cm-avoid value="%s"> %s</label>' % (v, T(tl, en)) for v, tl, en in [('jeep', 'Jeep', 'Jeepney'), ('tri', 'Tricycle', 'Tricycle'), ('bus', 'Bus', 'Bus'), ('uv', 'UV Express', 'UV Express'), ('rail', 'Tren (LRT/MRT)', 'Train (LRT/MRT)')]) + '''</fieldset></details>
   <div class="cm-mapbox">
    <div class="cm-pinbar" role="group" aria-label="Saan ilalagay ang pin" data-en-al="Where the pin goes"><span>''' + T('I-tap ang mapa para mag-pin:', 'Tap the map to pin:') + '''</span><button type="button" data-cm-pin="from" aria-pressed="true"><b class="cm-pin from">A</b> ''' + T('Mula', 'From') + '''</button><button type="button" data-cm-pin="to" aria-pressed="false"><b class="cm-pin to">B</b> ''' + T('Papunta', 'To') + '''</button></div>
    <div id="c-map" class="cm-map" role="application" aria-label="Mapa: i-tap para i-pin ang simula at pupuntahan" data-en-al="Map: tap to pin the start and destination"></div>
@@ -350,14 +352,15 @@ APPS.append(dict(
  </form>
 </section>
 
-<section class="card tool cm" aria-labelledby="h-cm-s">
- <h2 class="sh" id="h-cm-s">''' + T('Lagay ng tren ngayon', 'Train status now') + '''</h2>
- <div id="c-status" class="cm-status"><p class="tiny">''' + T('Tinitingnan ang abiso ng LRT-1, LRT-2 at MRT-3…', 'Checking LRT-1, LRT-2 and MRT-3 notices…', 'span') + '''</p></div>
-</section>
 
 <section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">
  <h2 class="sh" id="h-cm-r">''' + T('Mga ruta at pamasahe', 'Routes and fares') + '''</h2>
  <div id="c-out"><div class="cm-empty" id="c-loading">''' + T('Nilo-load ang mga ruta ng jeep at bus…', 'Loading jeepney and bus routes…') + '''</div></div>
+</section>
+
+<section class="card tool cm" aria-labelledby="h-cm-s">
+ <h2 class="sh" id="h-cm-s">''' + T('Lagay ng tren ngayon', 'Train status now') + '''</h2>
+ <div id="c-status" class="cm-status"><p class="tiny">''' + T('Tinitingnan ang abiso ng LRT-1, LRT-2 at MRT-3…', 'Checking LRT-1, LRT-2 and MRT-3 notices…', 'span') + '''</p></div>
 </section>
 
 <section class="card tool cm" aria-labelledby="h-cm-f">
