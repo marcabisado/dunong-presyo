@@ -677,7 +677,7 @@ const M=(()=>{
  const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
  // on touch screens one finger scrolls the page; two fingers pinch and move the map
  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+ window.CmBasemap(map);
  const icon=k=>L.divIcon({className:'cm-pin-w',html:`<span class="cm-pin ${k}"><i>${k==='from'?'A':'B'}</i></span>`,iconSize:[34,34],iconAnchor:[17,34]});
  const mk={},layer=L.layerGroup().addTo(map);
  const btns=[...document.querySelectorAll('[data-cm-pin]')];

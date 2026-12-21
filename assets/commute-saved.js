@@ -117,6 +117,8 @@ async function doPush(){if(busy){push();return}busy=true;
   if(r.ok){const d=await r.json();S={places:d.places||[],recent:d.recent||[]};tidy();store.set(KEY,S);draw()}}
  catch(e){}finally{busy=false}}
 async function config(){
+ // Google does not allow its sign-in inside an app's web view, so the Play and App Store apps keep saved places on the phone only
+ if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){clientId='';return}
  const c=store.get('cm.auth');if(c&&Date.now()-c.at<6*36e5){clientId=c.google||'';return}
  try{const r=await fetch(API+'/api/auth/config');if(r.ok){const d=await r.json();clientId=d.google||'';store.set('cm.auth',{google:clientId,at:Date.now()})}}catch(e){}
 }

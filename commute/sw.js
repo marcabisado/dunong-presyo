@@ -5,8 +5,8 @@
    - Pages: the network first (so updates show at once), the saved copy when offline.
    - /assets/ files carry ?v=<hash>, so a saved one never goes stale: saved copy first.
    - /data/commute/: the saved copy at once, refreshed in the background (data packs loaded later are saved the same way).
-   - Map tiles from tile.openstreetmap.org: only tiles the phone has already shown are kept (no bulk download, per the
-     OSM tile policy), at most MAX_TILES of them, each reused for up to a week.
+   - Map tiles (OpenFreeMap vector tiles, its style, fonts and icons; tile.openstreetmap.org when there is no WebGL): only
+     what the phone has already shown is kept (no bulk download, per both tile policies), at most MAX_TILES files, each reused for up to a week.
    Requests to the report server (presyo-api.dunong.org) and anything else are left alone.
    Bump VERSION only to throw away every saved copy. */
 const VERSION = 'v1';
@@ -14,7 +14,7 @@ const SHELL = 'cm-shell-' + VERSION, DATA = 'cm-data-' + VERSION, TILES = 'cm-ti
 const PAGE = '/commute/';
 const CORE_DATA = ['/data/commute/osm-routes.json', '/data/commute/jeepney-routes.json', '/data/commute/places.json', '/data/commute/extra-routes.json', '/data/commute/search/index.json',
   '/data/commute/towns.json', '/data/commute/packs/index.json'];   // the place search files (19 MB in all) are saved as they are used
-const MAX_TILES = 1500, TILE_DAYS = 7;
+const MAX_TILES = 2500, TILE_DAYS = 7;
 const KEEP_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'dunong.org'];   // fonts and the Dunong logos in the top bar
 
 // every /assets/ file and manifest a page links to
@@ -174,7 +174,7 @@ self.addEventListener('fetch', e => {
     if (url.pathname.startsWith('/data/commute/')) return e.respondWith(data(e));
     return;
   }
-  if (url.hostname === 'tile.openstreetmap.org') return e.respondWith(tile(req));
+  if (url.hostname === 'tile.openstreetmap.org' || url.hostname === 'tiles.openfreemap.org') return e.respondWith(tile(req));
   if (KEEP_HOSTS.includes(url.hostname) && (url.hostname !== 'dunong.org' || url.pathname.startsWith('/assets/'))) return e.respondWith(keep(req));
 });
 

@@ -1,0 +1,28 @@
+{
+  "appId": "org.dunong.commutemo",
+  "appName": "Commute Mo",
+  "webDir": "www",
+  "backgroundColor": "#101f40",
+  "server": {
+    "url": "https://presyo.dunong.org/commute/?app=native",
+    "allowNavigation": [
+      "presyo.dunong.org"
+    ]
+  },
+  "ios": {
+    "limitsNavigationsToAppBoundDomains": true,
+    "contentInset": "automatic",
+    "backgroundColor": "#101f40"
+  },
+  "android": {
+    "backgroundColor": "#101f40",
+    "allowMixedContent": false,
+    "useLegacyBridge": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_commute",
+      "iconColor": "#f8c432"
+    }
+  }
+}
