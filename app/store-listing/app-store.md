@@ -7,7 +7,7 @@ Description: use the full description in `play-en.md` (and `play-tl.md` for Fili
 |---|---|---|---|
 | Name | 30 | Commute Mo: Routes and Fares | Commute Mo: Ruta at Pamasahe |
 | Subtitle | 30 | Jeep, bus and train planner | Ruta, pamasahe, oras ng biyahe |
-| Promotional text | 170 | Plan any commute by jeepney, bus, LRT and MRT: the fastest route, the total fare and the travel time in traffic. Get-off alerts on the way, and it works offline. | Planuhin ang biyahe sa jeep, bus, LRT at MRT: pinakamabilis na ruta, kabuuang pamasahe at oras sa trapiko. May alerto bago bumaba, at gumagana offline. |
+| Promotional text | 170 | Plan any commute by jeepney, bus, LRT and MRT: the fastest route, the total fare and the travel time. Get-off alerts even with the phone locked. Works offline. | Planuhin ang biyahe sa jeep, bus, LRT at MRT: pinakamabilis na ruta, kabuuang pamasahe at oras sa trapiko. May alerto bago bumaba, at gumagana offline. |
 | Keywords | 100 | jeepney,commute,fare,pamasahe,ruta,LRT,MRT,bus,Manila,Philippines,EDSA,carousel,P2P,UV express | jeep,commute,pamasahe,ruta,LRT,MRT,bus,Maynila,biyahe,EDSA,carousel,P2P,UV express,tricycle |
 
 - Category: Navigation (secondary: Travel)
@@ -21,11 +21,11 @@ Description: use the full description in `play-en.md` (and `play-tl.md` for Fili
 
 ## App Privacy ("nutrition label")
 - Data used to track you: **None**
-- **Identifiers > User ID**: only for people who sign in with Google (a scrambled account id; no email, name or picture is kept). Linked to the user. App Functionality.
-- **User Content > Other User Content**: saved places and recent trips (only when signed in) and route reports. App Functionality.
+- **User Content > Other User Content**: route reports a person chooses to send. Not linked to identity. App Functionality.
 - **Contact Info > Email Address / Phone Number**: only if typed in the optional contact box of a route report. App Functionality.
 - **Location > Coarse Location**: only when the person shares a trip or sends a report that starts at their location (rounded to about 100 m or a nearby landmark). Not linked to identity. App Functionality.
-- Precise location: not collected. GPS is used on the phone to fill "From" and follow a trip, and is never sent.
+- Precise location: not collected. GPS (also in the background during a trip the person started) is used on the phone to follow the trip and alert before their stop, and is never sent.
+- No sign-in in the app (Google sign-in is only on the website), and saved places stay on the phone.
 
 ## Review notes (for Apple)
-Commute Mo is a commute planner for the Philippines. Try: From "SM North EDSA", To "Intramuros", Find a route. Then tap "Simulan ang biyahe" (Start trip) for step-by-step guidance with get-off alerts. Turn on airplane mode and plan another trip: route planning works fully offline. No sign-in is needed; Google sign-in is optional and only syncs saved places.
+Commute Mo is a commute planner for the Philippines. Try: From "SM North EDSA", To "Intramuros", Find a route. Then tap "Simulan ang biyahe" (Start trip) for step-by-step guidance. Background location is used only while a trip the user started is running, so the "get off now" notification arrives with the phone locked; ending the trip stops it. Turn on airplane mode and plan another trip: route planning works fully offline. No account or sign-in.

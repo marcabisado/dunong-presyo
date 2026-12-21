@@ -21,7 +21,7 @@ Metro Manila, Bulacan, Pampanga, Cavite at Laguna, at ang mga ruta sa iba pang b
 
 HABANG NASA BIYAHE
 • "Simulan ang biyahe": sinusundan ng GPS kung nasaan ka, isa-isang hakbang
-• Alerto bago ka bumaba at pagdating sa babaan, para hindi ka lumampas
+• Alerto bago ka bumaba at pagdating sa babaan, kahit naka-lock ang phone, para hindi ka lumampas
 • Simulan sa lokasyon mo: pindutin para punan ang "Mula sa"
 • Umalis ngayon, umalis nang ganitong oras, o dumating bago ang oras na kailangan mo
 • Status at abiso ng LRT-1, LRT-2 at MRT-3
@@ -30,7 +30,7 @@ KAHIT WALANG SIGNAL
 Pagkatapos ng unang bukas, nakakapagplano pa rin ng biyahe kahit offline. Ang mapa ay lalabas sa mga lugar na natingnan mo na.
 
 SAVED AT RECENT
-I-save ang bahay, trabaho at paboritong lugar, at balikan ang mga huling biyahe. Puwedeng mag-sign in sa Google para makita ang mga ito sa ibang phone (hindi kailangan).
+I-save ang bahay, trabaho at paboritong lugar, at balikan ang mga huling biyahe. Nasa phone mo lang ang mga ito.
 
 IBAHAGI
 Ipadala ang biyahe sa Messenger o Facebook, o kopyahin bilang text para sa comment.

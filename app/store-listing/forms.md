@@ -3,7 +3,13 @@
 These are drafts from what the app does today (Dec 21, 2026). Read each before you submit: you are the one declaring them.
 
 ## App access
-All functionality is available without special access. (Google sign-in is optional.)
+All functionality is available without special access (no sign-in in the app).
+
+## Foreground service permissions
+Declare **Location**: "While a trip the user started is running, the app follows the phone's location to alert them before their stop, also with the phone locked. A notification shows the whole time; ending the trip stops it." Play asks for a short video: record the phone screen starting a trip, locking the phone and the alert arriving.
+
+## Location permissions
+The app asks only for location while in use (no "Allow all the time"), so the background location declaration does not apply.
 
 ## Ads
 No, the app does not contain ads.
@@ -23,15 +29,16 @@ No, the app does not contain ads.
 ## Data safety
 - Does your app collect or share any of the required user data types? **Yes** (only for sign-in and reports).
 - Is all user data encrypted in transit? **Yes** (HTTPS only).
-- Do you provide a way for users to request that their data be deleted? **Yes**: Commute Mo has a button to delete everything synced from the server at once (described on presyo.dunong.org/pangako/); reports can be removed on request.
+- Do you provide a way for users to request that their data be deleted? **Yes**: reports and shared trips are removed on request (contact on presyo.dunong.org/pangako/).
+
+These are for the Play app, which has no sign-in (Google sign-in is only on the website).
 
 | Data type | Collected | Shared | Optional? | Purpose |
 |---|---|---|---|---|
-| Personal info > User IDs | Yes, only with Google sign-in (a scrambled Google account id; no email, name or picture is kept) | No | Optional | Account management, App functionality |
-| App activity > Other user-generated content (saved places and recent trips when signed in; route reports) | Yes | No | Optional | App functionality |
+| App activity > Other user-generated content (route reports) | Yes | No | Optional | App functionality |
 | Personal info > Email address / Phone number | Yes, only if typed in the optional "contact" box of a route report | No | Optional | Developer communications (to follow up on the report) |
 | Location > Approximate location | Yes, only when the person shares a trip or sends a report that starts at "my location" (rounded to about 100 m or a nearby landmark) | No | Optional | App functionality |
-| Location > Precise location | **No**: GPS is used on the phone only (start point, trip mode), never sent | | | |
+| Location > Precise location | **No**: GPS (also in the background during a trip) is used on the phone only, never sent | | | |
 | App info and performance (crash logs, diagnostics) | No | | | |
 
 Notes:

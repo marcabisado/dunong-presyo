@@ -21,7 +21,7 @@ Metro Manila, Bulacan, Pampanga, Cavite and Laguna, plus the routes elsewhere in
 
 ON THE ROAD
 • "Start trip": follows where you are by GPS, one step at a time
-• An alert before your stop and when you get there, so you don't miss it
+• An alert before your stop and when you get there, even with the phone locked, so you don't miss it
 • Start from your location with one tap
 • Leave now, leave at a set time, or arrive by the time you need
 • LRT-1, LRT-2 and MRT-3 status and advisories
@@ -30,7 +30,7 @@ NO SIGNAL? NO PROBLEM
 After the first time you open it, you can still plan trips offline. The map shows the areas you have viewed before.
 
 SAVED AND RECENT
-Save home, work and your favorite places, and go back to recent trips. Sign in with Google to see them on another phone (optional).
+Save home, work and your favorite places, and go back to recent trips. They stay on your phone.
 
 SHARE
 Send a trip on Messenger or Facebook, or copy it as text for a comment.
