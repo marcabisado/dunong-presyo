@@ -242,6 +242,15 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
 .cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
 .cm-tag.ok{border-color:var(--green);color:var(--green)}
+.cm-tag.bad{border-color:var(--red);color:var(--red)}a.cm-tag{text-decoration:none}a.cm-tag:hover{text-decoration:underline}
+.cm-badge.warn{background:var(--redbg);color:var(--red)}
+.cm-status{display:grid;gap:6px}.cm-status>.tiny{margin:6px 0 0}
+.cm-adv{border:1.5px solid var(--line);border-radius:12px;padding:0 12px}.cm-adv>summary{cursor:pointer;padding:9px 0;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-right:18px;position:relative}.cm-adv .cm-mode{white-space:nowrap;flex:none}
+.cm-adv>summary::-webkit-details-marker{display:none}.cm-adv>summary::after{content:"▾";position:absolute;right:0;top:9px;color:var(--soft)}.cm-adv[open]>summary::after{transform:rotate(180deg)}
+.cm-adv-st{font-size:15px;white-space:nowrap}.cm-adv-n{color:var(--soft);font-size:14px;margin-left:6px}.cm-adv-st::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--green)}
+.cm-adv.notice .cm-adv-st::before{background:var(--acd)}.cm-adv.alert{border-color:var(--red)}.cm-adv.alert .cm-adv-st{color:var(--red)}.cm-adv.alert .cm-adv-st::before{background:var(--red)}
+.cm-adv.unknown .cm-adv-st::before,.cm-adv.off .cm-adv-st::before{background:var(--soft)}.cm-adv.unknown .cm-adv-st,.cm-adv.off .cm-adv-st{color:var(--soft)}
+.cm-adv p{margin:0 0 8px;font-size:15px}.cm-adv-ops{font-weight:600}.cm-adv-list{margin:0 0 8px;padding-left:1.1em;font-size:15px}.cm-adv-list li{margin:4px 0}.cm-adv-list small,.cm-adv-list span{color:var(--soft)}.cm-adv-list li.alert>a{color:var(--red);font-weight:700}
 .cm-end{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding-top:4px;font-weight:700}
 .cm-end i{width:19px;height:19px;border-radius:4px;background:var(--ink);margin:3px auto 0}
 .cm-empty{padding:22px;border:2px dashed var(--line);border-radius:12px}
@@ -302,6 +311,11 @@ APPS.append(dict(
   <p class="row"><button type="submit" class="btn" id="c-go">''' + T('Hanapin ang ruta', 'Find a route') + '''</button></p>
   <datalist id="c-places"></datalist>
  </form>
+</section>
+
+<section class="card tool cm" aria-labelledby="h-cm-s">
+ <h2 class="sh" id="h-cm-s">''' + T('Lagay ng tren ngayon', 'Train status now') + '''</h2>
+ <div id="c-status" class="cm-status"><p class="tiny">''' + T('Tinitingnan ang abiso ng LRT-1, LRT-2 at MRT-3…', 'Checking LRT-1, LRT-2 and MRT-3 notices…', 'span') + '''</p></div>
 </section>
 
 <section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">

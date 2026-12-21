@@ -106,6 +106,10 @@ What the server keeps: a scrambled form of the Google account id, the saved list
 - Run one now: `curl -X POST -H "Authorization: Bearer BACKUP_KEY" https://presyo-api.dunong.org/api/backup/run`
 - List: `curl -H "Authorization: Bearer BACKUP_KEY" https://presyo-api.dunong.org/api/backup`
 
+## Commute Mo train status
+
+`GET /api/advisories` reads the operators' own public pages: the LRTA feed (www.lrta.gov.ph/feed/, which includes LRT-2's "Operations Status Update" posts), the LRMC feed (lrmc.ph/feed/) and the DOTr MRT-3 news list (dotrmrt3.gov.ph/news). The answer is kept in the edge cache for 10 minutes, and the last good copy of each page is kept in the D1 table `advisories`, so a page that is down shows its last copy marked as old. Nothing to set up. PNR's site sits behind a bot check and DOTr/MMDA post EDSA Carousel notices only on Facebook, so those two are shown as links, not live status.
+
 ## Free plan limits (December 2026)
 
 Workers: 100,000 requests a day. D1: 5 million row reads and 100,000 row writes a day. The station board is cached for 60 seconds, so a few thousand visitors a day stay well inside this.
