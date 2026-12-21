@@ -213,6 +213,17 @@ CM_CSS = '''.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;backg
 .cm .cm-ft{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
 .cm-swap{min-height:48px;width:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
 .cm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px}
+.cm [hidden]{display:none!important}
+@media(max-width:600px){#c-atw{grid-column:1/-1}}
+.cm-avoid{border:0;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.cm-avoid legend{display:block;font-weight:600;font-size:15px;padding:0;margin-bottom:5px;float:left;width:100%}
+.cm-avoid label{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:4px 13px 4px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:15px;cursor:pointer}
+.cm-avoid input{width:18px;height:18px;margin:0;accent-color:var(--red)}
+.cm-avoid label:has(input:checked){border-color:var(--red);color:var(--red)}
+.cm-avoid label:has(input:checked) span{text-decoration:line-through}
+.cm-note{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--band);font-size:15px}
+.cm-at{font-size:13.5px;font-weight:700;color:var(--soft);margin-right:6px}
+.cm-sum-n .cm-when{color:var(--ink);font-weight:600}
 @media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-swap{justify-self:start}}
 .cm{--walk:#8a8f99;--jeep:#c0392b;--tri:#d26a00;--bus:#1d5aa6;--uv:#0f7f7f;--p2p:#5b4bb7;--prov:#8a5a14;--l1:#2a8a45;--l2:#7b3fa0;--m3:#b88a00}
 .cm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
@@ -293,8 +304,12 @@ APPS.append(dict(
   <div id="c-saved" class="cm-saved" hidden></div>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
-   <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (time of day)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
+   <label class="f"><span>''' + T('Kailan', 'When') + '''</span><select class="in" id="c-when"><option value="now" data-en="Leave now">Aalis ngayon</option><option value="dep" data-en="Depart at">Aalis nang</option><option value="arr" data-en="Arrive by">Darating bago</option></select></label>
+   <label class="f" id="c-atw" hidden><span>''' + T('Oras at petsa', 'Time and date') + '''</span><input class="in" type="datetime-local" id="c-at" step="300"></label>
+   <label class="f"><span>''' + T('Unahin', 'Show first') + '''</span><select class="in" id="c-pref"><option value="fast" data-en="Fastest">Pinakamabilis</option><option value="cheap" data-en="Cheapest">Pinakamura</option><option value="few" data-en="Fewest rides">Kaunting sakay</option><option value="walk" data-en="Least walking">Kaunting lakad</option></select></label>
+   <label class="f"><span>''' + T('Trapiko', 'Traffic') + '''</span><select class="in" id="c-traffic"><option value="auto" data-en="Auto (by time)">Auto (ayon sa oras)</option><option value="light" data-en="Light">Light</option><option value="mod" data-en="Moderate">Moderate</option><option value="heavy" data-en="Heavy">Heavy</option></select></label>
   </div>
+  <fieldset class="cm-avoid"><legend>''' + T('Iwasan', 'Avoid') + '''</legend>''' + ''.join('<label><input type="checkbox" data-cm-avoid value="%s"> %s</label>' % (v, T(tl, en)) for v, tl, en in [('jeep', 'Jeep', 'Jeepney'), ('tri', 'Tricycle', 'Tricycle'), ('bus', 'Bus', 'Bus'), ('uv', 'UV Express', 'UV Express'), ('rail', 'Tren (LRT/MRT)', 'Train (LRT/MRT)')]) + '''</fieldset>
   <div class="cm-mapbox">
    <div class="cm-pinbar" role="group" aria-label="Saan ilalagay ang pin" data-en-al="Where the pin goes"><span>''' + T('I-tap ang mapa para mag-pin:', 'Tap the map to pin:') + '''</span><button type="button" data-cm-pin="from" aria-pressed="true"><b class="cm-pin from">A</b> ''' + T('Mula', 'From') + '''</button><button type="button" data-cm-pin="to" aria-pressed="false"><b class="cm-pin to">B</b> ''' + T('Papunta', 'To') + '''</button></div>
    <div id="c-map" class="cm-map" role="application" aria-label="Mapa: i-tap para i-pin ang simula at pupuntahan" data-en-al="Map: tap to pin the start and destination"></div>
@@ -328,7 +343,7 @@ APPS.append(dict(
  '<li>Sa ibang bahagi ng bansa: mga jeep sa Baguio, Bacolod, Iloilo at Puerto Princesa na sinundan ng GPS ng SafeTravelPH (2026); mga ruta mula sa route plan ng Cebu, Cagayan de Oro, Davao, Naga at Tacloban (Lugar.ph); at mga ruta sa Batangas, Quezon, Bataan at Bicol mula sa OpenStreetMap. Puwedeng hanapin ang mahigit 1,300 bayan at lungsod sa buong bansa, pero kulang pa ang ruta sa maraming probinsya.</li>'
  '<li>Ang P2P ay sumasakay lang sa terminal at itinakdang hintuan. Ang provincial bus ay sa terminal lang sa Metro Manila, pero puwedeng pumara sa daan sa probinsya. Puwedeng hanapin ang terminal, bayan, lungsod, barangay, mall, ospital, paaralan o simbahan sa pangalan.</li>'
  '<li>Habang nagta-type ka, hinahanap din ang mga 300,000 pang lugar: tindahan at convenience store, kainan, gusali, kalye, bangko, klinika at iba pa (mula sa Overture Maps at OpenStreetMap, Disyembre 2026). Iyong mga titik lang na tina-type mo ang dina-download. Puwedeng idagdag ang lungsod o kalye, gaya ng "Ministop Aurora".</li>'
- '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi.</li>'
+ '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi. Puwedeng piliin ang oras ng alis o ang oras na dapat nandoon ka na; bawat sakay ay tinatantiya ayon sa trapiko sa oras na sasakay ka. Hindi isinasama ang tren kapag sarado na (karaniwang oras, hindi holiday schedule), at mas matagal ang hintay sa jeep at bus mula 11 PM hanggang 4 AM.</li>'
  '<li>Tren: LRT-1 (hanggang Dr. Santos), LRT-2 (hanggang Antipolo) at MRT-3, ang mga linyang tumatakbo sa Metro Manila ngayong Disyembre 2026. Hindi pa bukas ang MRT-7, NSCR at Metro Manila Subway, at suspendido ang PNR sa Metro Manila.</li>'
  '<li>Lalabas ang tricycle sa una o huling bahagi kung walang hintuan na malalakad (hanggang 5 km sa mga bayan sa probinsya). Tantiya lang ang pamasahe nito, at tuwid na linya lang ang guhit nito sa mapa.</li>'
  '<li>Hindi ito app ng DOTr o LTFRB. Laging sundin ang pamasaheng nakapaskil sa sasakyan.</li></ul>',
@@ -338,7 +353,7 @@ APPS.append(dict(
  '<li>Elsewhere in the country: jeepney routes in Baguio, Bacolod, Iloilo and Puerto Princesa traced by GPS by SafeTravelPH (2026); routes from the route plans of Cebu, Cagayan de Oro, Davao, Naga and Tacloban (Lugar.ph); and routes in Batangas, Quezon, Bataan and Bicol from OpenStreetMap. You can search more than 1,300 towns and cities nationwide, but many provinces still have few or no routes.</li>'
  '<li>P2P buses only pick up at terminals and set stops. Provincial buses board only at terminals in Metro Manila, but can be flagged down on the road in the provinces. You can search for a terminal, town, city, barangay, mall, hospital, school or church by name.</li>'
  '<li>As you type, it also searches about 300,000 more places: shops and convenience stores, eateries, buildings, streets, banks, clinics and more (from Overture Maps and OpenStreetMap, December 2026). Only the letters you type are downloaded. Add a city or street to narrow it down, like "Ministop Aurora".</li>'
- '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night.</li>'
+ '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night. You can pick when you leave or when you need to arrive; each ride is timed with the traffic at the hour you board it. Trains are left out when they are closed (regular hours, not holiday schedules), and jeep and bus waits are longer from 11 PM to 4 AM.</li>'
  '<li>Trains: LRT-1 (to Dr. Santos), LRT-2 (to Antipolo) and MRT-3, the lines running in Metro Manila as of December 2026. MRT-7, NSCR and the Metro Manila Subway aren\'t open yet, and PNR\'s Metro Manila trains are suspended.</li>'
  '<li>Tricycles appear for the first or last stretch when no stop is within walking distance (up to 5 km in provincial towns). Their fare is a guess, and they are drawn as straight lines on the map.</li>'
  '<li>This is not a DOTr or LTFRB app. The fare posted in the vehicle always prevails.</li></ul>', 'div') + '''</div></div>
