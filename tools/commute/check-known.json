@@ -145,5 +145,12 @@
   "rule": "detour",
   "why": "Tanza–Imus jeeps are missing from our data (none published that we could find), so trips go around via Bacoor or General Trias.",
   "example": "covers 38.4 km for a 9.1 km trip"
+ },
+ {
+  "from": "Floridablanca, Pampanga",
+  "to": "Dau Bus Terminal, Mabalacat, Pampanga",
+  "rule": "detour",
+  "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around through San Fernando. Showed up once provincial jeeps got faster (Dec 2026); before, the trip went around too.",
+  "example": "goes 15.3 km out of the way for a 23.7 km trip"
  }
 ]
