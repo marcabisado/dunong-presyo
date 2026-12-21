@@ -135,6 +135,7 @@ jobs:
           MOD_KEY: ${{ secrets.MOD_KEY }}
           BACKUP_KEY_IN: ${{ secrets.BACKUP_KEY }}
           TURNSTILE_IN: ${{ secrets.TURNSTILE_SECRET }}
+          TOMTOM_IN: ${{ secrets.TOMTOM_KEY }}
         run: |
           have=$(npx wrangler secret list --format json 2>/dev/null | jq -r '.[].name' 2>/dev/null || true)
           umask 077
@@ -147,6 +148,8 @@ jobs:
           if os.environ.get('BACKUP_KEY_IN'): s['BACKUP_KEY'] = os.environ['BACKUP_KEY_IN']
           elif 'BACKUP_KEY' not in have: s['BACKUP_KEY'] = secrets.token_hex(24)
           if os.environ.get('TURNSTILE_IN'): s['TURNSTILE_SECRET'] = os.environ['TURNSTILE_IN']
+          # Commute Mo live traffic: the TomTom API key (no key = the app keeps its own traffic estimates)
+          if os.environ.get('TOMTOM_IN'): s['TOMTOM_KEY'] = os.environ['TOMTOM_IN']
           print(json.dumps(s))
           PY
           echo "Setting: $(jq -r 'keys | join(", ")' /tmp/sec.json)"

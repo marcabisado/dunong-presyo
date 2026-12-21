@@ -556,10 +556,23 @@ let RES=[],cur=0,A=null,B=null,O={tr:'mod'},CLOSED=new Set();
 // Each ride is timed with the traffic at the hour it starts, so a trip that leaves at 9 AM eases out of the rush as it goes.
 const RAIL=/^(l1|l2|m3)$/;
 function retime(j,start,o){
- let m=start;
- for(const l of j.legs){l.at=m;if(l.mode!=='walk'){const lv=o.fixed||trafficAt(m);l.min=mins(l.sm,l.km,lv)+(lateNight(m)&&!RAIL.test(l.sm)?WAIT[l.sm]:0);l.late=!RAIL.test(l.sm)&&lateNight(m)}m+=l.min}
+ let m=start;j.live=null;
+ for(const l of j.legs){l.at=m;l.live=null;if(l.mode!=='walk'){const lv=o.fixed||trafficAt(m),est=mins(l.sm,l.km,lv),lt=o.fixed?null:liveMin(l,m,est);l.min=(lt?lt.min:est)+(lateNight(m)&&!RAIL.test(l.sm)?WAIT[l.sm]:0);l.late=!RAIL.test(l.sm)&&lateNight(m);
+  if(lt){l.live=lt.r;j.live=j.live||{km:0,slow:0};j.live.km+=l.km*lt.f;j.live.slow+=l.km*lt.f/lt.r}}m+=l.min}
  j.dep=start;j.arr=m;j.min=m-start;j.tr=o.fixed||trafficAt(start);
+ if(j.live){j.live.r=j.live.km/j.live.slow;j.tr=window.CommuteTraffic.level(j.live.r)}
 }
+// Live traffic (assets/commute-traffic.js): a road ride that starts within the hour is timed with TomTom's speeds on its
+// roads now. The points of a ride as [lat, lng]: its street path, else its stops.
+const legPts=l=>l.path||(l.route!=null&&routes[l.route]?routes[l.route].s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng]):null);
+function liveMin(l,m,est){const T=window.CommuteTraffic;
+ if(!T||RAIL.test(l.sm)||l.sm==='cr'||Math.abs(m-nowWall())>60)return null; // trains and the busway don't sit in traffic
+ return T.minutes(legPts(l),mins(l.sm,l.km,'light'),mins(l.sm,l.km,'mod'),mins(l.sm,l.km,'heavy'),est)}
+// fetch the traffic on the shown trips' roads, then time them again
+function liveRefresh(o,tok){const T=window.CommuteTraffic;if(!T||o.fixed||!RES.length||Math.abs(o.at-nowWall())>60)return;
+ T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)).map(legPts))).then(n=>{
+  if(!n||tok!==REF||!RES.length)return;const keep=RES[cur]&&RES[cur].j;RES.forEach(r=>fitTime(r.j,o));
+  if(!o.pref||o.pref==='fast')RES=retag(RES.map(r=>r.j));show(keep)}).catch(()=>{})}
 const shutLeg=l=>{const R=l.route!=null?routes[l.route]:null;return R&&R.line&&HOURS[R.line]&&!trainRuns(R,l.b,l.at)?R.line:null};
 // Plan, then time every trip from the departure (or back from the arrival). If a train turns out to be closed when
 // you would board it, plan again without that line.
@@ -653,7 +666,7 @@ function tripHTML(r,i){
  const j=r.j,TL=TRL(),L=LBL();
  const guess=j.legs.some(l=>l.mode==='tri'||(l.mode==='p2p'&&!routes[l.route]?.charge)||(l.mode==='jeep'&&!routes[l.route]?.jt));
  const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x)),0)]),mx=Math.max(...T.map(x=>x[1]));
- const on=j.tr||O.tr,bars=T.map(([x,m])=>`<div class="cm-tr${x===on?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx*100).toFixed(1)}%"></i></div>`).join('');
+ const on=j.tr||O.tr,lv=j.live&&j.dep!=null,mx2=Math.max(mx,lv?j.min:0),bars=(lv?`<div class="cm-tr on live"><span>${t('Ngayon (live)','Now (live)')}</span><b>${fmtMin(j.min)}</b><i style="width:${(j.min/mx2*100).toFixed(1)}%"></i></div>`:'')+T.map(([x,m])=>`<div class="cm-tr${x===on&&!lv?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx2*100).toFixed(1)}%"></i></div>`).join('');
  const chips=j.legs.filter(l=>l.mode!=='walk').map(l=>{const R=routes[l.route];const nm=R&&R.line==='CR'?'Carousel':l.mode==='jeep'&&R&&R.jt==='mod'?'Modern jeep':l.mode==='jeep'&&R&&R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):MODE[l.mode][0];return `<span class="cm-mode" style="--c:${MODE[l.mode][1]}">${nm}</span>`}).join('<span class="cm-arr" aria-hidden="true">›</span>')||`<span class="cm-mode" style="--c:var(--walk)">${t('Lakad','Walk')}</span>`;
  const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route];return esc((R.ref?R.ref+' ':'')+rname(R))}).join(' › ');
  const tags=r.tags.map(k=>`<span class="cm-badge ${k}">${L[k]}</span>`).join('');
@@ -661,7 +674,7 @@ function tripHTML(r,i){
   <div class="cm-sum"><div class="cm-sum-t">${i===0?'':`<span class="cm-alt">${t('Iba pang ruta','Other route')} ${i}</span>`}${tags}${advTrip(j)?`<span class="cm-badge warn">⚠ ${t('May aberya sa tren','Train disruption')}</span>`:''}</div>
   <div class="cm-sum-n"><b>${fmtMin(j.min)}</b><b>${peso(j.fare)}</b><span>${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}</span>${j.dep!=null?`<span class="cm-when">${fmtClock(j.dep)} – ${fmtClock(j.arr)}</span>`:''}</div>
   <div class="cm-chips">${chips}</div>${via?`<div class="cm-via">${via}</div>`:''}</div></summary>
-  <div class="cm-body"><p class="cm-sub">${j.dep!=null?TL[on]+t(` sa pag-alis nang ${fmtClock(j.dep)}`,` when you leave at ${fmtClock(j.dep)}`):t('Oras sa','Time in')+' '+TL[on].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
+  <div class="cm-body"><p class="cm-sub">${lv?t(`Live na trapiko sa mga kalsada ng biyahe (${TL[on].toLowerCase()}), pag-alis nang ${fmtClock(j.dep)} · TomTom`,`Live traffic on this trip's roads (${TL[on].toLowerCase()}), leaving at ${fmtClock(j.dep)} · TomTom`):j.dep!=null?TL[on]+t(` sa pag-alis nang ${fmtClock(j.dep)}`,` when you leave at ${fmtClock(j.dep)}`):t('Oras sa','Time in')+' '+TL[on].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
   <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
   <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
   <div class="cm-share" role="group" aria-label="${t('Ibahagi ang biyaheng ito','Share this trip')}">${navigator.share?`<button type="button" data-share="native" data-i="${i}">${t('Ibahagi','Share')}</button>`:''}<button type="button" data-share="fb" data-i="${i}">Facebook</button><button type="button" data-share="copy" data-i="${i}">${t('Kopyahin ang link','Copy link')}</button><button type="button" data-share="text" data-i="${i}">${t('Kopyahin bilang comment','Copy as comment')}</button></div></div></details>`;
@@ -907,7 +920,8 @@ async function go(auto){
  const a0=A,b0=B;
  loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;render();
   // then draw walks and tricycle rides along the streets, and update the numbers
-  const tok=++REF;if(RES.length)refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;const keep=RES[cur]&&RES[cur].j;RES=r;show(keep)}).catch(()=>{})},30));
+  const tok=++REF;if(RES.length)refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;const keep=RES[cur]&&RES[cur].j;RES=r;show(keep)}).catch(()=>{});
+  liveRefresh(o,tok)},30));
 }
 function render(){
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+(O.avoid&&O.avoid.size?' '+t('O tanggalin ang check sa ilang sasakyang iniiwasan mo.','Or untick some of the rides you are avoiding.'):'')+'</div>'+notes();return}

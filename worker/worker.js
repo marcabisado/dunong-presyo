@@ -6,8 +6,9 @@
    reporter code, or the moderator. Prices far from last week's DOE range wait as "Hinihintay ang kumpirmasyon".
 
    Bindings:  DB (D1 "presyo"), IMG (R2 "presyo-photos", optional), BACKUP (R2 "presyo-backup", optional)
-   Secrets:   MOD_KEY (moderator page), BACKUP_KEY (backups), TURNSTILE_SECRET (optional), SALT (optional; scrambles addresses)
-   Variables: GOOGLE_CLIENT_ID (optional; Google OAuth web client id for Commute Mo sign-in, '' keeps it off), SITE (default https://presyo.dunong.org), HOLD_MARGIN (pesos outside the DOE range before a hold; default 3)
+   Secrets:   MOD_KEY (moderator page), BACKUP_KEY (backups), TURNSTILE_SECRET (optional), SALT (optional; scrambles addresses),
+              TOMTOM_KEY (optional; Commute Mo live traffic)
+   Variables: GOOGLE_CLIENT_ID (optional; Google OAuth web client id for Commute Mo sign-in, '' keeps it off), SITE (default https://presyo.dunong.org), HOLD_MARGIN (pesos outside the DOE range before a hold; default 3), TRAFFIC_DAILY (TomTom tile requests a day; default 6000)
    Cron:      0 19 * * *  (3 AM Manila) → backup, deletes photos older than 30 days, clears old limit counters.
 
    Routes
@@ -26,6 +27,7 @@
      GET  /t/:id                             the shared trip's link: Facebook preview tags, then on to Commute Mo
      GET  /t/:id.png                         the shared trip's preview picture (1200×630)
      GET  /api/advisories                    Commute Mo: LRT-1, LRT-2 and MRT-3 status and notices from the operators' own pages (cached 10 minutes)
+     GET  /api/traffic/12/:x/:y              Commute Mo: TomTom live traffic flow tile (vector tile, cached 10 minutes; 204 when none)
      POST /api/route-report                  Commute Mo: {kind, msg, route?, frm?, dest?, trip?, link?, contact?, lang?, el, hp, token?}
                                              a wrong or missing route, fare or stop → {ok, id}
      GET  /api/auth/config                   Commute Mo sign-in: {google: the Google OAuth client id, or '' when sign-in is off}
@@ -1214,6 +1216,50 @@ async function advisories(req, env, ctx) {
   return json(req, data, 200, { 'Cache-Control': 'public, max-age=120' });
 }
 
+/* ---------------- Commute Mo: live traffic (TomTom traffic flow tiles) ----------------
+   GET /api/traffic/12/x/y gives TomTom's traffic flow vector tile (Mapbox vector tile, speed relative to free flow).
+   Each tile is fetched at most once per 10 minutes per Cloudflare location and shared with everyone who asks, so the
+   cost follows the roads people plan on, not the number of people. The phone reads the tile (assets/commute-traffic.js).
+   204 = no live traffic (no TOMTOM_KEY, daily allowance used up, outside the Philippines, or TomTom failed): the app
+   keeps its own light / moderate / heavy estimate. TRAFFIC_DAILY (default 6000) caps TomTom requests per Manila day,
+   inside TomTom's free 200,000 traffic tile requests a month (Dec 2026). */
+const TRAFFIC_TTL = 600, TRAFFIC_Z = 12;
+let trafficV4 = false;   /* this key has no Orbis access: go straight to the version 4 tiles */
+const lon2x = (lng, z) => Math.floor((lng + 180) / 360 * 2 ** z);
+const lat2y = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z); };
+const inPH = (x, y, z) => x >= lon2x(116.5, z) && x <= lon2x(127, z) && y >= lat2y(21.3, z) && y <= lat2y(4.4, z);
+async function trafficTile(req, env, ctx, z, x, y) {
+  const none = (why, age = 300) => new Response(null, { status: 204, headers: { 'Cache-Control': 'public, max-age=' + age, 'X-Traffic': why, ...cors(req) } });
+  if (z !== TRAFFIC_Z || !inPH(x, y, z)) return none('area', 86400);
+  if (!env.TOMTOM_KEY) return none('off');
+  const cacheKey = new Request(new URL(`/api/traffic/${z}/${x}/${y}`, req.url).toString());
+  const hit = await caches.default.match(cacheKey);
+  if (hit) { const r = new Response(hit.body, hit); Object.entries(cors(req)).forEach(([k, v]) => r.headers.set(k, v)); return r; }
+  // the daily allowance (Manila day)
+  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), cap = Number(env.TRAFFIC_DAILY || 6000);
+  const used = await env.DB.prepare("SELECT n FROM rate WHERE key = 'tomtom' AND day = ? AND kind = 'tile'").bind(day).first();
+  if (used && used.n >= cap) return none('quota', 600);
+  ctx.waitUntil(env.DB.prepare("INSERT INTO rate (key, day, kind, n) VALUES ('tomtom', ?, 'tile', 1) ON CONFLICT (key, day, kind) DO UPDATE SET n = n + 1").bind(day).run());
+  const key = encodeURIComponent(env.TOMTOM_KEY);
+  let res = null;
+  try {
+    // TomTom Orbis traffic flow tiles (relative_speed); keys without Orbis access fall back to the older version 4 tiles (traffic_level)
+    if (!trafficV4) res = await fetch(`https://api.tomtom.com/maps/orbis/traffic/flow/vector/tile/${z}/${x}/${y}?apiVersion=2&key=${key}`, { headers: { Accept: 'application/vnd.mapbox-vector-tile' } });
+    if (trafficV4 || res.status === 403 || res.status === 404 || res.status === 400) {
+      if (!trafficV4) ctx.waitUntil(env.DB.prepare("INSERT INTO rate (key, day, kind, n) VALUES ('tomtom', ?, 'tile', 1) ON CONFLICT (key, day, kind) DO UPDATE SET n = n + 1").bind(day).run());
+      const was = trafficV4;
+      res = await fetch(`https://api.tomtom.com/traffic/map/4/tile/flow/relative/${z}/${x}/${y}.pbf?key=${key}`);
+      if (res.ok && !was) trafficV4 = true;
+    }
+  } catch (e) { console.error('traffic', e && e.message || e); return none('error', 60); }
+  if (!res.ok) { console.error('traffic', res.status, (await res.text()).slice(0, 200)); return none(res.status === 429 ? 'quota' : 'error', res.status === 429 ? 600 : 60); }
+  const body = await res.arrayBuffer();
+  const out = new Response(body, { headers: { 'Content-Type': 'application/x-protobuf', 'Cache-Control': 'public, max-age=' + TRAFFIC_TTL, 'X-Traffic-At': String(Date.now()) } });
+  ctx.waitUntil(caches.default.put(cacheKey, out.clone()));
+  const r = new Response(body, out); Object.entries(cors(req)).forEach(([k, v]) => r.headers.set(k, v)); r.headers.set('Cache-Control', 'public, max-age=300');
+  return r;
+}
+
 /* ---------------- router ---------------- */
 export default {
   async fetch(req, env, ctx) {
@@ -1241,6 +1287,7 @@ export default {
       if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
       if (p === '/api/promos' && m === 'GET') return promos(req, env, ctx);
       if (p === '/api/advisories' && m === 'GET') return advisories(req, env, ctx);
+      if ((r = /^\/api\/traffic\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/.exec(p)) && m === 'GET') return trafficTile(req, env, ctx, Number(r[1]), Number(r[2]), Number(r[3]));
       if (p === '/api/trip' && m === 'POST') return tripMake(req, env, url);
       if (p === '/api/route-report' && m === 'POST') return routeReport(req, env);
       if (p.startsWith('/api/auth/') || p.startsWith('/api/me/')) return syncRoute(req, env, p, m);

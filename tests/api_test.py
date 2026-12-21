@@ -271,6 +271,14 @@ check('backup runs', s == 200 and j.get('ok') and j['counts']['reports'] > 0, j)
 s, j = call('/api/backup', key=BACKUP)
 check('backup files listed', s == 200 and len(j.get('files', [])) >= 6, j)
 
+# Commute Mo live traffic: with no TOMTOM_KEY the Worker answers 204 (no live traffic) and never calls TomTom
+s, j = call('/api/traffic/12/3425/1879')
+check('traffic with no key: 204', s == 204, (s, j))
+s, j = call('/api/traffic/12/0/0')
+check('traffic outside the Philippines: 204', s == 204, (s, j))
+s, j = call('/api/traffic/13/6850/3758')
+check('traffic at another zoom: 204', s == 204, (s, j))
+
 # Commute Mo train advisories: read from the LRTA, LRMC and DOTr MRT-3 pages (live; a page that is down shows "unknown")
 s, j = call('/api/advisories')
 L = j.get('lines', {}) if s == 200 else {}
