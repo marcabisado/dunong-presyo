@@ -82,6 +82,12 @@ Until both are set, reports work without the bot check.
 
 Photos are JPEG only, up to 700 KB, made smaller on the phone (which also drops the location data), and can only be added by the same phone within 30 minutes.
 
+## Commute Mo route reports
+
+The "May mali o kulang na ruta? I-report" buttons on Commute Mo send a report to `POST /api/route-report`: what is wrong (route changed or gone, missing route, fare, stop or place, travel time, other), the rider's words, the ride's name, an optional email or number, and the trip they were looking at. Nothing is shown to other riders. They are listed on the moderator page under "Commute Mo: mga report sa ruta", where you mark one done (with an optional note), delete it, or delete it and ban the phone (the same ban list as Krudo).
+
+Spam checks: the Turnstile bot check (when it is on), a hidden field that only bots fill (they get "ok" and nothing is saved), a form sent less than 3 seconds after it opened is refused, at most 2 links in the text, 8 reports a day per phone and 40 per internet address, and the same text from the same phone within a day is saved once. Contact details are cleared by the nightly job after 90 days. The table is `route_reports`, made on the first request like the others, and is in the nightly backup.
+
 ## Backups
 
 - Nightly into `presyo-backup/backups/YYYYMMDD/HHMM/`, one JSONL file per table; the last 35 runs are kept.

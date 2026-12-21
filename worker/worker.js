@@ -25,6 +25,8 @@
      POST /api/trip                          Commute Mo: {a, b, f, t, m, p, r, l, g} a trip to share → {id, url}
      GET  /t/:id                             the shared trip's link: Facebook preview tags, then on to Commute Mo
      GET  /t/:id.png                         the shared trip's preview picture (1200×630)
+     POST /api/route-report                  Commute Mo: {kind, msg, route?, frm?, dest?, trip?, link?, contact?, lang?, el, hp, token?}
+                                             a wrong or missing route, fare or stop → {ok, id}
    Every write sends the phone's random id in the X-Device header (kept on the phone; the Worker stores only a scrambled form).
    Moderator (Authorization: Bearer MOD_KEY)
      GET  /api/mod                           held and flagged reports, new stations, reporter codes, bans, totals
@@ -40,6 +42,8 @@
      POST /api/mod/promos/import             {promos: [...]}  from data/promos.json; never brings back an edited or deleted one
      POST /api/mod/adjust                    {week: 'YYYY-MM-DD' (the Tuesday), gasoline, diesel, kerosene, note?, eff?}  the week's announced change
      POST /api/mod/adjust/:week              {action: 'delete'}
+     GET  /api/mod/route-reports?all=1       Commute Mo route reports (new ones only, or all with all=1)
+     POST /api/mod/route-report/:id          {action: done|new|delete|ban, note?}
    Weekly adjustment: oil companies announce each Monday how much prices move on Tuesday (usually 6 AM).
    Once the moderator enters it, the board shows older reports moved by that amount, marked as an estimate (est),
    until a driver reports or confirms the price again. Nothing in the reports table changes, so a wrong entry is undone by fixing it.
@@ -79,6 +83,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER, PRIMARY KEY (key, day, kind))`,
   `CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER)`,
   `CREATE TABLE IF NOT EXISTS adjust (week TEXT PRIMARY KEY, eff INTEGER NOT NULL, gasoline REAL, diesel REAL, kerosene REAL, note TEXT, created INTEGER, updated INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS route_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, msg TEXT NOT NULL, route TEXT, frm TEXT, dest TEXT,
+     trip TEXT, link TEXT, contact TEXT, lang TEXT, dev TEXT, ipd TEXT, status TEXT DEFAULT 'new', note TEXT, created INTEGER, updated INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS route_reports_status ON route_reports (status, created)`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -599,7 +606,7 @@ async function modPromoImport(req, env) {
 }
 
 /* ---------------- backups and cleanup ---------------- */
-const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans', 'adjust', 'promos'];
+const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans', 'adjust', 'promos', 'route_reports'];
 async function backup(env) {
   if (!env.BACKUP) return { ok: false, error: 'no BACKUP bucket' };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13);  /* YYYYMMDDTHHMM */
@@ -622,6 +629,8 @@ async function cleanup(env) {
   for (const r of old.results) { if (env.IMG) await env.IMG.delete(r.photo); await env.DB.prepare('UPDATE reports SET photo = NULL WHERE id = ?').bind(r.id).run(); }
   const d3 = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
   await env.DB.prepare('DELETE FROM rate WHERE day < ?').bind(d3).run();
+  /* a route report's contact detail is only for follow-up questions: it is dropped after 90 days */
+  await env.DB.prepare('UPDATE route_reports SET contact = NULL WHERE contact IS NOT NULL AND created < ?').bind(Date.now() - 90 * DAY).run();
   return old.results.length;
 }
 
@@ -882,6 +891,64 @@ async function tripImage(req, env, ctx, id) {
   return keep(new Response(png, { headers: head }));
 }
 
+/* ---------------- Commute Mo: route reports ----------------
+   "May mali o kulang na ruta": a rider tells us a route has changed or stopped, a fare or stop is wrong, or a route is missing.
+   No account. Spam checks: Turnstile; a hidden field only bots fill (hp), answered "ok" but not saved; a form sent less than
+   3 seconds after it opened (el) is refused; at most 2 links in the text; 8 reports a day per phone and 40 per internet
+   address; banned phones (the same bans as Krudo) are refused; the same text from the same phone within a day is saved once.
+   The moderator page lists them; nothing is shown to other riders. */
+const RR_KINDS = ['wrong-route', 'missing-route', 'wrong-fare', 'wrong-stop', 'wrong-time', 'other'];
+const RR_PER_DEVICE_DAY = 8, RR_PER_IP_DAY = 40, RR_MIN_MS = 3000;
+const strLong = (v, max) => (v == null ? '' : String(v)).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+async function routeReport(req, env) {
+  const b = await readJSON(req);
+  if (!b || typeof b !== 'object') return fail(req, 'Walang laman.');
+  const kind = RR_KINDS.includes(b.kind) ? b.kind : '';
+  const msg = strLong(b.msg, 1000), route = str(b.route, 160), frm = str(b.frm, 120), dest = str(b.dest, 120);
+  const trip = strLong(b.trip, 2000), contact = str(b.contact, 100), lang = b.lang === 'en' ? 'en' : 'tl';
+  let link = str(b.link, 400);
+  try { const u = new URL(link); if (u.origin !== site(env) && !ORIGINS.includes(u.origin)) link = ''; } catch (e) { link = ''; }
+  if (!kind) return fail(req, 'Pumili kung ano ang mali.');
+  if (msg.length < 10) return fail(req, 'Isulat kung ano ang mali o kulang (kahit isang pangungusap).');
+  if ((msg.match(/https?:\/\/|www\./gi) || []).length > 2) return fail(req, 'Masyadong maraming link sa report.');
+  if (!(Number(b.el) >= RR_MIN_MS)) return fail(req, 'Masyadong mabilis. Subukan ulit.');
+  { const t = await turnstile(env, req, b.token); if (!t.ok) return botFail(req, t); }
+  const w = await who(req, env), db = env.DB;
+  if (b.hp) return json(req, { ok: true, id: 0 });   /* the hidden field: a bot. Looks fine to it, nothing saved. */
+  if (await db.prepare('SELECT 1 FROM bans WHERE dev = ? OR dev = ?').bind(w.dev, w.ipd).first()) return fail(req, 'Hindi na makapag-report mula sa phone na ito.', 403);
+  const now = Date.now();
+  const same = await db.prepare('SELECT id FROM route_reports WHERE dev = ? AND msg = ? AND created > ?').bind(w.dev, msg, now - DAY).first();
+  if (same) return json(req, { ok: true, id: same.id, dup: true });
+  if (await rateHit(db, w.ipd, 'rr-ip', RR_PER_IP_DAY)) return fail(req, 'Marami nang report mula sa internet connection na ito ngayong araw. Bukas ulit.', 429);
+  if (await rateHit(db, w.dev, 'rr-dev', RR_PER_DEVICE_DAY)) return fail(req, 'Hanggang ' + RR_PER_DEVICE_DAY + ' report lang bawat phone kada araw. Salamat sa tulong!', 429);
+  const r = await db.prepare('INSERT INTO route_reports (kind, msg, route, frm, dest, trip, link, contact, lang, dev, ipd, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
+    .bind(kind, msg, route || null, frm || null, dest || null, trip || null, link || null, contact || null, lang, w.dev, w.ipd, now, now).first();
+  return json(req, { ok: true, id: r.id });
+}
+async function modRouteReports(req, env, url) {
+  const all = url.searchParams.get('all') === '1';
+  const rows = (await env.DB.prepare(`SELECT * FROM route_reports WHERE ${all ? "status != 'deleted'" : "status = 'new'"} ORDER BY created DESC LIMIT 300`).all()).results;
+  const counts = (await env.DB.prepare("SELECT status, COUNT(*) AS n FROM route_reports GROUP BY status").all()).results;
+  return json(req, { reports: rows, counts });
+}
+async function modRouteReport(req, env, id) {
+  const b = (await readJSON(req)) || {}, a = b.action;
+  const r = await env.DB.prepare('SELECT * FROM route_reports WHERE id = ?').bind(id).first();
+  if (!r) return fail(req, 'Wala na ang report.', 404);
+  if (!['done', 'new', 'delete', 'ban'].includes(a)) return fail(req, 'Hindi kilalang action.');
+  const now = Date.now(), note = b.note == null ? r.note : str(b.note, 300);
+  if (a === 'done' || a === 'new') await env.DB.prepare('UPDATE route_reports SET status = ?, note = ?, updated = ? WHERE id = ?').bind(a, note, now, id).run();
+  else {
+    /* deleted reports lose their text and contact at once */
+    await env.DB.prepare("UPDATE route_reports SET status = 'deleted', msg = '', trip = NULL, contact = NULL, updated = ? WHERE id = ?").bind(now, id).run();
+    if (a === 'ban' && r.dev) {
+      await env.DB.prepare('INSERT OR REPLACE INTO bans (dev, why, created) VALUES (?, ?, ?)').bind(r.dev, 'route report ' + id, now).run();
+      await env.DB.prepare("UPDATE route_reports SET status = 'deleted', msg = '', trip = NULL, contact = NULL, updated = ? WHERE dev = ? AND status = 'new'").bind(now, r.dev).run();
+    }
+  }
+  return json(req, { ok: true });
+}
+
 /* ---------------- router ---------------- */
 export default {
   async fetch(req, env, ctx) {
@@ -909,6 +976,7 @@ export default {
       if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
       if (p === '/api/promos' && m === 'GET') return promos(req, env, ctx);
       if (p === '/api/trip' && m === 'POST') return tripMake(req, env, url);
+      if (p === '/api/route-report' && m === 'POST') return routeReport(req, env);
       if ((r = /^\/t\/([a-f0-9]{10})(\.png)?$/.exec(p)) && m === 'GET') {
         if (r[2]) return tripImage(req, env, ctx, r[1]);
         const d = await tripGet(env, r[1]);
@@ -925,6 +993,8 @@ export default {
         if ((r = /^\/api\/mod\/adjust\/(\d{4}-\d{2}-\d{2})$/.exec(p)) && m === 'POST') return modAdjust(req, env, r[1]);
         if ((r = /^\/api\/mod\/codes\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'POST') return modCode(req, env, r[1]);
         if (p === '/api/mod/promos' && m === 'GET') return modPromos(req, env);
+        if (p === '/api/mod/route-reports' && m === 'GET') return modRouteReports(req, env, url);
+        if ((r = /^\/api\/mod\/route-report\/(\d+)$/.exec(p)) && m === 'POST') return modRouteReport(req, env, Number(r[1]));
         if (p === '/api/mod/promos' && m === 'POST') return modPromoSave(req, env);
         if (p === '/api/mod/promos/import' && m === 'POST') return modPromoImport(req, env);
         if ((r = /^\/api\/mod\/promo\/([a-z0-9-]{3,60})$/.exec(p)) && m === 'POST') return modPromoAction(req, env, r[1]);

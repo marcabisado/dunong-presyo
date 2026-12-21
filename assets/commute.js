@@ -382,6 +382,8 @@ for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='En
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
 window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown};
+// for trip mode and route reports (assets/commute-trip.js): the shown trips and how they are written
+Object.assign(window.CommuteMo,{at:i=>RES[i]&&{j:RES[i].j,A,B,O},legHTML,where,commentText,shareURL,MODE,HEX,fmtMin});
 
 async function load(){
  try{
