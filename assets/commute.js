@@ -103,9 +103,45 @@ function build(data,osm,lm,ex){
  stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng})});
  stops.forEach(s=>{if(!s.line&&s.name&&!s.term&&cnt[s.name]<=2)push(s.name,{name:s.name,lat:s.lat,lng:s.lng,tri:/Antipolo|Bacoor|Dasmari|Montalban|San Mateo|Cainta|Taytay|Binangonan|Imus|Molino/.test(s.name)})});
  places=opts.sort((a,b)=>a[0].localeCompare(b[0]));
- $('places').innerHTML=places.map(o=>`<option value="${esc(o[0])}">`).join('');
+ allOpts=places.map(o=>`<option value="${esc(o[0])}">`).join('');$('places').innerHTML=allOpts;$('places').dataset.all='1';
 }
-const find=t=>{t=t.trim().toLowerCase();if(!t)return null;const o=places.find(o=>o[0].toLowerCase()===t)||places.find(o=>o[0].toLowerCase().startsWith(t))||places.find(o=>o[0].toLowerCase().includes(t));return o||null};
+// ---------- More places: about 300,000 stores, eateries, buildings, streets and more, loaded only as you type ----------
+// tools/commute/search.py writes /data/commute/search/<region>/<first letters>.json (Overture Maps Places and OpenStreetMap)
+const nk=s=>s.toLowerCase().replace(/[^a-z0-9ñ]+/g,'');
+const sk=(k,n)=>[...(k+'__').slice(0,n)].map(c=>c>='a'&&c<='z'?c:'0').join('');
+const XP={idx:null,got:new Map(),rows:[],by:new Map()};
+const RANK='mtegwhkslfpvobnr';  // malls and terminals first, streets last
+XP.index=()=>XP.idx||(XP.idx=fetch('/data/commute/search/index.json').then(r=>r.json()).catch(()=>{XP.idx=null;return null}));
+// loads the files a query needs; one letter is enough unless that letter is split into two-letter files
+XP.load=async q=>{
+ const k=nk(q);if(!k)return;const ix=await XP.index();if(!ix)return;
+ const want=[];
+ for(const [rg,files] of Object.entries(ix.regions)){const f=files.includes(sk(k,1))?sk(k,1):k.length>1&&files.includes(sk(k,2))?sk(k,2):null;if(f)want.push(rg+'/'+f)}
+ await Promise.all(want.map(f=>{
+  if(!XP.got.has(f))XP.got.set(f,fetch('/data/commute/search/'+f+'.json').then(r=>r.json()).then(rs=>{const tri=!f.startsWith('ncr/');
+   for(const [n,ctx,ci,lat,lng,ty] of rs){const label=n+(ctx?', '+ctx:'')+', '+ix.cities[ci];if(XP.by.has(label))continue;const o=[label,{name:label,lat,lng,tri},nk(n),ty];XP.by.set(label,o);XP.rows.push(o)}}).catch(()=>XP.got.delete(f)));
+  return XP.got.get(f)}));
+};
+// every word typed must appear; the place's name starts with the first word
+const xmatch=(q,lim)=>{
+ const w=q.toLowerCase().split(/[\s,]+/).filter(Boolean);if(!w.length)return[];const k0=nk(w[0]),kq=nk(q);if(!k0)return[];
+ const out=[];for(const o of XP.rows){if(!o[2].startsWith(k0))continue;const l=o[0].toLowerCase();if(w.slice(1).every(x=>l.includes(x)))out.push(o)}
+ const sc=o=>(o[2]===kq?0:o[2].startsWith(kq)?1:2)*40+(o[1].tri?20:0)+RANK.indexOf(o[3]);  // Metro Manila before the provinces
+ return out.sort((a,b)=>sc(a)-sc(b)||a[0].length-b[0].length).slice(0,lim);
+};
+const find=t=>{t=t.trim().toLowerCase();if(!t)return null;
+ const o=places.find(o=>o[0].toLowerCase()===t);if(o)return o;const x=XP.by.get([...XP.by.keys()].find(k=>k.toLowerCase()===t));if(x)return x;
+ return places.find(o=>o[0].toLowerCase().startsWith(t))||xmatch(t,1)[0]||places.find(o=>o[0].toLowerCase().includes(t))||null};
+// suggestions: the usual list until two letters are typed, then the best matches from both lists
+let allOpts='',sugT=0;
+const suggest=async id=>{
+ const q=$(id).value.trim();if(q.length<2||q.startsWith('📍')){if($('places').dataset.all!=='1'){$('places').innerHTML=allOpts;$('places').dataset.all='1'}return}
+ await XP.load(q);if($(id).value.trim()!==q)return;
+ const ql=q.toLowerCase(),core=places.filter(o=>{const l=o[0].toLowerCase(),i=l.indexOf(ql);return i===0||i>0&&/[\s(,.\-]/.test(l[i-1])}).slice(0,30);
+ const seen=new Set(core.map(o=>o[0])),more=xmatch(q,60).filter(o=>!seen.has(o[0]));
+ $('places').dataset.all='0';$('places').innerHTML=[...core,...more].map(o=>`<option value="${esc(o[0])}">`).join('');
+};
+for(const id of['from','to'])$(id).addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>suggest(id),120)});
 
 // ---------- Planner (RAPTOR-style rounds; each round adds one ride) ----------
 const MAXR=4;
@@ -399,8 +435,11 @@ const M=(()=>{
   inval(){map.invalidateSize()}
  };
 })();
-function go(auto){
+async function go(auto){
  if(!stops.length)return;
+ // names not in the main list may be in the extra places files
+ const need=['from','to'].map(id=>$(id).value.trim()).filter(v=>v&&!v.startsWith('📍')&&!v.startsWith('@')&&!places.some(o=>o[0]===v));
+ if(need.length)await Promise.race([Promise.all(need.map(XP.load)),new Promise(r=>setTimeout(r,8000))]);
  const a=pick('from'),b=pick('to');
  if(!a||!b||a[0]===b[0]){$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
  $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];M.set('from',A);M.set('to',B);M.fit();
@@ -419,7 +458,7 @@ document.addEventListener('presyo:lang',()=>{advPanel();if(RES.length)render()})
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown,
+window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown,more:XP,
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
