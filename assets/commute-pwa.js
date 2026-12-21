@@ -10,7 +10,7 @@
   var ua = navigator.userAgent || '';
   var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/.test(ua);
-  var standalone = document.documentElement.classList.contains('cm-am') || !!window.Capacitor || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /^android-app:/.test(document.referrer);
+  var standalone = (document.documentElement.classList.contains('cm-am') && !document.documentElement.classList.contains('cm-web')) || !!window.Capacitor || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /^android-app:/.test(document.referrer);
   var hideKey = 'cm.installHide', hidden = false;
   try { hidden = Date.now() - Number(localStorage.getItem(hideKey) || 0) < 14 * 864e5; } catch (e) {}
   var prompt = null, ready = false, shownOk = false;

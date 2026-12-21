@@ -165,6 +165,7 @@ ol.ct-steps li b{margin-right:4px}ol.ct-steps li.done{opacity:.5}ol.ct-steps li.
 '''
 CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero small,.cm-am .hero p,.cm-am main.wrap>:not(#c-app):not(.cm-amk):not(.cm-amlinks){display:none!important}
 .cm-am main.wrap{display:flex;flex-direction:column;padding-top:8px}.cm-am main.wrap>section.cm-amk{margin:0 0 12px}.cm-am #c-app{order:0}.cm-am .cm-amk-form{order:1}.cm-am .cm-amk-out{order:2}.cm-am .cm-amk-st{order:3}.cm-am .cm-amlinks{order:4}
+html.cm-web.cm-am main.wrap>:not(#c-app):not(.cm-amk):not(.cm-amlinks){display:revert!important;order:5}html.cm-web.cm-am .foot{display:revert!important}html.cm-web .cm-amlinks{margin-bottom:18px}
 .cm-am .hero{padding:10px 0 8px}.cm-am .hero-in{display:flex;align-items:center;gap:10px;flex-direction:row-reverse;justify-content:space-between}.cm-am .hero h1{font-size:24px;margin:0;display:flex;align-items:center;gap:8px}.cm-am .hero h1::before{content:"";width:30px;height:30px;border-radius:8px;background:url(/assets/commute-icon-192.png) center/cover}.cm-am .lsw{margin:0}
 .cm-am .cm-amk-form .sh{display:none}.cm-am #c-form{display:flex;flex-direction:column}.cm-am #c-form>.cm-mapbox{order:9;margin-top:6px}.cm-am #c-form>.row{margin:10px 0}.cm-am #c-go{width:100%}
 @media(max-width:700px){#c-form{display:flex;flex-direction:column}#c-form>.cm-mapbox{order:9;margin-top:6px}#c-form>.row{margin:10px 0}#c-go{width:100%}}
@@ -319,7 +320,9 @@ APPS.append(dict(
         # app mode: opened as the installed app (home screen, Play or App Store app), so the website's header, footer and
         # reading sections are hidden and the planner comes first (CSS in CM_CSS, layout in commute-pwa.js)
         '<script>(function(){try{var a=/[?&]app=/.test(location.search)||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/^android-app:/.test(document.referrer)||!!window.Capacitor;'
-        'if(a)sessionStorage.setItem("cm.app","1");if(a||sessionStorage.getItem("cm.app"))document.documentElement.classList.add("cm-am")}catch(e){}})()</script>'),
+        'if(a)sessionStorage.setItem("cm.app","1");var d=document.documentElement;if(a||sessionStorage.getItem("cm.app"))d.classList.add("cm-am");'
+        # the website's planner page gets the same app look (cm-web), with its reading sections kept below the planner
+        'else if(/^(\\/en)?\\/commute\\/$/.test(location.pathname))d.classList.add("cm-am","cm-web")}catch(e){}})()</script>'),
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
  desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite, Laguna at mga lungsod sa buong bansa, pamasahe, at oras ng biyahe ayon sa trapiko.',
        'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite, Laguna and cities around the country, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
