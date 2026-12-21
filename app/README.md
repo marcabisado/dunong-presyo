@@ -20,12 +20,14 @@ Bump `VERSION` in `commute/sw.js` only to throw away every saved copy on every p
 
 From the Gemini icon (Dec 21, 2026), cropped to a full-bleed square: `app/store/commute-icon-1024.png` (App Store), `app/store/play-icon-512.png` (Google Play listing). `assets/commute-icon-maskable-*.png` keeps the pin inside the safe circle, so Android's adaptive icon masks (circle, squircle, teardrop) never cut it.
 
+The "Commute Mo" wordmark (Gemini, for dark backgrounds) is cut out with a clear background in `app/store/wordmark-on-dark.png`. It is on the iPhone launch screen (icon above the wordmark) and the Google Play feature graphic `app/store/play-feature-1024x500.png`. Android's own launch screen can only show the icon on the navy color.
+
 ## Google Play: steps for the account owner
 
 1. **Make a Google Play developer account** at play.google.com/console (US$25 once). A personal account must pass identity checks, and new personal accounts must run a **closed test with at least 12 testers for 14 days** before they can publish. An organization account (needs a D-U-N-S number) skips that test.
 2. In the repository, **Settings > Secrets and variables > Actions > New repository secret**: `ANDROID_KEYSTORE_PASSWORD`, a long password you choose. Keep it in your password manager.
 3. **Actions > Build the Android app > Run workflow** (build number 1, version 1.0.0). On this first run it makes your upload key: download **upload-key** from the run page within a day, open `ANDROID_KEYSTORE_B64.txt`, and paste its text into a new secret `ANDROID_KEYSTORE_B64`. Keep the file somewhere safe too.
-4. Download **commute-mo-android**. In Play Console: **Create app** (name Commute Mo, App, Free), then fill **App content** (privacy policy: `https://presyo.dunong.org/pangako/`, ads: no, target audience 18+ or 13+, data safety: location used on the phone only, not collected), the store listing (icon `app/store/play-icon-512.png`, a 1024x500 feature graphic, at least 2 phone screenshots), then upload the `.aab` to **Closed testing** (or Production for an organization account).
+4. Download **commute-mo-android**. In Play Console: **Create app** (name Commute Mo, App, Free), then fill **App content** (privacy policy: `https://presyo.dunong.org/pangako/`, ads: no, target audience 18+ or 13+, data safety: location used on the phone only, not collected), the store listing (icon `app/store/play-icon-512.png`, feature graphic `app/store/play-feature-1024x500.png`, at least 2 phone screenshots), then upload the `.aab` to **Closed testing** (or Production for an organization account).
 5. Play Console > **Test and release > App integrity > App signing**: copy the **SHA-256 certificate fingerprint**. Send it with the upload key SHA-256 from the run's summary, so both go into `/.well-known/assetlinks.json`. Until that file is live, the app shows a small browser bar at the top.
 6. Each later upload: run the workflow again with the build number one higher.
 
