@@ -389,7 +389,7 @@ function tripHTML(r,i){
   <div class="cm-share" role="group" aria-label="${t('Ibahagi ang biyaheng ito','Share this trip')}">${navigator.share?`<button type="button" data-share="native" data-i="${i}">${t('Ibahagi','Share')}</button>`:''}<button type="button" data-share="fb" data-i="${i}">Facebook</button><button type="button" data-share="copy" data-i="${i}">${t('Kopyahin ang link','Copy link')}</button><button type="button" data-share="text" data-i="${i}">${t('Kopyahin bilang comment','Copy as comment')}</button></div></div></details>`;
 }
 // ---------- Share a trip: link opens Commute Mo with the same start and destination ----------
-const endParam=k=>{const p=pins[k];return p&&$(k).value===p.label?'@'+p.lat.toFixed(5)+','+p.lng.toFixed(5):$(k).value};
+const endParam=k=>{const p=pins[k];return p&&$(k).value===p.label?(p.share||'@'+p.lat.toFixed(5)+','+p.lng.toFixed(5)):$(k).value};
 function shareURL(){const u=new URL(location.pathname,location.origin);u.searchParams.set('from',endParam('from'));u.searchParams.set('to',endParam('to'));return u.toString()}
 function shareText(j){const sh=n=>n.replace(/^📍 /,'').split(/ \(|, /)[0];
  return t(`${sh(A.name)} papuntang ${sh(B.name)}: ${fmtMin(j.min)}, ${peso(j.fare)} (${j.legs.filter(l=>l.mode!=='walk').map(l=>MODE[l.mode][0]).join(' › ')||'lakad'}). Tingnan ang ruta sa Commute Mo:`,
@@ -493,7 +493,7 @@ const pins={from:null,to:null};
 const pick=id=>{const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
 const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00'};
 const M=(()=>{
- const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
+ const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},me(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
  if(!el||!window.L)return noop;
  const L=window.L;let next='from';
  const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
@@ -506,7 +506,13 @@ const M=(()=>{
  const mode=k=>{next=k;btns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmPin===k)))};
  btns.forEach(b=>b.addEventListener('click',()=>mode(b.dataset.cmPin)));
  const nearName=ll=>{if(!stops.length)return'';const p={lat:ll.lat,lng:ll.lng};const n=near(p,1.5).find(([s])=>stops[s].name);return n?stops[n[0]].name:''};
+ let meC=null,meD=null;
+ const me=(lat,lng,acc,fit)=>{if(meC){meC.remove();meD.remove();meC=meD=null}if(lat==null)return;
+  meC=L.circle([lat,lng],{radius:acc,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(map);
+  meD=L.marker([lat,lng],{icon:L.divIcon({className:'cm-pin-w',html:'<span class="cm-me"></span>',iconSize:[16,16],iconAnchor:[8,8]}),interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
+  if(fit)map.fitBounds(meC.getBounds(),{maxZoom:17})};
  function drop(k,ll){
+  if(k==='from')me(null);
   const nm=nearName(ll);
   const label='📍 '+(nm?t('Malapit sa ','Near ')+nm:ll.lat.toFixed(4)+', '+ll.lng.toFixed(4));
   pins[k]={name:label.slice(3),label,lat:ll.lat,lng:ll.lng};
@@ -522,6 +528,7 @@ const M=(()=>{
  return{
   set(k,p){put(k,[p.lat,p.lng])},
   pin(k,lat,lng){drop(k,L.latLng(lat,lng))},
+  me,
   fit(){const ms=Object.values(mk);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())).pad(.25),{maxZoom:15})},
   route(j){
    layer.clearLayers();if(!j)return;
@@ -539,6 +546,66 @@ const M=(()=>{
   inval(){map.invalidateSize()}
  };
 })();
+
+// ---------- "Use my location": fills A from the phone's GPS ----------
+// Phones in Metro Manila get 5-20 m outdoors, 20-80 m between tall buildings (Makati, Ortigas, BGC)
+// or inside malls, and a laptop without GPS can be off by kilometres (Wi-Fi or IP guess).
+// So we watch for up to 15 s, keep the most accurate fix, stop early once it is good,
+// and refuse fixes that are too vague to plan a commute from.
+const ACC={good:25,ok:60,fair:150,max:2000};
+const fmtAcc=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km';
+const nearPlace=(p,km)=>{let best=null,bd=km;for(const o of places){const q=o[1];if(q.lat==null||/^📍/.test(o[0]))continue;const d=hav(p,q);if(d<bd){bd=d;best=o}}return best?[best,bd]:null};
+let locBusy=false;
+function locate(quiet){
+ const btn=$('loc'),msg=$('locmsg');if(!btn||locBusy)return;
+ // on the automatic try at page load, failures stay silent and the sample trip stays
+ const say=(s,c)=>{if(quiet&&c==='bad')s='';msg.textContent=s;msg.className='cm-loc-msg'+(c?' '+c:'')};
+ if(!navigator.geolocation||!window.isSecureContext){say(t('Hindi makuha ng browser na ito ang lokasyon. I-type ang lugar o i-tap ang mapa.','This browser can\'t share your location. Type the place or tap the map.'),'bad');return}
+ locBusy=true;btn.setAttribute('aria-busy','true');say(t('Hinahanap ang lokasyon mo…','Finding your location…'));
+ let best=null,id=null,done=false,tm=null,ck=[];const t0=Date.now();
+ const stop=()=>{done=true;if(id!=null)navigator.geolocation.clearWatch(id);clearTimeout(tm);ck.forEach(clearTimeout);locBusy=false;btn.removeAttribute('aria-busy')};
+ const finish=()=>{if(done)return;stop();useFix(best,say,quiet)};
+ tm=setTimeout(finish,15000);
+ // a phone standing still may send no new fix, so look again at the 4 s and 9 s marks
+ const enough=()=>{const el=Date.now()-t0;return best&&(best.acc<=ACC.good||(el>4000&&best.acc<=ACC.ok)||(el>9000&&best.acc<=ACC.fair))};
+ ck=[4100,9100].map(ms=>setTimeout(()=>{if(enough())finish()},ms));
+ id=navigator.geolocation.watchPosition(pos=>{
+  if(done)return;const c=pos.coords;
+  if(!(c.accuracy>0))return;
+  if(!best||c.accuracy<best.acc)best={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
+  say(t('Hinahanap ang lokasyon mo… ±','Finding your location… ±')+fmtAcc(best.acc));
+  if(best.acc<=ACC.max)M.me(best.lat,best.lng,best.acc,true);
+  if(enough())finish();
+ },err=>{
+  if(done)return;
+  if(err.code===1){stop();M.me(null);
+   say(t('Hindi pinayagan ang lokasyon. Buksan ang Location sa phone at payagan ito para sa site na ito sa browser settings, o i-type ang lugar.','Location permission was blocked. Turn on Location on your phone and allow it for this site in the browser settings, or type the place.'),'bad');return}
+  if(best)finish(); // keep waiting is pointless after a hard error; use what we have
+  else if(err.code===2||err.code===3){stop();say(t('Hindi makuha ang lokasyon. Lumabas sa gusali o i-on ang GPS (High accuracy) at subukan ulit, o i-tap ang mapa.','Couldn\'t get your location. Step outside or turn on GPS (high accuracy) and try again, or tap the map.'),'bad')}
+ },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+}
+async function useFix(f,say,quiet){
+ if(!f){say(t('Hindi makuha ang lokasyon. Lumabas sa gusali o i-on ang GPS (High accuracy) at subukan ulit, o i-tap ang mapa.','Couldn\'t get your location. Step outside or turn on GPS (high accuracy) and try again, or tap the map.'),'bad');return}
+ const p={lat:f.lat,lng:f.lng};
+ if(f.acc>ACC.max){M.me(null);say(t('Masyadong malabo ang lokasyon (±','Your location is too rough (±')+fmtAcc(f.acc)+t('), malamang hula lang mula sa Wi-Fi o internet. I-on ang GPS (High accuracy) at subukan ulit, o i-tap ang mapa.','), probably a Wi-Fi or internet guess. Turn on GPS (high accuracy) and try again, or tap the map.'),'bad');return}
+ // routes outside the core area come in regional packs, so load the one for this spot first
+ if(PACKS.length)await loadPacks(p,p);
+ if(stops.length&&!near(p,10).length){M.me(null);say(t('Mukhang nasa labas ka ng sakop ng Commute Mo. I-type ang lugar na pagsisimulan.','You seem to be outside the area Commute Mo covers. Type where you\'re starting from.'),'bad');return}
+ // name the spot after the closest landmark, but keep the real coordinates for the walk to the first ride
+ const np=nearPlace(p,Math.min(.5,Math.max(.15,f.acc/1000))),sn=near(p,1.5).find(([s])=>stops[s].name);
+ const nm=(np?np[0][0].split(', ')[0]:sn?stops[sn[0]].name:'').replace(/ \((.+)\)$/,' $1');
+ const label='📍 '+t('Lokasyon ko','My location')+(nm?t(' (malapit sa ',' (near ')+nm+')':'');
+ // share links carry the nearby landmark (or a point rounded to about 100 m), never the exact GPS spot
+ const share=np&&np[1]<=.3?np[0][0]:'@'+p.lat.toFixed(3)+','+p.lng.toFixed(3);
+ pins.from={name:label.slice(3),label,lat:p.lat,lng:p.lng,gps:1,acc:f.acc,share};
+ $('from').value=label;M.set('from',p);M.me(p.lat,p.lng,f.acc,false);
+ const a=' (±'+fmtAcc(f.acc)+')';
+ if(f.acc<=ACC.ok)say(t('Nakuha ang lokasyon mo','Got your location')+a+'.');
+ else if(f.acc<=ACC.fair)say(t('Nakuha ang lokasyon mo','Got your location')+a+t('. Tingnan kung tama ang pin A, at i-drag kung hindi.','. Check that pin A is right, and drag it if not.'));
+ else say(t('Hindi gaanong tumpak','Not very accurate')+a+t(': baka nasa loob ka ng gusali o naka-off ang GPS. I-drag ang pin A sa tamang lugar.',': you may be indoors or GPS may be off. Drag pin A to the right spot.'),'warn');
+ if($('to').value.trim())go(quiet); // the automatic try isn't kept as a recent trip
+}
+$('loc')&&$('loc').addEventListener('click',()=>locate(false));
 async function go(auto){
  if(!stops.length)return;
  // names not in the main list may be in the extra places files
@@ -592,6 +659,8 @@ async function load(){
   const q=new URLSearchParams(location.search);if(q.get('from'))$('from').value=q.get('from');if(q.get('to'))$('to').value=q.get('to');
   const sample=!$('from').value&&!$('to').value;if(sample){$('from').value='SM North EDSA';$('to').value='Intramuros'}
   go(sample);
+  // if this site already has location permission, start from where the person is (no prompt is shown)
+  if(!q.get('from')&&navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')locate(true)}).catch(()=>{});
  }catch(e){$('out').innerHTML='<div class="cm-empty">'+t('Hindi ma-load ang mga ruta. I-reload ang page para subukan ulit.','Could not load the routes. Reload the page to try again.')+'</div>'}
 }
 if(!window.COMMUTE_NOLOAD){load();loadAdv()}
