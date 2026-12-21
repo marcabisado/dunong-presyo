@@ -171,7 +171,16 @@ CM_CSS = '''.cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;paddin
 .cm .cm-ft{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
 .cm-swap{min-height:48px;width:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
 .cm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px}
-@media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-swap{justify-self:start}}
+.cm-loc-row{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.cm-loc{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--ink);font-weight:700;font-size:15px;cursor:pointer}
+.cm-loc[aria-busy=true]{opacity:.75;cursor:progress}
+.cm-loc-i{width:14px;height:14px;border-radius:50%;background:#1a73e8;box-shadow:0 0 0 3px #fff,0 0 0 5px #1a73e8}
+.cm-loc[aria-busy=true] .cm-loc-i{animation:cmpulse 1s ease-in-out infinite}
+@keyframes cmpulse{50%{opacity:.3}}
+.cm-loc-msg{font-size:14px;color:var(--soft)}.cm-loc-msg.warn{color:#8a5200;font-weight:600}.cm-loc-msg.bad{color:var(--red,#a3202c);font-weight:600}
+@media (prefers-color-scheme:dark){.cm-loc-msg.warn{color:#f0b766}}
+.cm-me{display:block;box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+@media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-ft>*{order:3}.cm-ft>label:first-child{order:1}.cm-ft>.cm-loc-row{order:2;margin-top:-4px}.cm-swap{justify-self:start}}
 .cm{--walk:#8a8f99;--jeep:#c0392b;--tri:#d26a00;--bus:#1d5aa6;--uv:#0f7f7f;--p2p:#5b4bb7;--prov:#8a5a14;--l1:#2a8a45;--l2:#7b3fa0;--m3:#b88a00}
 .cm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .cm-tabs button{flex:1 1 150px;text-align:left;line-height:1.25;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
@@ -237,6 +246,7 @@ APPS.append(dict(
    <label class="f"><span>''' + T('Mula sa', 'From') + '''</span><input class="in" id="c-from" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
    <button type="button" class="cm-swap" id="c-swap" aria-label="Pagpalitin ang mula at papunta" data-en-al="Swap from and to">⇄</button>
    <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
+   <div class="cm-loc-row"><button type="button" class="cm-loc" id="c-loc"><span class="cm-loc-i" aria-hidden="true"></span>''' + T('Simulan sa lokasyon ko', 'Start from my location') + '''</button><span class="cm-loc-msg" id="c-locmsg" role="status" aria-live="polite"></span></div>
   </div>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
