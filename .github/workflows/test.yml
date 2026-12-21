@@ -41,6 +41,8 @@ jobs:
         run: python3 tests/api_test.py
       - name: Browser checks
         run: python3 tests/browser_test.py /tmp/shots
+      - name: Commute Mo trip mode and route reports
+        run: python3 tests/commute_trip_test.py /tmp/shots
 
       - name: Promos checks
         run: python3 tests/promos_test.py /tmp/shots
