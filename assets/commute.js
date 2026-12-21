@@ -107,19 +107,30 @@ function addRoute(name,mode,ids,line,f,x={}){
  ids.forEach((s,i)=>byStop[s].push([r,i]));
 }
 // A stop named after an expressway itself ("South Luzon Expressway, Taguig City"), not a street crossing it: nobody boards there
+// ...except the bus stops on the at-grade SLEX in Metro Manila where city buses and UVs do load and unload: SLEX Bicutan
+// (by SM City Bicutan, at the Bicutan exit) and SLEX Sucat. Stops within 350 m of these count as real stops and as hubs
+// a tricycle takes people to (Better Living to SLEX Bicutan; the user asked why it never came up, Dec 2026).
+// A tricycle does not go onto SLEX: it drops people at the place named last (SM City Bicutan), and they walk to the bus stop.
+const XOK=[[14.4875,121.0450,'SLEX Bicutan bus stop',['SM City Bicutan',14.4864,121.04321]],[14.4575,121.0455,'SLEX Sucat bus stop']];
+const xokAt=(lat,lng)=>XOK.find(([a,b])=>hav({lat,lng},{lat:a,lng:b})<=0.35),xok=(lat,lng)=>!!xokAt(lat,lng);
+// the name people know such a stop by, in place of "South Luzon Expressway, Taguig City" or no name
+const xname=(n,lat,lng)=>(!n||XN.test(n))&&xokAt(lat,lng)?xokAt(lat,lng)[2]:n;
+const xnOf=(n,lat,lng,term)=>!term&&XN.test(n||'')&&!xok(lat,lng);
 const XN=/^(North Luzon|South Luzon|Subic-Clark-Tarlac|Tarlac-Pangasinan-La Union|Manila-Cavite|Cavite-Laguna|NAIA) Expressway,|^Skyway,|^(NLEX|SLEX|SCTEX|TPLEX|CALAX|CAVITEX|NAIAX|Skyway)$/i;
 function build(data,osm,lm,ex){
  const clean=n=>[...new Set(n.replace(/\s+/g,' ').split(/\s*,\s*/).filter(x=>x&&x!=='Manila'))].join(', ');
- for(const [name,lat,lng] of data.stops){const n=clean(name);stops.push({name:n,lat,lng,xn:XN.test(n)});byStop.push([])}
+ for(const [name,lat,lng] of data.stops){const n=clean(name);stops.push({name:xname(n,lat,lng),lat,lng,xn:xnOf(n,lat,lng),hub:XN.test(n)&&xokAt(lat,lng)||null});byStop.push([])}
  const o0=stops.length;
- for(const [lat,lng,name,term] of osm.stops){stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||'')});byStop.push([])}
+ for(const [lat,lng,name,term] of osm.stops){stops.push({name:xname(name,lat,lng)||'',lat,lng,term:!!term,xn:xnOf(name,lat,lng,term),hub:(!name||XN.test(name))&&xokAt(lat,lng)||null});byStop.push([])}
  // routes Google Maps showed that the OSM build lacks (tools/commute/extra.py)
  const e0=stops.length;
- if(ex)for(const [lat,lng,name,term] of ex.stops){stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||'')});byStop.push([])}
+ if(ex)for(const [lat,lng,name,term] of ex.stops){stops.push({name:xname(name,lat,lng)||'',lat,lng,term:!!term,xn:xnOf(name,lat,lng,term),hub:(!name||XN.test(name))&&xokAt(lat,lng)||null});byStop.push([])}
  if(ex&&ex.xway)for(const i of ex.xway)stops[o0+i].xw=1;
  for(const [k,L] of Object.entries(LINES)){
   L.ids=L.st.map(([n,lat,lng])=>{stops.push({name:n,lat,lng,line:k});byStop.push([]);return stops.length-1});
  }
+ // where tricycles drop people for a SLEX bus stop (a stop no route serves, so it only shows in the steps)
+ for(const x of XOK)if(x[3]){stops.push({name:x[3][0],lat:x[3][1],lng:x[3][2],drop:1});byStop.push([]);x.di=stops.length-1}
  stops.forEach((s,i)=>gridAdd(i));
  for(const [name,ids] of data.routes)addRoute(name,'jeep',ids,null,1.08,{src:'2015',pen:4});
  // tools/commute/extra.py lists broken OSM routes to drop and one-way ones to also ride in reverse
@@ -149,7 +160,7 @@ let PACKS=[],TOWNS=[];const packP=new Map();
 
 function addPack(P){
  const s0=stops.length;
- for(const [lat,lng,name,term] of P.stops){stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||'')});byStop.push([]);gridAdd(stops.length-1)}
+ for(const [lat,lng,name,term] of P.stops){stops.push({name:xname(name,lat,lng)||'',lat,lng,term:!!term,xn:xnOf(name,lat,lng,term),hub:(!name||XN.test(name))&&xokAt(lat,lng)||null});byStop.push([]);gridAdd(stops.length-1)}
  for(const [name,ref,mode,jt,free,f,ids,charge,src] of P.routes){const lh=mode==='prov'||mode==='p2p';
   addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,pen:(lh?3:0)+(SRC_PEN[src]||0),lh})}
  // walking links (400 m) to and from the new stops
@@ -220,6 +231,15 @@ const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge
 const smR=R=>R.line==='CR'?'cr':R.rural?R.mode+'R':R.mode;
 function leg(mode,km,o,extra){const l={mode,sm:mode,km,fare:FARE[mode](km,o),min:mins(mode,km,o.tr),...extra};return l}
 function rleg(R,km,o,n){return{mode:R.mode,sm:smR(R),km,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr),pen:R.pen}}
+const HUB_TRI=4;
+// a tricycle to stop s (km straight); to a SLEX bus stop it goes to the drop-off place, then a walk (both in one leg here,
+// split into two steps by raptor() as the trip is put together)
+function triLeg(p,s,d,o){
+ const x=stops[s].hub;
+ if(!x||x.di==null)return leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN});
+ const D=stops[x.di],t=leg('tri',hav(p,D)*1.35,o,{guess:1,pen:TRI_PEN}),wk=leg('walk',hav(D,stops[s])*1.3,o);
+ return{...t,min:t.min+wk.min,drop:{di:x.di,tri:t,walk:wk}};
+}
 function endLegs(p,o,isEnd,q){
  // walk to stops within 1 km; tricycle when nothing is walkable, or where tricycles are usual
  // with tricycles avoided, walk up to 1.5 km instead
@@ -231,7 +251,10 @@ function endLegs(p,o,isEnd,q){
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
  // train and ferry stations up to 1.25 km away are walkable too (people walk to a station rather than take a short jeep)
  near(p,1.25).filter(([s,d])=>d>(noTri?1.5:1.0)&&stops[s].line&&stops[s].line!=='CR').filter(away).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
+ if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>out.push([s,triLeg(p,s,d,o)]));
+ // a tricycle to a bus hub a little past the usual 3 km in Metro Manila (a bus terminal, or SLEX Bicutan/Sucat): from
+ // Better Living people ride one to SLEX Bicutan for buses north, though it is just over 3 km away
+ if(!noTri&&(w.length<3||p.tri)&&inMM(p))near(p,HUB_TRI).filter(([s,d])=>d>3&&(stops[s].term||stops[s].hub)).filter(away).slice(0,8).forEach(([s,d])=>out.push([s,triLeg(p,s,d,o)]));
  return out;
 }
 // Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
@@ -297,14 +320,15 @@ function raptor(A,B,o,crit,ban){
   let best=Infinity,bs=-1;
   for(const [s,l] of egress){if(fr[s]&&fr[s].t!=='acc'){const c=cur[s]+w(l);if(c<best){best=c;bs=s}}}
   if(bs>=0){
-   const legs=[{...egress.get(bs),from:bs,to:-2}];
+   const eg=egress.get(bs),legs=eg.drop?[{...eg.drop.walk,from:bs,to:eg.drop.di},{...eg.drop.tri,from:eg.drop.di,to:-2}]:[{...eg,from:bs,to:-2}];
    let s=bs,p=fr[s];
    while(p&&p.t!=='acc'){
     if(p.t==='walk'){legs.unshift({...p.l,from:p.s,to:s});s=p.s;p=p.ride}
     const R=routes[p.r];legs.unshift({...p.l,from:R.s[p.b],to:R.s[p.i],route:p.r,n:p.i-p.b,b:p.b,i:p.i});
     s=R.s[p.b];p=from[p.k-1][s];
    }
-   if(p)legs.unshift({...p.l,from:-1,to:s});
+   if(p&&p.l.drop)legs.unshift({...p.l.drop.tri,from:-1,to:p.l.drop.di},{...p.l.drop.walk,from:p.l.drop.di,to:s});
+   else if(p)legs.unshift({...p.l,from:-1,to:s});
    const m=[];for(const l of legs){const p=m.at(-1);if(l.mode==='walk'&&p&&p.mode==='walk'){p.km+=l.km;p.min+=l.min;p.to=l.to}else m.push({...l})}
    found.push({k,legs:m.filter(l=>l.mode!=='walk'||l.km>0.03)});
   }
