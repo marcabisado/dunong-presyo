@@ -163,7 +163,10 @@ ol.ct-steps li b{margin-right:4px}ol.ct-steps li.done{opacity:.5}ol.ct-steps li.
 .ct-ctx{margin:12px 0 0;font-size:14px}.ct-ctx summary{cursor:pointer;color:var(--acd);font-weight:600}.ct-ctx pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:var(--band);padding:8px 10px;border-radius:10px;max-height:180px;overflow:auto}
 .ct-resume{margin:0 0 16px}
 '''
-CM_CSS = '''.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
+CM_CSS = '''.cm-app{margin:0 0 14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
+.cm-app-inst{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card)}.cm-app-inst img{border-radius:10px;flex:none}.cm-app-inst div{flex:1;min-width:0}.cm-app-inst b{display:block}.cm-app-inst span{font-size:14px;color:var(--muted,inherit)}.cm-app-inst .btn{flex:none}
+.cm-app-x{flex:none;border:0;background:none;font-size:24px;line-height:1;padding:4px 6px;cursor:pointer;color:inherit}
+.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
 .cm-sv-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:2px 0 6px}.cm-sv-h{font-weight:700;font-size:15px}
 .cm-sv-tg{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);font-weight:600}
 .cm-sv-tg button{min-height:36px;min-width:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;display:inline-grid;place-items:center}
@@ -224,7 +227,16 @@ CM_CSS = '''.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;backg
 .cm-note{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--band);font-size:15px}
 .cm-at{font-size:13.5px;font-weight:700;color:var(--soft);margin-right:6px}
 .cm-sum-n .cm-when{color:var(--ink);font-weight:600}
-@media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-swap{justify-self:start}}
+.cm-loc-row{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.cm-loc{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--ink);font-weight:700;font-size:15px;cursor:pointer}
+.cm-loc[aria-busy=true]{opacity:.75;cursor:progress}
+.cm-loc-i{width:14px;height:14px;border-radius:50%;background:#1a73e8;box-shadow:0 0 0 3px #fff,0 0 0 5px #1a73e8}
+.cm-loc[aria-busy=true] .cm-loc-i{animation:cmpulse 1s ease-in-out infinite}
+@keyframes cmpulse{50%{opacity:.3}}
+.cm-loc-msg{font-size:14px;color:var(--soft)}.cm-loc-msg.warn{color:#8a5200;font-weight:600}.cm-loc-msg.bad{color:var(--red,#a3202c);font-weight:600}
+@media (prefers-color-scheme:dark){.cm-loc-msg.warn{color:#f0b766}}
+.cm-me{display:block;box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+@media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-ft>*{order:3}.cm-ft>label:first-child{order:1}.cm-ft>.cm-loc-row{order:2;margin-top:-4px}.cm-swap{justify-self:start}}
 .cm{--walk:#8a8f99;--jeep:#c0392b;--tri:#d26a00;--bus:#1d5aa6;--uv:#0f7f7f;--p2p:#5b4bb7;--prov:#8a5a14;--l1:#2a8a45;--l2:#7b3fa0;--m3:#b88a00}
 .cm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .cm-tabs button{flex:1 1 150px;text-align:left;line-height:1.25;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
@@ -285,7 +297,12 @@ CM_RULES_HTML = ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (T(esc(a[
 
 APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS + CM_TRIP_CSS, category='TravelApplication', og='/assets/commute-og.png',
- head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-trip.js'],
+ head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-trip.js', '/assets/commute-pwa.js'],
+ # its own home screen icon, and the manifest that makes it installable (offline: commute/sw.js, registered by commute-pwa.js)
+ icons=('<link rel="icon" href="/assets/commute-icon-48.png" type="image/png" sizes="48x48"><link rel="icon" href="/assets/commute-icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/commute-icon-180.png">'
+        '<link rel="manifest" href="/commute/manifest.webmanifest"><meta name="theme-color" content="#101f40">'
+        '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
+        '<meta name="apple-mobile-web-app-title" content="Commute Mo"><meta name="apple-mobile-web-app-status-bar-style" content="default">'),
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
  desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite, Laguna at mga lungsod sa buong bansa, pamasahe, at oras ng biyahe ayon sa trapiko.',
        'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite, Laguna and cities around the country, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
@@ -293,6 +310,7 @@ APPS.append(dict(
  lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
        'Where are you coming from, and where are you going? See the fastest and cheapest way to commute, the total fare, and how long the trip takes depending on traffic.'),
  main='''
+<div id="c-app" class="cm-app" hidden></div>
 <section class="card tool cm" aria-labelledby="h-cm">
  <h2 class="sh" id="h-cm">''' + T('Saan ka pupunta?', 'Where are you going?') + '''</h2>
  <form id="c-form" autocomplete="off">
@@ -300,6 +318,7 @@ APPS.append(dict(
    <label class="f"><span>''' + T('Mula sa', 'From') + '''</span><input class="in" id="c-from" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
    <button type="button" class="cm-swap" id="c-swap" aria-label="Pagpalitin ang mula at papunta" data-en-al="Swap from and to">⇄</button>
    <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
+   <div class="cm-loc-row"><button type="button" class="cm-loc" id="c-loc"><span class="cm-loc-i" aria-hidden="true"></span>''' + T('Simulan sa lokasyon ko', 'Start from my location') + '''</button><span class="cm-loc-msg" id="c-locmsg" role="status" aria-live="polite"></span></div>
   </div>
   <div id="c-saved" class="cm-saved" hidden></div>
   <div class="cm-opts">
@@ -415,7 +434,7 @@ def render(app, ctx, topic_guides):
 <title data-en="{esc(title[1])} · Dunong Presyo">{esc(title[0])} · Dunong Presyo</title>
 <meta name="description" content="{esc(desc[0])}">
 <link rel="canonical" href="{ctx['SITE']}{path}">{alt}
-<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
+{app.get('icons', '<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">')}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}{app.get('og', '/assets/og.png')}"><meta name="twitter:card" content="summary_large_image">
 {ld}
 {ctx['HEAD_FONTS']}
