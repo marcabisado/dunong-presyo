@@ -234,7 +234,7 @@ function drawMap() {
   if (!map) {
     map = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
     map.attributionControl.setPrefix(false);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+    window.CmBasemap(map);
     layer = L.layerGroup().addTo(map);
   }
   layer.clearLayers(); me = meRing = null;

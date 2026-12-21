@@ -10,10 +10,10 @@
   var ua = navigator.userAgent || '';
   var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/.test(ua);
-  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /^android-app:/.test(document.referrer);
+  var standalone = document.documentElement.classList.contains('cm-am') || !!window.Capacitor || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /^android-app:/.test(document.referrer);
   var hideKey = 'cm.installHide', hidden = false;
   try { hidden = Date.now() - Number(localStorage.getItem(hideKey) || 0) < 14 * 864e5; } catch (e) {}
-  var prompt = null, ready = false;
+  var prompt = null, ready = false, shownOk = false;
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
 
@@ -37,8 +37,9 @@
           '<button type="button" class="cm-app-x" data-cm-hide aria-label="' + t('Isara', 'Close') + '">×</button></div>');
       }
     }
-    if (ready && navigator.onLine && standalone) parts.push('<p class="cm-app-ok">✅ ' + t('Handa nang gamitin offline.', 'Ready to use offline.') + '</p>');
+    if (ready && navigator.onLine && standalone && !shownOk) parts.push('<p class="cm-app-ok">✅ ' + t('Handa nang gamitin offline.', 'Ready to use offline.') + '</p>');
     box.innerHTML = parts.join('');
+    if (ready && navigator.onLine && standalone && !shownOk) { shownOk = true; setTimeout(draw, 5000); }
     box.hidden = !parts.length;
   }
 
@@ -65,4 +66,50 @@
     }).catch(function () {});
   }
   draw();
+})();
+
+/* App mode (html.cm-am, set in the page head when Commute Mo runs as an installed app): the planner first,
+   results right under it, options folded away, and short links in place of the website's reading sections. */
+(function () {
+  var d = document.documentElement;
+  if (!d.classList.contains('cm-am')) return;
+  var P = window.Py || { t: function (a) { return a; } }, t = function (tl, en) { return P.t(tl, en); };
+  var main = document.querySelector('main.wrap'); if (!main) return;
+  var tag = function (sel, k) { var e = document.querySelector(sel); var s = e && e.closest('section'); if (s) s.classList.add('cm-amk', k); return s; };
+  tag('#c-form', 'cm-amk-form'); var out = tag('#c-out', 'cm-amk-out'); tag('#c-status', 'cm-amk-st');
+  // options (passenger, time, traffic, priority, avoid) folded into one line
+  var opts = document.querySelector('.cm-opts');
+  if (opts) {
+    var det = document.createElement('details'); det.className = 'cm-optd';
+    var sum = document.createElement('summary'); det.appendChild(sum);
+    opts.parentNode.insertBefore(det, opts); det.appendChild(opts);
+    var avoid = document.querySelector('.cm-avoid'); if (avoid) det.appendChild(avoid);
+    var label = function () {
+      var bits = [];
+      opts.querySelectorAll('select').forEach(function (s) { if (s.selectedIndex > 0) bits.push(s.options[s.selectedIndex].text); });
+      var av = det.querySelectorAll('input[type=checkbox]:checked').length;
+      if (av) bits.push(t('iwas ', 'avoid ') + av);
+      sum.textContent = t('Mga opsyon', 'Options') + (bits.length ? ': ' + bits.join(' · ') : t(' (pasahero, oras, iwasan)', ' (passenger, time, avoid)'));
+    };
+    det.addEventListener('change', label); document.addEventListener('presyo:lang', label); label();
+  }
+  // links to what the hidden sections held
+  var links = document.createElement('nav'); links.className = 'cm-amlinks';
+  var en = /^\/en\//.test(location.pathname) ? '/en' : '';
+  var draw = function () {
+    links.innerHTML = '<a href="' + en + '/commute/pamasahe/">' + t('Pamasahe at pinagkunan', 'Fares and sources') + '</a>' +
+      '<a href="' + en + '/commute/ruta/">' + t('Mga sikat na ruta', 'Popular routes') + '</a>' +
+      '<a href="/pangako/#commute">' + t('Privacy', 'Privacy') + '</a>';
+  };
+  draw(); document.addEventListener('presyo:lang', draw); main.appendChild(links);
+  // after "Find a route", bring the results into view
+  var want = false;
+  var form = document.getElementById('c-form');
+  if (form) form.addEventListener('submit', function () { want = true; });
+  var go = document.getElementById('c-go'); if (go) go.addEventListener('click', function () { want = true; });
+  if (out && window.MutationObserver) new MutationObserver(function () {
+    if (!want || !document.querySelector('#c-out .cm-trip')) return;
+    want = false;
+    setTimeout(function () { out.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  }).observe(document.getElementById('c-out'), { childList: true, subtree: true });
 })();
