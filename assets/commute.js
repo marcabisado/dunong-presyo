@@ -227,8 +227,9 @@ function endLegs(p,o,isEnd,q){
  // (it once sent people from SM City Clark by tricycle toward Porac, to ride a jeep back past SM Clark to Dau)
  const D=q?hav(p,q):0,away=([s])=>!q||hav(stops[s],q)<=D+Math.max(1,0.25*D);
  const noTri=o.avoid&&o.avoid.has('tri'),out=[];const w=near(p,noTri?1.5:1.0).filter(away);
- // the 40 nearest stops, plus any bus terminal within walking distance (dense areas like Cubao have more than 40 stops nearby)
- w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
+ // the 40 nearest stops, plus any bus terminal or train/ferry station within walking distance (dense areas like Cubao and
+ // Makati have more than 40 stops nearby: Greenbelt never reached Ayala station, found by the Metro Manila Google check, Dec 2026)
+ w.filter(([s],i)=>i<40||stops[s].term||stops[s].line).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
  // train and ferry stations up to 1.25 km away are walkable too (people walk to a station rather than take a short jeep)
  near(p,1.25).filter(([s,d])=>d>(noTri?1.5:1.0)&&stops[s].line&&stops[s].line!=='CR').filter(away).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
  if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
@@ -252,9 +253,12 @@ const MIN_PROV=8,LONG_WALK=2;
 const TRI_PEN=8,triN=j=>j.legs.filter(l=>l.mode==='tri').length;
 // A jeep or bus ride under 1.5 km counts 6 minutes extra when choosing: most people walk that far to a station rather than
 // wait for another ride (Google Maps walks it; checked Dec 2026). Trains and the ferry are not penalized.
+// Each change of ride counts 4 minutes when picking the trip shown first: a trip a few minutes quicker with one more
+// transfer is not better for most people (Google Maps leads with fewer rides; checked Dec 2026)
+const XFER_PEN=4,xferN=j=>Math.max(0,j.legs.filter(l=>l.mode!=='walk').length-1);
 const SHORT_PEN=6,isShort=(R,km)=>!R.line&&R.mode!=='tri'&&km<1.5,shortN=j=>j.legs.filter(l=>l.route!=null&&isShort(routes[l.route],l.km)).length;
 function raptor(A,B,o,crit,ban){
- const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
+ const N=stops.length,w=W[crit],bp=R=>(ban&&ban.has(rkey(R))?30:0)+(o.railPref&&!R.line?8:0);
  const sp=(R,km)=>isShort(R,km)?SHORT_PEN:0,wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R)+sp(R,km):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R)+sp(R,km);
  const cost=[],from=[];
  // No ride may leave you much farther from B than where you boarded it (rides out and back made 50 km trips of 10 km ones),
@@ -354,7 +358,7 @@ function plan(A,B,o){
  // where the data has no jeep, a short provincial bus ride beats no answer (buses on the MacArthur Highway do drop people off)
  if(!cands.length&&!o.shortProv){o={...o,shortProv:1};cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum)}
  if(!cands.length)return[];
- const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN,eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN;
+ const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN,eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+xferN(j)*XFER_PEN;
  const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
  // look again while steering away from the rides already found, to surface real alternatives
  const ban=new Set();
@@ -362,6 +366,9 @@ function plan(A,B,o){
   for(const j of cands)if(j.sig!=='walk'&&score(j)<=score(best())*1.6+20)for(const l of j.legs)if(l.route!=null)ban.add(rkey(routes[l.route]));
   cands.push(...raptor(A,B,o,'fast',ban).map(sum));
  }
+ // look once more leaning on trains (jeeps and buses count 8 minutes extra), so a train trip about as quick shows up as an
+ // option; Google Maps leads with trains in Metro Manila where we only offered buses (checked Dec 2026)
+ if(!(o.avoid&&o.avoid.has('rail')))cands.push(...raptor(A,B,{...o,railPref:1},'fast').map(sum));
  const pref=o.pref||'fast',walkKm=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0);
  if(pref==='walk')cands.push(...raptor(A,B,o,'walk').map(sum));
  {const ok=cands.filter(j=>!roundabout(j,A,B));if(ok.length)cands=ok}
@@ -557,7 +564,7 @@ async function refine(res,o,A0,B0){
 // the same tags as plan(), worked out again after the times change; the fastest goes first
 function retag(L){
  if(!L.length)return[];
- const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN;
+ const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+xferN(j)*XFER_PEN;
  const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
  const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
