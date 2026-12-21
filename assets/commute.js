@@ -425,14 +425,16 @@ function useFix(f,say,quiet){
  if(f.acc<=ACC.ok)say(t('Nakuha ang lokasyon mo','Got your location')+a+'.');
  else if(f.acc<=ACC.fair)say(t('Nakuha ang lokasyon mo','Got your location')+a+t('. Tingnan kung tama ang pin A, at i-drag kung hindi.','. Check that pin A is right, and drag it if not.'));
  else say(t('Hindi gaanong tumpak','Not very accurate')+a+t(': baka nasa loob ka ng gusali o naka-off ang GPS. I-drag ang pin A sa tamang lugar.',': you may be indoors or GPS may be off. Drag pin A to the right spot.'),'warn');
- if($('to').value.trim())go();
+ if($('to').value.trim())go(quiet); // the automatic try isn't kept as a recent trip
 }
 $('loc')&&$('loc').addEventListener('click',()=>locate(false));
-function go(){
+function go(auto){
  if(!stops.length)return;
  const a=pick('from'),b=pick('to');
  if(!a||!b||a[0]===b[0]){$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
  $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];M.set('from',A);M.set('to',B);M.fit();
+ // commute-saved.js keeps this as a recent trip (not the sample trip filled in on first load)
+ document.dispatchEvent(new CustomEvent('commute:trip',{detail:{f:endParam('from'),t:endParam('to'),fn:A.name,tn:B.name,auto:auto===true}}));
  const o={disc:$('pax').value==='disc',tr:trafficNow()};O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
  setTimeout(()=>{RES=plan(A,B,o);cur=0;render()},30);
@@ -446,7 +448,12 @@ document.addEventListener('presyo:lang',()=>{if(RES.length)render()});
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown};
+window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown,
+ // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
+ go:()=>go(),setEnd(k,q){$(k).value=q},
+ current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
+// for trip mode and route reports (assets/commute-trip.js): the shown trips and how they are written
+Object.assign(window.CommuteMo,{at:i=>RES[i]&&{j:RES[i].j,A,B,O},legHTML,where,commentText,shareURL,MODE,HEX,fmtMin});
 
 async function load(){
  try{
@@ -460,8 +467,8 @@ async function load(){
   build(JSON.parse(text),osm,await lmP,await exP);
   // links like /commute/?from=Cubao&to=Makati open with the trip filled in
   const q=new URLSearchParams(location.search);if(q.get('from'))$('from').value=q.get('from');if(q.get('to'))$('to').value=q.get('to');
-  if(!$('from').value&&!$('to').value){$('from').value='SM North EDSA';$('to').value='Intramuros'}
-  go();
+  const sample=!$('from').value&&!$('to').value;if(sample){$('from').value='SM North EDSA';$('to').value='Intramuros'}
+  go(sample);
   // if this site already has location permission, start from where the person is (no prompt is shown)
   if(!q.get('from')&&navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')locate(true)}).catch(()=>{});
  }catch(e){$('out').innerHTML='<div class="cm-empty">'+t('Hindi ma-load ang mga ruta. I-reload ang page para subukan ulit.','Could not load the routes. Reload the page to try again.')+'</div>'}

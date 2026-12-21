@@ -7,7 +7,7 @@
 
    Bindings:  DB (D1 "presyo"), IMG (R2 "presyo-photos", optional), BACKUP (R2 "presyo-backup", optional)
    Secrets:   MOD_KEY (moderator page), BACKUP_KEY (backups), TURNSTILE_SECRET (optional), SALT (optional; scrambles addresses)
-   Variables: SITE (default https://presyo.dunong.org), HOLD_MARGIN (pesos outside the DOE range before a hold; default 3)
+   Variables: GOOGLE_CLIENT_ID (optional; Google OAuth web client id for Commute Mo sign-in, '' keeps it off), SITE (default https://presyo.dunong.org), HOLD_MARGIN (pesos outside the DOE range before a hold; default 3)
    Cron:      0 19 * * *  (3 AM Manila) → backup, deletes photos older than 30 days, clears old limit counters.
 
    Routes
@@ -25,6 +25,14 @@
      POST /api/trip                          Commute Mo: {a, b, f, t, m, p, r, l, g} a trip to share → {id, url}
      GET  /t/:id                             the shared trip's link: Facebook preview tags, then on to Commute Mo
      GET  /t/:id.png                         the shared trip's preview picture (1200×630)
+     POST /api/route-report                  Commute Mo: {kind, msg, route?, frm?, dest?, trip?, link?, contact?, lang?, el, hp, token?}
+                                             a wrong or missing route, fare or stop → {ok, id}
+     GET  /api/auth/config                   Commute Mo sign-in: {google: the Google OAuth client id, or '' when sign-in is off}
+     POST /api/auth/google                   {credential: Google ID token} → {session}  (optional sign-in to sync saved places)
+     GET  /api/me/saved                      (Authorization: Bearer session) → {places, recent, updated}
+     POST /api/me/saved                      {places, recent}  merged with what is stored, newer change wins → {places, recent, updated}
+     POST /api/auth/logout                   ends this session
+     POST /api/me/delete                     deletes the account's saved list and every session
    Every write sends the phone's random id in the X-Device header (kept on the phone; the Worker stores only a scrambled form).
    Moderator (Authorization: Bearer MOD_KEY)
      GET  /api/mod                           held and flagged reports, new stations, reporter codes, bans, totals
@@ -40,6 +48,8 @@
      POST /api/mod/promos/import             {promos: [...]}  from data/promos.json; never brings back an edited or deleted one
      POST /api/mod/adjust                    {week: 'YYYY-MM-DD' (the Tuesday), gasoline, diesel, kerosene, note?, eff?}  the week's announced change
      POST /api/mod/adjust/:week              {action: 'delete'}
+     GET  /api/mod/route-reports?all=1       Commute Mo route reports (new ones only, or all with all=1)
+     POST /api/mod/route-report/:id          {action: done|new|delete|ban, note?}
    Weekly adjustment: oil companies announce each Monday how much prices move on Tuesday (usually 6 AM).
    Once the moderator enters it, the board shows older reports moved by that amount, marked as an estimate (est),
    until a driver reports or confirms the price again. Nothing in the reports table changes, so a wrong entry is undone by fixing it.
@@ -78,7 +88,13 @@ const SCHEMA = [
      start TEXT, end TEXT, until TEXT, src TEXT, srcname TEXT, checked TEXT, status TEXT DEFAULT 'active', created INTEGER, updated INTEGER)`,
   `CREATE TABLE IF NOT EXISTS rate (key TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER, PRIMARY KEY (key, day, kind))`,
   `CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS saved (acct TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, acct TEXT NOT NULL, created INTEGER, seen INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS sessions_acct ON sessions (acct)`,
   `CREATE TABLE IF NOT EXISTS adjust (week TEXT PRIMARY KEY, eff INTEGER NOT NULL, gasoline REAL, diesel REAL, kerosene REAL, note TEXT, created INTEGER, updated INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS route_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, msg TEXT NOT NULL, route TEXT, frm TEXT, dest TEXT,
+     trip TEXT, link TEXT, contact TEXT, lang TEXT, dev TEXT, ipd TEXT, status TEXT DEFAULT 'new', note TEXT, created INTEGER, updated INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS route_reports_status ON route_reports (status, created)`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -599,7 +615,7 @@ async function modPromoImport(req, env) {
 }
 
 /* ---------------- backups and cleanup ---------------- */
-const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans', 'adjust', 'promos'];
+const TABLES = ['stations', 'reports', 'confirms', 'flags', 'codes', 'bans', 'adjust', 'promos', 'saved', 'route_reports'];
 async function backup(env) {
   if (!env.BACKUP) return { ok: false, error: 'no BACKUP bucket' };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13);  /* YYYYMMDDTHHMM */
@@ -622,6 +638,9 @@ async function cleanup(env) {
   for (const r of old.results) { if (env.IMG) await env.IMG.delete(r.photo); await env.DB.prepare('UPDATE reports SET photo = NULL WHERE id = ?').bind(r.id).run(); }
   const d3 = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
   await env.DB.prepare('DELETE FROM rate WHERE day < ?').bind(d3).run();
+  /* a route report's contact detail is only for follow-up questions: it is dropped after 90 days */
+  await env.DB.prepare('UPDATE route_reports SET contact = NULL WHERE contact IS NOT NULL AND created < ?').bind(Date.now() - 90 * DAY).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE seen < ?').bind(Date.now() - SYNC_SESSION).run();
   return old.results.length;
 }
 
@@ -882,6 +901,181 @@ async function tripImage(req, env, ctx, id) {
   return keep(new Response(png, { headers: head }));
 }
 
+/* ---------------- Commute Mo: route reports ----------------
+   "May mali o kulang na ruta": a rider tells us a route has changed or stopped, a fare or stop is wrong, or a route is missing.
+   No account. Spam checks: Turnstile; a hidden field only bots fill (hp), answered "ok" but not saved; a form sent less than
+   3 seconds after it opened (el) is refused; at most 2 links in the text; 8 reports a day per phone and 40 per internet
+   address; banned phones (the same bans as Krudo) are refused; the same text from the same phone within a day is saved once.
+   The moderator page lists them; nothing is shown to other riders. */
+const RR_KINDS = ['wrong-route', 'missing-route', 'wrong-fare', 'wrong-stop', 'wrong-time', 'other'];
+const RR_PER_DEVICE_DAY = 8, RR_PER_IP_DAY = 40, RR_MIN_MS = 3000;
+const strLong = (v, max) => (v == null ? '' : String(v)).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+async function routeReport(req, env) {
+  const b = await readJSON(req);
+  if (!b || typeof b !== 'object') return fail(req, 'Walang laman.');
+  const kind = RR_KINDS.includes(b.kind) ? b.kind : '';
+  const msg = strLong(b.msg, 1000), route = str(b.route, 160), frm = str(b.frm, 120), dest = str(b.dest, 120);
+  const trip = strLong(b.trip, 2000), contact = str(b.contact, 100), lang = b.lang === 'en' ? 'en' : 'tl';
+  let link = str(b.link, 400);
+  try { const u = new URL(link); if (u.origin !== site(env) && !ORIGINS.includes(u.origin)) link = ''; } catch (e) { link = ''; }
+  if (!kind) return fail(req, 'Pumili kung ano ang mali.');
+  if (msg.length < 10) return fail(req, 'Isulat kung ano ang mali o kulang (kahit isang pangungusap).');
+  if ((msg.match(/https?:\/\/|www\./gi) || []).length > 2) return fail(req, 'Masyadong maraming link sa report.');
+  if (!(Number(b.el) >= RR_MIN_MS)) return fail(req, 'Masyadong mabilis. Subukan ulit.');
+  { const t = await turnstile(env, req, b.token); if (!t.ok) return botFail(req, t); }
+  const w = await who(req, env), db = env.DB;
+  if (b.hp) return json(req, { ok: true, id: 0 });   /* the hidden field: a bot. Looks fine to it, nothing saved. */
+  if (await db.prepare('SELECT 1 FROM bans WHERE dev = ? OR dev = ?').bind(w.dev, w.ipd).first()) return fail(req, 'Hindi na makapag-report mula sa phone na ito.', 403);
+  const now = Date.now();
+  const same = await db.prepare('SELECT id FROM route_reports WHERE dev = ? AND msg = ? AND created > ?').bind(w.dev, msg, now - DAY).first();
+  if (same) return json(req, { ok: true, id: same.id, dup: true });
+  if (await rateHit(db, w.ipd, 'rr-ip', RR_PER_IP_DAY)) return fail(req, 'Marami nang report mula sa internet connection na ito ngayong araw. Bukas ulit.', 429);
+  if (await rateHit(db, w.dev, 'rr-dev', RR_PER_DEVICE_DAY)) return fail(req, 'Hanggang ' + RR_PER_DEVICE_DAY + ' report lang bawat phone kada araw. Salamat sa tulong!', 429);
+  const r = await db.prepare('INSERT INTO route_reports (kind, msg, route, frm, dest, trip, link, contact, lang, dev, ipd, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id')
+    .bind(kind, msg, route || null, frm || null, dest || null, trip || null, link || null, contact || null, lang, w.dev, w.ipd, now, now).first();
+  return json(req, { ok: true, id: r.id });
+}
+async function modRouteReports(req, env, url) {
+  const all = url.searchParams.get('all') === '1';
+  const rows = (await env.DB.prepare(`SELECT * FROM route_reports WHERE ${all ? "status != 'deleted'" : "status = 'new'"} ORDER BY created DESC LIMIT 300`).all()).results;
+  const counts = (await env.DB.prepare("SELECT status, COUNT(*) AS n FROM route_reports GROUP BY status").all()).results;
+  return json(req, { reports: rows, counts });
+}
+async function modRouteReport(req, env, id) {
+  const b = (await readJSON(req)) || {}, a = b.action;
+  const r = await env.DB.prepare('SELECT * FROM route_reports WHERE id = ?').bind(id).first();
+  if (!r) return fail(req, 'Wala na ang report.', 404);
+  if (!['done', 'new', 'delete', 'ban'].includes(a)) return fail(req, 'Hindi kilalang action.');
+  const now = Date.now(), note = b.note == null ? r.note : str(b.note, 300);
+  if (a === 'done' || a === 'new') await env.DB.prepare('UPDATE route_reports SET status = ?, note = ?, updated = ? WHERE id = ?').bind(a, note, now, id).run();
+  else {
+    /* deleted reports lose their text and contact at once */
+    await env.DB.prepare("UPDATE route_reports SET status = 'deleted', msg = '', trip = NULL, contact = NULL, updated = ? WHERE id = ?").bind(now, id).run();
+    if (a === 'ban' && r.dev) {
+      await env.DB.prepare('INSERT OR REPLACE INTO bans (dev, why, created) VALUES (?, ?, ?)').bind(r.dev, 'route report ' + id, now).run();
+      await env.DB.prepare("UPDATE route_reports SET status = 'deleted', msg = '', trip = NULL, contact = NULL, updated = ? WHERE dev = ? AND status = 'new'").bind(now, r.dev).run();
+    }
+  }
+  return json(req, { ok: true });
+}
+
+/* ---------------- Commute Mo: saved places and recent trips, synced by Google sign-in ----------------
+   Without signing in, saved places and recent trips stay on the phone (localStorage) and never reach this server.
+   Signing in is optional: the page gets a Google ID token (Google Identity Services), sends it once to /api/auth/google,
+   and gets back a random session key of ours (kept 180 days). Only a scrambled form of the Google account id is stored,
+   plus the saved list itself. No email, name or picture is kept here; the page shows those from the token it got.
+   The list is one JSON object, merged item by item (newer change wins, deletions are kept as markers for 90 days),
+   so two phones can change it at the same time and nothing is lost. */
+const SYNC_SESSION = 180 * DAY, SYNC_TOMB = 90 * DAY, SYNC_PLACES = 60, SYNC_RECENT = 30, SYNC_BYTES = 60000;
+const GOOGLE_ISS = ['accounts.google.com', 'https://accounts.google.com'];
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+let googleKeys = null, googleKeysAt = 0;
+
+async function googleJwks(env) {
+  if (env.GOOGLE_TEST_JWKS) return JSON.parse(env.GOOGLE_TEST_JWKS).keys;   /* local tests only, never set on the live Worker */
+  if (googleKeys && Date.now() - googleKeysAt < 6 * H) return googleKeys;
+  const r = await fetch('https://www.googleapis.com/oauth2/v3/certs', { cf: { cacheTtl: 3600 } });
+  if (!r.ok) throw new Error('google certs ' + r.status);
+  googleKeys = (await r.json()).keys; googleKeysAt = Date.now();
+  return googleKeys;
+}
+/* Checks a Google ID token: RS256 signature with Google's published keys, issuer, audience (our client id) and expiry. */
+async function googleVerify(env, token) {
+  const ids = String(env.GOOGLE_CLIENT_ID || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!ids.length || typeof token !== 'string' || token.length > 4096) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  let head, body;
+  try { head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); body = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); } catch (e) { return null; }
+  if (head.alg !== 'RS256') return null;
+  const jwk = (await googleJwks(env)).find(k => k.kid === head.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  const now = Date.now() / 1000;
+  if (!ok || !GOOGLE_ISS.includes(body.iss) || !ids.includes(body.aud) || !(body.exp > now - 60) || !body.sub) return null;
+  return body;
+}
+
+function syncItems(list, max, kind) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list.slice(0, max * 4) : []) {
+    if (!x || typeof x !== 'object') continue;
+    const id = str(x.id, 80), u = Math.round(Number(x.u));
+    if (!id || !(u > 0 && u < Date.now() + DAY)) continue;
+    if (x.del) { out.push({ id, u, del: 1 }); continue; }
+    if (kind === 'place') {
+      const k = ['home', 'work'].includes(x.k) ? x.k : 'other', name = str(x.name, 60), q = str(x.q, 160);
+      if (!name || !q) continue;
+      out.push({ id, u, k, name, q });
+    } else {
+      const f = str(x.f, 160), t = str(x.t, 160), fn = str(x.fn, 60) || f, tn = str(x.tn, 60) || t;
+      if (!f || !t) continue;
+      out.push({ id, u, f, t, fn, tn });
+    }
+  }
+  return out;
+}
+/* Newer change wins per item; old deletion markers drop off; live items are capped, newest first. */
+function syncMerge(a, b, max) {
+  const m = new Map();
+  for (const x of [...a, ...b]) { const o = m.get(x.id); if (!o || x.u > o.u) m.set(x.id, x); }
+  const cut = Date.now() - SYNC_TOMB, all = [...m.values()].sort((x, y) => y.u - x.u);
+  const live = all.filter(x => !x.del).slice(0, max), dead = all.filter(x => x.del && x.u > cut);
+  return [...live, ...dead];
+}
+async function syncWho(req, env) {
+  const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (tok.length < 20 || tok.length > 100) return null;
+  const row = await env.DB.prepare('SELECT acct, seen FROM sessions WHERE key = ?').bind(await sha('sess:' + tok)).first();
+  if (!row || row.seen < Date.now() - SYNC_SESSION) return null;
+  if (row.seen < Date.now() - DAY) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE key = ?').bind(Date.now(), await sha('sess:' + tok)).run();
+  return row.acct;
+}
+async function syncLogin(req, env) {
+  const w = await who(req, env);
+  if (await rateHit(env.DB, w.ipd, 'login-ip', 100)) return fail(req, 'Too many sign-ins today. Try again tomorrow.', 429);
+  const b = await readJSON(req);
+  const g = await googleVerify(env, b && b.credential);
+  if (!g) return fail(req, 'Google sign-in could not be checked. Try again.', 401);
+  const acct = (await sha('google:' + salt(env) + ':' + g.sub)).slice(0, 32), tok = rand(24), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO saved (acct, data, updated) VALUES (?, ?, ?)').bind(acct, '{"places":[],"recent":[]}', now),
+    env.DB.prepare('INSERT INTO sessions (key, acct, created, seen) VALUES (?, ?, ?, ?)').bind(await sha('sess:' + tok), acct, now, now),
+  ]);
+  return json(req, { session: tok });
+}
+async function syncGet(env, acct) {
+  const row = await env.DB.prepare('SELECT data, updated FROM saved WHERE acct = ?').bind(acct).first();
+  const d = row ? JSON.parse(row.data) : { places: [], recent: [] };
+  return { places: d.places || [], recent: d.recent || [], updated: row ? row.updated : 0 };
+}
+async function syncPut(req, env, acct) {
+  const b = await readJSON(req);
+  if (!b || typeof b !== 'object') return fail(req, 'Bad list');
+  const cur = await syncGet(env, acct);
+  const places = syncMerge(cur.places, syncItems(b.places, SYNC_PLACES, 'place'), SYNC_PLACES);
+  const recent = syncMerge(cur.recent, syncItems(b.recent, SYNC_RECENT, 'trip'), SYNC_RECENT);
+  const data = JSON.stringify({ places, recent }), now = Date.now();
+  if (data.length > SYNC_BYTES) return fail(req, 'List too long', 413);
+  await env.DB.prepare('INSERT INTO saved (acct, data, updated) VALUES (?, ?, ?) ON CONFLICT (acct) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(acct, data, now).run();
+  return json(req, { places, recent, updated: now });
+}
+async function syncRoute(req, env, p, m) {
+  if (p === '/api/auth/config' && m === 'GET') return json(req, { google: String(env.GOOGLE_CLIENT_ID || '').split(',')[0].trim() });
+  if (p === '/api/auth/google' && m === 'POST') return syncLogin(req, env);
+  const acct = await syncWho(req, env);
+  if (!acct) return fail(req, 'Signed out', 401);
+  if (p === '/api/me/saved' && m === 'GET') return json(req, await syncGet(env, acct));
+  if (p === '/api/me/saved' && m === 'POST') return syncPut(req, env, acct);
+  if (p === '/api/auth/logout' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE key = ?').bind(await sha('sess:' + (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''))).run(); return json(req, { ok: true }); }
+  if (p === '/api/me/delete' && m === 'POST') {
+    await env.DB.batch([env.DB.prepare('DELETE FROM saved WHERE acct = ?').bind(acct), env.DB.prepare('DELETE FROM sessions WHERE acct = ?').bind(acct)]);
+    return json(req, { ok: true });
+  }
+  return fail(req, 'Not found', 404);
+}
+
 /* ---------------- router ---------------- */
 export default {
   async fetch(req, env, ctx) {
@@ -909,6 +1103,8 @@ export default {
       if (p === '/api/stations/suggest' && m === 'POST') return suggest(req, env);
       if (p === '/api/promos' && m === 'GET') return promos(req, env, ctx);
       if (p === '/api/trip' && m === 'POST') return tripMake(req, env, url);
+      if (p === '/api/route-report' && m === 'POST') return routeReport(req, env);
+      if (p.startsWith('/api/auth/') || p.startsWith('/api/me/')) return syncRoute(req, env, p, m);
       if ((r = /^\/t\/([a-f0-9]{10})(\.png)?$/.exec(p)) && m === 'GET') {
         if (r[2]) return tripImage(req, env, ctx, r[1]);
         const d = await tripGet(env, r[1]);
@@ -925,6 +1121,8 @@ export default {
         if ((r = /^\/api\/mod\/adjust\/(\d{4}-\d{2}-\d{2})$/.exec(p)) && m === 'POST') return modAdjust(req, env, r[1]);
         if ((r = /^\/api\/mod\/codes\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'POST') return modCode(req, env, r[1]);
         if (p === '/api/mod/promos' && m === 'GET') return modPromos(req, env);
+        if (p === '/api/mod/route-reports' && m === 'GET') return modRouteReports(req, env, url);
+        if ((r = /^\/api\/mod\/route-report\/(\d+)$/.exec(p)) && m === 'POST') return modRouteReport(req, env, Number(r[1]));
         if (p === '/api/mod/promos' && m === 'POST') return modPromoSave(req, env);
         if (p === '/api/mod/promos/import' && m === 'POST') return modPromoImport(req, env);
         if ((r = /^\/api\/mod\/promo\/([a-z0-9-]{3,60})$/.exec(p)) && m === 'POST') return modPromoAction(req, env, r[1]);

@@ -66,7 +66,12 @@
     [/^Masyadong malaki ang larawan\.$/, 'The photo is too big.'],
     [/^Ilagay ang pangalan at kalye ng station\.$/, "Enter the station's name and street."],
     [/^Wala na ang report\.$/, 'The report is no longer there.'],
-    [/^Wala ang station\.$/, 'The station is not there.']
+    [/^Wala ang station\.$/, 'The station is not there.'],
+    [/^Pumili kung ano ang mali\.$/, "Choose what's wrong."],
+    [/^Isulat kung ano ang mali o kulang \(kahit isang pangungusap\)\.$/, "Write what's wrong or missing (one sentence is enough)."],
+    [/^Masyadong maraming link sa report\.$/, 'Too many links in the report.'],
+    [/^Masyadong mabilis\. Subukan ulit\.$/, 'That was too fast. Try again.'],
+    [/^Hindi na makapag-report mula sa phone na ito\.$/, "Reports from this phone aren't accepted any more."]
   ];
   function serverMsg(m) {
     if (P.lang !== 'en' || !m) return m;
