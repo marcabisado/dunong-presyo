@@ -47,11 +47,14 @@
    <div class="row" style="margin-top:14px"><button class="btn sm line" type="button" id="pf-import">I-load ang promos mula sa site</button><span class="kv" id="pf-impres"></span></div>
    <div id="pf-list" style="margin-top:10px"></div>
   </div>
+  <h2 class="sh" id="rr-h">Commute Mo: mga report sa ruta</h2>
+  <div class="card" id="rr-mod"><p class="kv">Mga ulat ng sumasakay: maling o kulang na ruta, pamasahe, sakayan o tagal. Hindi ito nakikita ng iba. Pindutin ang "Tapos na" kapag naayos na ang ruta o hindi na kailangan. <span id="rr-sum"></span></p>
+   <label class="switch"><input type="checkbox" id="rr-all"><span>Ipakita pati ang tapos na</span></label><div id="rr-list"></div></div>
   <h2 class="sh">Listahan ng stations</h2><div class="card"><p>I-load ang listahan mula sa OpenStreetMap file ng site (data/stations/&lt;city&gt;.json). Ligtas ulitin: hindi nadodoble ang nasa listahan na.</p><div class="row"><select class="in" id="impcity"><option value="paranaque">Parañaque</option></select><button class="btn" id="imp" type="button">I-load ang stations</button></div><p class="ok" id="impres"></p></div>
  </div>
 </main>
 <script src="/assets/config.js?v=d657d15a7a"></script>
-<script src="/assets/presyo.js?v=6263878bc7"></script>
+<script src="/assets/presyo.js?v=62f969f133"></script>
 <script src="/assets/brands.js?v=d7ac43c5f3"></script>
 <script>
 (function () {
@@ -128,5 +131,6 @@
 })();
 </script>
 <script src="/assets/mod-promos.js?v=247e894464"></script>
+<script src="/assets/mod-routes.js?v=175a7a660b"></script>
 </body>
 </html>
