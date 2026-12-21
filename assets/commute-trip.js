@@ -39,7 +39,7 @@ const fmtM = (m) => m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m 
 const fmtMin = (m) => { m = Math.max(1, Math.round(m)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' ' + t('oras', 'hr') + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
 
 /* ---------------- a trip, copied into plain steps ---------------- */
-const RAIL = { l1: 1, l2: 1, m3: 1 };
+const RAIL = { l1: 1, l2: 1, m3: 1, ferry: 1 };
 /* when to warn ("Malapit na") and when to say "Bumaba na", in metres before the stop, by kind of ride */
 function alertAt(step) {
   if (RAIL[step.mode] || step.sm === 'cr') {
@@ -85,7 +85,7 @@ let T = null, watch = null, lock = null, audio = null, last = null, map = null, 
 const save = () => { try { if (T) localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) {} };
 const forget = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
 const L2 = (o) => o[P.lang === 'en' ? 'en' : 'tl'];
-const SPEED = { walk: 4.5, jeep: 14, tri: 18, bus: 18, cr: 24, uv: 22, p2p: 35, prov: 48, l1: 32, l2: 32, m3: 30 };
+const SPEED = { walk: 4.5, jeep: 14, tri: 18, bus: 18, cr: 24, uv: 22, p2p: 35, prov: 48, l1: 32, l2: 32, m3: 30, ferry: 14, jeepR: 25, busR: 28, uvR: 36 };
 
 function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
 let ui = null;

@@ -11,6 +11,9 @@ const LINES={
  L1:{name:'LRT-1',mode:'l1',f:1.03,st:[['Fernando Poe Jr. (Roosevelt)',14.6575,121.0211],['Balintawak',14.6574,121.0040],['Monumento',14.6543,120.9837],['5th Avenue',14.6444,120.9835],['R. Papa',14.6360,120.9822],['Abad Santos',14.6306,120.9815],['Blumentritt',14.6227,120.9829],['Tayuman',14.6167,120.9827],['Bambang',14.6112,120.9824],['Doroteo Jose',14.6054,120.9820],['Carriedo',14.5992,120.9813],['Central Terminal',14.5928,120.9817],['United Nations',14.5826,120.9846],['Pedro Gil',14.5765,120.9881],['Quirino',14.5703,120.9916],['Vito Cruz',14.5633,120.9948],['Gil Puyat',14.5543,120.9970],['Libertad',14.5477,120.9986],['EDSA',14.5386,121.0006],['Baclaran',14.5343,120.9983],['Redemptorist-Aseana',14.5297,120.9930],['MIA Road',14.5185,120.9930],['PITX',14.5097,120.9915],['Ninoy Aquino Avenue',14.4993,120.9941],['Dr. Santos',14.4855,120.9895]]},
  L2:{name:'LRT-2',mode:'l2',f:1.10,st:[['Recto',14.6034,120.9834],['Legarda',14.6009,120.9926],['Pureza',14.6017,121.0051],['V. Mapa',14.6040,121.0170],['J. Ruiz',14.6106,121.0262],['Gilmore',14.6135,121.0343],['Betty Go-Belmonte',14.6186,121.0428],['Araneta Center-Cubao',14.6228,121.0526],['Anonas',14.6280,121.0648],['Katipunan',14.6311,121.0727],['Santolan',14.6221,121.0859],['Marikina-Pasig',14.6206,121.1003],['Antipolo',14.6249,121.1213]]},
  M3:{name:'MRT-3',mode:'m3',f:1.08,st:[['North Avenue',14.6522,121.0323],['Quezon Avenue',14.6427,121.0387],['GMA-Kamuning',14.6353,121.0433],['Araneta Center-Cubao',14.6195,121.0511],['Santolan-Annapolis',14.6078,121.0565],['Ortigas',14.5878,121.0567],['Shaw Boulevard',14.5813,121.0536],['Boni',14.5738,121.0482],['Guadalupe',14.5667,121.0455],['Buendia',14.5544,121.0345],['Ayala',14.5492,121.0279],['Magallanes',14.5420,121.0195],['Taft Avenue',14.5376,121.0014]]},
+ // MMDA Pasig River Ferry, Escolta to Pinagbuhatan (stations from OpenStreetMap/Overture; Maybunga, on the Marikina River, left out).
+ // Free. Monday to Saturday, about hourly, 7 AM to 5:30 PM from Escolta (MMDA timetable as reported in 2025).
+ PRF:{name:'Pasig River Ferry',mode:'ferry',f:1.15,st:[['Escolta',14.59644,120.9775],['Lawton',14.59558,120.98146],['Quinta (Quiapo)',14.59664,120.98288],['PUP Sta. Mesa',14.5961,121.01083],['Santa Ana',14.58268,121.01202],['Lambingan',14.58736,121.0184],['Valenzuela (Makati)',14.57391,121.02572],['Hulo',14.56802,121.0337],['Guadalupe',14.56797,121.04791],['San Joaquin',14.5546,121.07385],['Kalawaan',14.55317,121.08212],['Pinagbuhatan',14.536,121.10219]]},
  CR:{name:'EDSA Carousel',mode:'bus',f:1.15,st:[['Monumento',14.6566,120.9845],['Bagong Barrio',14.6574,120.9963],['Balintawak',14.6578,121.0024],['Roosevelt',14.6575,121.0205],['North Avenue',14.6545,121.0305],['Quezon Avenue',14.6422,121.0386],['Nepa Q-Mart',14.6265,121.0479],['Main Avenue',14.6125,121.0548],['Santolan',14.6078,121.0567],['Ortigas',14.5878,121.0573],['Guadalupe',14.5671,121.0453],['Buendia',14.5544,121.0350],['One Ayala',14.5494,121.0283],['Tramo',14.5383,121.0070],['Taft Avenue',14.5374,120.9998],['Roxas Boulevard',14.5378,120.9935],['SM Mall of Asia',14.5357,120.9851],['DFA',14.5302,120.9880],['Ayala Malls Manila Bay',14.5199,120.9890],['PITX',14.5099,120.9925]]}
 };
 // Landmarks. Third flag: tricycles are the usual first or last ride there (our guess).
@@ -41,6 +44,7 @@ const FARE={
  uv:(km,o)=>{const f=Math.max(4,km)*2.60;return Math.round(o.disc?f*.8:f)},
  prov:(km,o)=>{const f=12.25+Math.max(0,Math.ceil(km-5))*2.45;return Math.round(o.disc?f*.8:f)},
  p2p:(km,o)=>{const f=13.5+Math.max(0,Math.ceil(km-5))*2.70;return Math.round(o.disc?f*.8:f)},
+ ferry:()=>0,  // the Pasig River Ferry is free
  walk:()=>0
 };
 
@@ -50,12 +54,15 @@ const FARE={
 const rad=Math.PI/180;
 const hav=(a,b)=>{const dl=(b.lat-a.lat)*rad,dn=(b.lng-a.lng)*rad,x=Math.sin(dl/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(x))};
 // Average door-to-door speeds in km/h by traffic level (our estimates, not official)
+// jeepR/busR/uvR: jeeps, city buses and UVs on routes that run mostly outside Metro Manila, on open provincial roads.
+// Checked against Google Maps (Dec 2026): provincial buses that Google times at 40-50 km/h, where our city jeep speed gave twice the time.
 const SPEED={
- light:{walk:4.5,jeep:20,tri:22,bus:24,cr:28,uv:30,p2p:45,prov:60,l1:32,l2:32,m3:30},
- mod:  {walk:4.5,jeep:14,tri:18,bus:18,cr:24,uv:22,p2p:35,prov:48,l1:32,l2:32,m3:30},
- heavy:{walk:4.5,jeep:8, tri:12,bus:10,cr:20,uv:12,p2p:18,prov:28,l1:30,l2:30,m3:26}};
-const WAIT={walk:0,jeep:6,tri:4,bus:8,cr:5,uv:8,p2p:15,prov:20,l1:5,l2:5,m3:6},XWAIT={light:-1,mod:0,heavy:5};
-const mins=(sm,km,tr='mod')=>sm==='walk'?km/4.5*60:km/SPEED[tr][sm]*60+WAIT[sm]+(sm==='tri'?0:XWAIT[tr]);
+ light:{walk:4.5,jeep:20,tri:22,bus:24,cr:28,uv:30,p2p:45,prov:60,l1:32,l2:32,m3:30,jeepR:32,busR:36,uvR:45,ferry:14},
+ mod:  {walk:4.5,jeep:14,tri:18,bus:18,cr:24,uv:22,p2p:35,prov:48,l1:32,l2:32,m3:30,jeepR:25,busR:28,uvR:36,ferry:14},
+ heavy:{walk:4.5,jeep:8, tri:12,bus:10,cr:20,uv:12,p2p:18,prov:28,l1:30,l2:30,m3:26,jeepR:15,busR:16,uvR:22,ferry:14}};
+// the ferry leaves about hourly, so the average wait is half an hour
+const WAIT={walk:0,jeep:6,tri:4,bus:8,cr:5,uv:8,p2p:15,prov:20,l1:5,l2:5,m3:6,jeepR:8,busR:10,uvR:10,ferry:30},XWAIT={light:-1,mod:0,heavy:5};
+const mins=(sm,km,tr='mod')=>sm==='walk'?km/4.5*60:km/SPEED[tr][sm]*60+WAIT[sm]+(sm==='tri'||sm==='ferry'?0:XWAIT[tr]);
 // ---------- Clock (Philippine time; minutes on a wall clock with no time zone, so the day of week and hour read directly) ----------
 const nowWall=()=>Math.floor((Date.now()+8*3600e3)/60000);
 const wallDate=m=>new Date(m*60000),hourOf=m=>{const d=wallDate(m);return d.getUTCHours()+d.getUTCMinutes()/60},weekend=m=>wallDate(m).getUTCDay()%6===0;
@@ -69,10 +76,13 @@ const lateNight=m=>{const h=hourOf(m);return h>=23||h<4};
 const HOURS={
  L1:{first:[4.5,5],f:[22.75,21.75],r:[22.5,21.5]},
  L2:{first:[5,5],f:[21.5,21.5],r:[21,21]},
- M3:{first:[4.5,4.5],rfirst:[5+5/60,5+5/60],f:[22.5,21.5],r:[23+9/60,22+9/60]}};
+ M3:{first:[4.5,4.5],rfirst:[5+5/60,5+5/60],f:[22.5,21.5],r:[23+9/60,22+9/60]},
+ // Pasig River Ferry: no Sunday trips; last boat 5:30 PM from Escolta, about 4 PM from Pinagbuhatan
+ PRF:{first:[7,7],f:[17.5,17.5],r:[16,16],noSun:1}};
 // Is this train running when you board at stop index b of route R at wall time m?
 function trainRuns(R,b,m){
  const H=HOURS[R.line];if(!H)return true;
+ if(H.noSun&&wallDate(m).getUTCDay()===0)return false;
  const fw=R.s[0]===LINES[R.line].ids[0],we=weekend(m)?1:0,ride=R.cum[b]/SPEED.mod[R.mode];
  let h=hourOf(m);if(h<3)h+=24;
  const first=(!fw&&H.rfirst?H.rfirst:H.first)[we]+ride,last=H[fw?'f':'r'][we]+ride;
@@ -92,6 +102,8 @@ const SRC_PEN={lugar:2,parasol:1,lgu:2};
 function addRoute(name,mode,ids,line,f,x={}){
  const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+hav(stops[ids[i-1]],stops[ids[i]])*f;
  const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
+ // a jeep, city bus or UV whose stops are mostly outside Metro Manila runs at provincial road speeds (smR)
+ if(!line&&(mode==='jeep'||mode==='bus'||mode==='uv'))routes[r].rural=ids.filter(i=>!inMM(stops[i])).length>=ids.length*0.75;
  ids.forEach((s,i)=>byStop[s].push([r,i]));
 }
 // A stop named after an expressway itself ("South Luzon Expressway, Taguig City"), not a street crossing it: nobody boards there
@@ -205,7 +217,7 @@ const W={
  cheap:l=>l.fare+l.min*.25+(l.mode==='walk'?0:4)+(l.pen||0)
 };
 const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge):FARE[R.mode](km,R.jt?{...o,jeep:R.jt}:o,n);
-const smR=R=>R.line==='CR'?'cr':R.mode;
+const smR=R=>R.line==='CR'?'cr':R.rural?R.mode+'R':R.mode;
 function leg(mode,km,o,extra){const l={mode,sm:mode,km,fare:FARE[mode](km,o),min:mins(mode,km,o.tr),...extra};return l}
 function rleg(R,km,o,n){return{mode:R.mode,sm:smR(R),km,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr),pen:R.pen}}
 function endLegs(p,o,isEnd,q){
@@ -217,6 +229,8 @@ function endLegs(p,o,isEnd,q){
  const noTri=o.avoid&&o.avoid.has('tri'),out=[];const w=near(p,noTri?1.5:1.0).filter(away);
  // the 40 nearest stops, plus any bus terminal within walking distance (dense areas like Cubao have more than 40 stops nearby)
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
+ // train and ferry stations up to 1.25 km away are walkable too (people walk to a station rather than take a short jeep)
+ near(p,1.25).filter(([s,d])=>d>(noTri?1.5:1.0)&&stops[s].line&&stops[s].line!=='CR').filter(away).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
  if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
  return out;
 }
@@ -236,9 +250,12 @@ function canStop(s,R){
 // A provincial bus is not taken for a short hop (it once had people ride an Olongapo bus 3 km within Dau)
 const MIN_PROV=8,LONG_WALK=2;
 const TRI_PEN=8,triN=j=>j.legs.filter(l=>l.mode==='tri').length;
+// A jeep or bus ride under 1.5 km counts 6 minutes extra when choosing: most people walk that far to a station rather than
+// wait for another ride (Google Maps walks it; checked Dec 2026). Trains and the ferry are not penalized.
+const SHORT_PEN=6,isShort=(R,km)=>!R.line&&R.mode!=='tri'&&km<1.5,shortN=j=>j.legs.filter(l=>l.route!=null&&isShort(routes[l.route],l.km)).length;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
- const wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
+ const sp=(R,km)=>isShort(R,km)?SHORT_PEN:0,wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R)+sp(R,km):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R)+sp(R,km);
  const cost=[],from=[];
  // No ride may leave you much farther from B than where you boarded it (rides out and back made 50 km trips of 10 km ones),
  // nor farther from B than A is, by more than the same slack (else one route ridden in two pieces gets around the first rule)
@@ -318,7 +335,7 @@ function needless(j,A,B){
  return false;
 }
 // Kinds of ride a person can choose to avoid
-const GRP={jeep:'jeep',tri:'tri',bus:'bus',p2p:'bus',prov:'bus',uv:'uv',l1:'rail',l2:'rail',m3:'rail'};
+const GRP={jeep:'jeep',tri:'tri',bus:'bus',p2p:'bus',prov:'bus',uv:'uv',l1:'rail',l2:'rail',m3:'rail',ferry:'ferry'};
 // Fastest trip first, then up to 5 other ways to go (different rides), each tagged if it is the cheapest or has the fewest rides.
 // Roundabout trips: never send someone away and then back past where they started (or past where they are going),
 // never take a short ride next to a longer tricycle ride or a long walk, and never use a tricycle or walk as long as going straight there.
@@ -337,7 +354,7 @@ function plan(A,B,o){
  // where the data has no jeep, a short provincial bus ride beats no answer (buses on the MacArthur Highway do drop people off)
  if(!cands.length&&!o.shortProv){o={...o,shortProv:1};cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum)}
  if(!cands.length)return[];
- const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN,eff=j=>j.min+triN(j)*TRI_PEN;
+ const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN,eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN;
  const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
  // look again while steering away from the rides already found, to surface real alternatives
  const ban=new Set();
@@ -540,7 +557,7 @@ async function refine(res,o,A0,B0){
 // the same tags as plan(), worked out again after the times change; the fastest goes first
 function retag(L){
  if(!L.length)return[];
- const eff=j=>j.min+triN(j)*TRI_PEN;
+ const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN;
  const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
  const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
@@ -549,7 +566,7 @@ function retag(L){
 
 // ---------- Render ----------
 const LBL=()=>({fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides'),walk:t('Kaunting lakad','Least walking')});
-const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricycle','var(--tri)'],bus:['Bus','var(--bus)'],p2p:['P2P','var(--p2p)'],prov:['Provincial bus','var(--prov)'],uv:['UV Express','var(--uv)'],l1:['LRT-1','var(--l1)'],l2:['LRT-2','var(--l2)'],m3:['MRT-3','var(--m3)']};
+const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricycle','var(--tri)'],bus:['Bus','var(--bus)'],p2p:['P2P','var(--p2p)'],prov:['Provincial bus','var(--prov)'],uv:['UV Express','var(--uv)'],l1:['LRT-1','var(--l1)'],l2:['LRT-2','var(--l2)'],m3:['MRT-3','var(--m3)'],ferry:['Ferry','var(--ferry)']};
 const fmtMin=m=>{m=Math.round(m/5)*5||5;return m<60?m+' min':Math.floor(m/60)+' '+t('oras','hr')+(m%60?' '+m%60+' min':'')};
 let RES=[],cur=0,A=null,B=null,O={tr:'mod'},CLOSED=new Set();
 // ---------- Depart at / arrive by ----------
@@ -566,11 +583,11 @@ function retime(j,start,o){
 // roads now. The points of a ride as [lat, lng]: its street path, else its stops.
 const legPts=l=>l.path||(l.route!=null&&routes[l.route]?routes[l.route].s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng]):null);
 function liveMin(l,m,est){const T=window.CommuteTraffic;
- if(!T||RAIL.test(l.sm)||l.sm==='cr'||Math.abs(m-nowWall())>60)return null; // trains and the busway don't sit in traffic
+ if(!T||RAIL.test(l.sm)||l.sm==='cr'||l.sm==='ferry'||Math.abs(m-nowWall())>60)return null; // trains, the busway and the ferry don't sit in traffic
  return T.minutes(legPts(l),mins(l.sm,l.km,'light'),mins(l.sm,l.km,'mod'),mins(l.sm,l.km,'heavy'),est)}
 // fetch the traffic on the shown trips' roads, then time them again
 function liveRefresh(o,tok){const T=window.CommuteTraffic;if(!T||o.fixed||!RES.length||Math.abs(o.at-nowWall())>60)return;
- T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)).map(legPts))).then(n=>{
+ T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)&&l.sm!=='cr'&&l.sm!=='ferry').map(legPts))).then(n=>{
   if(!n||tok!==REF||!RES.length)return;const keep=RES[cur]&&RES[cur].j;RES.forEach(r=>fitTime(r.j,o));
   if(!o.pref||o.pref==='fast')RES=retag(RES.map(r=>r.j));show(keep)}).catch(()=>{})}
 const shutLeg=l=>{const R=l.route!=null?routes[l.route]:null;return R&&R.line&&HOURS[R.line]&&!trainRuns(R,l.b,l.at)?R.line:null};
@@ -659,7 +676,8 @@ function legHTML(l){
   tag=alsoH+`<details class="cm-rd"><summary>${t('Detalye ng ruta','Route details')}</summary><p class="cm-rn">${t('Ruta','Route')}: <q>${esc(rname(R))}</q></p>${also.length?`<p class="cm-rn">${t('Iba pang sakay','Other rides')}: ${also.map(x=>esc((x.ref?x.ref+' ':'')+x.name)).join(', ')}</p>`:''}${tag}</details>`;}
  else{const R=routes[l.route];what=esc(R.name);detail=`<span class="cm-bo"><b>${t('Sakay:','Board:')}</b> ${esc(where(l.from))}</span><i class="cm-sep"> · </i><span class="cm-bo"><b>${t('Baba:','Get off:')}</b> ${esc(where(l.to))}</span><i class="cm-sep"> · </i><span class="cm-km">${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}</span>`;
   if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}
-  if(l.mode==='l1'||l.mode==='l2'||l.mode==='m3')tag=advLeg(l)+tag}
+  if(l.mode==='l1'||l.mode==='l2'||l.mode==='m3')tag=advLeg(l)+tag
+  if(l.mode==='ferry')tag='<div><span class="cm-tag">'+t('Libre. Lunes hanggang Sabado, mga bawat oras mula 7 AM hanggang hapon; walang biyahe tuwing Linggo. Minsang naaantala o kinakansela (MMDA Pasig River Ferry sa Facebook).','Free. Monday to Saturday, about hourly from 7 AM to late afternoon; no Sunday trips. Trips are sometimes delayed or cancelled (MMDA Pasig River Ferry on Facebook).')+'</span></div>'}
  return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span>${l.at!=null?`<span class="cm-at">${fmtClock(l.at)}</span>`:''}<h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}<small>${fmtMin(l.min)}</small>${est?`<em class="cm-est" title="${t('Tantiya: mas kaunti ang datos namin sa labas ng Metro Manila','Estimate: we have less data outside Metro Manila')}">${t('Tantiya','Estimate')}</em>`:''}</div></li>`;
 }
 function tripHTML(r,i){
@@ -732,7 +750,7 @@ async function share(kind,i,btn){
 // Train lines left out because they are closed at that hour, and a late-night warning
 function notes(){
  const out=[];
- if(CLOSED.size){const H=[...CLOSED].map(k=>LINES[k].name).join(', ');out.push(t(`Sarado na ang ${H} sa oras na iyan, kaya hindi ito isinama. Karaniwang tumatakbo ang tren mula mga 4:30 o 5 AM hanggang 9 o 11 PM.`,`${H} ${CLOSED.size>1?'are':'is'} closed at that hour, so it is left out. Trains usually run from about 4:30 or 5 AM to 9 to 11 PM.`))}
+ if(CLOSED.size){const H=[...CLOSED].map(k=>LINES[k].name).join(', ');const tr=[...CLOSED].some(k=>k!=='PRF'),fe=CLOSED.has('PRF');out.push(t(`Sarado na ang ${H} sa oras na iyan, kaya hindi ito isinama.`+(tr?' Karaniwang tumatakbo ang tren mula mga 4:30 o 5 AM hanggang 9 o 11 PM.':'')+(fe?' Lunes hanggang Sabado lang ang Pasig River Ferry, mula 7 AM hanggang mga 5:30 PM.':''),`${H} ${CLOSED.size>1?'are':'is'} closed at that hour, so it is left out.`+(tr?' Trains usually run from about 4:30 or 5 AM to 9 to 11 PM.':'')+(fe?' The Pasig River Ferry runs Monday to Saturday only, from 7 AM to about 5:30 PM.':'')))}
  if(RES.some(r=>r.j.legs.some(l=>l.late)))out.push(t('Mula 11 PM hanggang 4 AM, kaunti ang jeep at bus kaya mas matagal ang hintay. Dinoble namin ang oras ng paghihintay.','From 11 PM to 4 AM fewer jeeps and buses run, so waits are longer. We doubled the waiting time.'));
  // outside Metro Manila our route data is thinner: say so on any trip that leaves it
  if(RES.length&&A&&B&&(!inMM(A)||!inMM(B)))out.push(t('Mas kaunti ang datos namin sa labas ng Metro Manila. Baka may kulang na jeep o bus, o luma na ang ruta, at tantiya lang ang oras at pamasahe. Magtanong sa terminal o sa driver, at tingnan ang signboard.','We have less route data outside Metro Manila. Some jeeps or buses may be missing or out of date, and times and fares are estimates. Ask at the terminal or the driver, and check the signboard.')+` <button type="button" class="cm-linkbtn" data-cm-missing>${t('Alam mo ang tamang ruta? I-report mo','Know the right route? Report it')}</button>`);
@@ -788,7 +806,7 @@ $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointe
 // Street map from OpenStreetMap's tiles (credit on the map). Leaflet is in /assets/leaflet/.
 const pins={from:null,to:null};
 const pick=id=>{const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
-const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00'};
+const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00',ferry:'#0a6fa8'};
 const M=(()=>{
  const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},me(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
  if(!el||!window.L)return noop;

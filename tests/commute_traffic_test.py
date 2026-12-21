@@ -90,7 +90,7 @@ def on_traffic(route):
 
 
 RIDES = """() => { const C=CommuteMo, out=[];
- for(let i=0;C.at(i);i++)for(const l of C.at(i).j.legs)if(l.mode!=='walk'&&!/^(l1|l2|m3)$/.test(l.sm)&&l.sm!=='cr')out.push(l.path||C.routes[l.route].s.slice(l.b,l.i+1).map(s=>[C.stops[s].lat,C.stops[s].lng]));
+ for(let i=0;C.at(i);i++)for(const l of C.at(i).j.legs)if(l.mode!=='walk'&&!/^(l1|l2|m3)$/.test(l.sm)&&l.sm!=='cr'&&l.sm!=='ferry')out.push(l.path||C.routes[l.route].s.slice(l.b,l.i+1).map(s=>[C.stops[s].lat,C.stops[s].lng]));
  return out }"""
 # the first shown trip with a road ride
 TRIPJS = """() => { let i=0;while(CommuteMo.at(i+1)&&!CommuteMo.at(i).j.legs.some(l=>l.mode!=='walk'&&!/^(l1|l2|m3)$/.test(l.sm)&&l.sm!=='cr'))i++;const j=CommuteMo.at(i).j; return {min:j.min, live:j.live, legs:j.legs.map(l=>({m:l.mode,km:l.km,min:l.min,live:l.live,sm:l.sm})),

@@ -245,7 +245,7 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 @media (prefers-color-scheme:dark){.cm-loc-msg.warn{color:#f0b766}}
 .cm-me{display:block;box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 @media(max-width:600px){.cm .cm-ft{grid-template-columns:minmax(0,1fr)}.cm-ft>*{order:3}.cm-ft>label:first-child{order:1}.cm-ft>.cm-loc-row{order:2;margin-top:-4px}.cm-swap{justify-self:start}}
-.cm{--walk:#8a8f99;--jeep:#c0392b;--tri:#d26a00;--bus:#1d5aa6;--uv:#0f7f7f;--p2p:#5b4bb7;--prov:#8a5a14;--l1:#2a8a45;--l2:#7b3fa0;--m3:#b88a00}
+.cm{--walk:#8a8f99;--jeep:#c0392b;--tri:#d26a00;--bus:#1d5aa6;--uv:#0f7f7f;--p2p:#5b4bb7;--prov:#8a5a14;--l1:#2a8a45;--l2:#7b3fa0;--m3:#b88a00;--ferry:#0a6fa8}
 .cm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .cm-tabs button{flex:1 1 150px;text-align:left;line-height:1.25;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
 .cm-tabs button[aria-selected=true]{background:var(--acd);border-color:var(--acd);color:var(--bg)}
