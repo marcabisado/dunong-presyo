@@ -91,7 +91,7 @@
   var P = window.Py || { t: function (a) { return a; } }, t = function (tl, en) { return P.t(tl, en); };
   var main = document.querySelector('main.wrap'); if (!main) return;
   var tag = function (sel, k) { var e = document.querySelector(sel); var s = e && e.closest('section'); if (s) s.classList.add('cm-amk', k); return s; };
-  tag('#c-form', 'cm-amk-form'); var out = tag('#c-out', 'cm-amk-out'); tag('#c-status', 'cm-amk-st');
+  tag('#c-form', 'cm-amk-form'); var out = tag('#c-out', 'cm-amk-out'); tag('#c-status', 'cm-amk-st'); tag('#c-shr', 'cm-amk-shr');
   // links to what the hidden sections held
   var links = document.createElement('nav'); links.className = 'cm-amlinks';
   var en = /^\/en\//.test(location.pathname) ? '/en' : '';

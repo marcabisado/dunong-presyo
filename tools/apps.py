@@ -164,7 +164,7 @@ ol.ct-steps li b{margin-right:4px}ol.ct-steps li.done{opacity:.5}ol.ct-steps li.
 .ct-resume{margin:0 0 16px}
 '''
 CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero small,.cm-am .hero p,.cm-am main.wrap>:not(#c-app):not(.cm-amk):not(.cm-amlinks){display:none!important}
-.cm-am main.wrap{display:flex;flex-direction:column;padding-top:8px}.cm-am main.wrap>section.cm-amk{margin:0 0 12px}.cm-am #c-app{order:0}.cm-am .cm-amk-form{order:1}.cm-am .cm-amk-out{order:2}.cm-am .cm-amk-st{order:3}.cm-am .cm-amlinks{order:4}
+.cm-am main.wrap{display:flex;flex-direction:column;padding-top:8px}.cm-am main.wrap>section.cm-amk{margin:0 0 12px}.cm-am #c-app{order:0}.cm-am .cm-amk-form{order:1}.cm-am .cm-amk-out{order:2}.cm-am .cm-amk-st{order:3}.cm-am .cm-amlinks{order:5}
 .cm-am .hero{padding:10px 0 8px}.cm-am .hero-in{display:flex;align-items:center;gap:10px;flex-direction:row-reverse;justify-content:space-between}.cm-am .hero h1{font-size:24px;margin:0;display:flex;align-items:center;gap:8px}.cm-am .hero h1::before{content:"";width:30px;height:30px;border-radius:8px;background:url(/assets/commute-icon-192.png) center/cover}.cm-am .lsw{margin:0}
 .cm-am .cm-amk-form .sh{display:none}.cm-am #c-form{display:flex;flex-direction:column}.cm-am #c-form>.cm-mapbox{order:9;margin-top:6px}.cm-am #c-form>.row{margin:10px 0}.cm-am #c-go{width:100%}
 @media(max-width:700px){#c-form{display:flex;flex-direction:column}#c-form>.cm-mapbox{order:9;margin-top:6px}#c-form>.row{margin:10px 0}#c-go{width:100%}}
@@ -172,6 +172,13 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 .cm-amlinks{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:4px 0 28px;font-size:14.5px}.cm-amlinks a{color:var(--acd);font-weight:600}
 .cm-app{margin:0 0 14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
 .cm-app-inst{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card)}.cm-app-inst img{border-radius:10px;flex:none}.cm-app-inst div{flex:1;min-width:0}.cm-app-inst b{display:block}.cm-app-inst span{font-size:14px;color:var(--muted,inherit)}.cm-app-inst .btn{flex:none}
+.cm-shbtn{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 0}.cm-shbtn .btn{flex:0 1 auto}
+.cm-shalt{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.cm-shalt a{padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);color:var(--acd);font-weight:700;text-decoration:none}
+.cm-shmsg{margin:8px 0 0;font-weight:600;color:var(--green)}.cm-shmsg:empty{display:none}
+dialog.cm-qrd{max-width:420px;width:calc(100% - 24px);border:0;border-radius:18px;padding:18px 18px 20px;text-align:center;background:var(--card);color:var(--ink)}dialog.cm-qrd::backdrop{background:rgba(10,20,40,.6)}
+dialog.cm-qrd h3{margin:0 0 12px;font-size:20px}dialog.cm-qrd img{display:block;width:min(300px,78vw);height:auto;margin:0 auto;background:#fff;border:8px solid #ffc828;border-radius:14px}dialog.cm-qrd p{margin:10px 0 0}dialog.cm-qrd .cm-shbtn{justify-content:center}
+.cm-shtop{flex:none;width:40px;height:40px;border-radius:11px;border:1.5px solid var(--line);background:var(--card);font-size:19px;line-height:1;cursor:pointer;padding:0}.cm-am .hero h1{margin-right:auto;white-space:nowrap;font-size:clamp(18px,5.4vw,24px)!important}.cm-am .hero-in{gap:6px!important}@media(max-width:380px){.cm-am .cm-shtop{width:36px;height:36px;font-size:17px}.cm-am .hero h1::before{width:26px;height:26px}}
+.cm-am .cm-amk-shr{order:4}
 .cm-app-x{flex:none;border:0;background:none;font-size:24px;line-height:1;padding:4px 6px;cursor:pointer;color:inherit}
 .cm-svd .cm-saved{margin:0;border-radius:0 0 12px 12px}.cm-svd[hidden]{display:none}
 .cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
@@ -307,11 +314,27 @@ CM_RULES = [
     (('MRT-7, NSCR, Metro Manila Subway', 'MRT-7, NSCR, Metro Manila Subway'), ('Hindi pa bukas ngayong Disyembre 2026. Target buksan ang MRT-7 sa 2027; ang NSCR Valenzuela–Malolos ay inaasahan din sa 2027.', 'Not open yet as of December 2026. MRT-7 is set to open in 2027; NSCR Valenzuela–Malolos is also expected in 2027.'), ('Hindi kasama', 'Not included'), 0),
     (('PNR', 'PNR'), ('Suspendido ang biyahe sa Metro Manila mula 2024 dahil sa NSCR. Maikling biyahe lang sa probinsya (San Pablo–Lucena, Naga–Lupi Viejo), walang nailathalang pamasahe.', 'Metro Manila trains suspended since 2024 for NSCR construction. Only short provincial trips run (San Pablo–Lucena, Naga–Lupi Viejo), with no published fares.'), ('Hindi kasama', 'Not included'), 0),
 ]
+# "Share Commute Mo" card: share sheet, QR code and printable poster (assets/commute-share.js; pictures from tools/commute/share_art.py)
+CM_SHARE_HTML = '''<section class="card tool cm cm-shr" id="c-shr" aria-labelledby="h-cm-sh">
+ <h2 class="sh" id="h-cm-sh">''' + T('Ibahagi ang Commute Mo', 'Share Commute Mo') + '''</h2>
+ <p>''' + T('Libre ang Commute Mo. Ipasa sa pamilya at barkada para alam din nila ang ruta at pamasahe, o ipa-scan ang QR code sa phone nila.', 'Commute Mo is free. Send it to family and friends so they know the route and fare too, or let them scan the QR code with their phone.') + '''</p>
+ <div class="cm-shbtn"><button type="button" class="btn" data-cs="share">''' + T('📤 Ibahagi ang app', '📤 Share the app') + '''</button><button type="button" class="btn line" data-cs="qr">''' + T('QR code at poster', 'QR code and poster') + '''</button><button type="button" class="btn line" data-cs="copy">''' + T('Kopyahin ang link', 'Copy link') + '''</button></div>
+ <div class="cm-shalt" id="c-shalt" hidden></div>
+ <p class="cm-shmsg" id="c-shmsg" role="status" aria-live="polite"></p>
+ <dialog class="cm-qrd" id="c-qr" aria-labelledby="h-cm-qr">
+  <h3 id="h-cm-qr">''' + T('I-scan para buksan ang Commute Mo', 'Scan to open Commute Mo') + '''</h3>
+  <img src="/assets/commute-qr.svg" alt="QR code: presyo.dunong.org/commute" width="328" height="328">
+  <p><b>presyo.dunong.org/commute</b></p>
+  <p class="tiny">''' + T('Ipakita ito sa kaibigan: buksan lang nila ang camera ng phone at itutok sa code. Para sa terminal, tindahan o paaralan, i-download at i-print ang poster (A4).', 'Show this to a friend: they just open their phone camera and point it at the code. For a terminal, store or school, download and print the poster (A4).', 'span') + '''</p>
+  <div class="cm-shbtn"><a class="btn gold" href="/assets/commute-poster.png" download="commute-mo-poster.png">''' + T('I-download ang poster', 'Download the poster') + '''</a><button type="button" class="btn line" data-cs="close">''' + T('Isara', 'Close') + '''</button></div>
+ </dialog>
+</section>
+'''
 CM_RULES_HTML = ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (T(esc(a[0]), esc(a[1]), 'b'), T(esc(b[0]), esc(b[1])), T(esc(c[0]), esc(c[1]), 'span', 'class="cm-tag%s"' % (' ok' if ok else ''))) for a, b, c, ok in CM_RULES)
 
 APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS + CM_TRIP_CSS, category='TravelApplication', og='/assets/commute-og.png',
- head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-basemap.js', '/assets/commute-trip.js', '/assets/commute-pwa.js', '/assets/commute-traffic.js'],
+ head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-basemap.js', '/assets/commute-trip.js', '/assets/commute-pwa.js', '/assets/commute-traffic.js', '/assets/commute-share.js'],
  # its own home screen icon, and the manifest that makes it installable (offline: commute/sw.js, registered by commute-pwa.js)
  icons=('<link rel="icon" href="/assets/commute-icon-48.png" type="image/png" sizes="48x48"><link rel="icon" href="/assets/commute-icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/commute-icon-180.png">'
         '<link rel="manifest" href="/commute/manifest.webmanifest"><meta name="theme-color" content="#101f40">'
@@ -371,6 +394,7 @@ APPS.append(dict(
  <div id="c-status" class="cm-status"><p class="tiny">''' + T('Tinitingnan ang abiso ng LRT-1, LRT-2 at MRT-3…', 'Checking LRT-1, LRT-2 and MRT-3 notices…', 'span') + '''</p></div>
 </section>
 
+''' + CM_SHARE_HTML + '''
 <section class="card tool cm" aria-labelledby="h-cm-f">
  <h2 class="sh" id="h-cm-f">''' + T('Pamasaheng ginamit', 'Fares used') + '''</h2>
  <div class="cm-scroll"><table class="kv cm-rules"><thead><tr><th>''' + T('Sakay', 'Ride') + '''</th><th>''' + T('Pamasahe', 'Fare rule') + '''</th><th>''' + T('Status', 'Status') + '''</th></tr></thead><tbody id="c-rules">''' + CM_RULES_HTML + '''</tbody></table></div>
