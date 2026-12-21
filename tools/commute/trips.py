@@ -37,9 +37,10 @@ TRIPS = [
  ('san-fernando-to-angeles', 'San Fernando City, Pampanga', 'Angeles City, Pampanga'),
 ]
 
-JS = r'''([a, b]) => {
+JS = r'''async ([a, b]) => {
  const C = window.CommuteMo, A = C.find(a), B = C.find(b);
  if (!A || !B) return {error: 'not found: ' + (!A ? a : b)};
+ await C.loadPacks(A[1], B[1]);
  const o = {disc: false, tr: 'mod'};
  const res = C.plan(A[1], B[1], o);
  const nm = i => i === -1 ? A[1].name : i === -2 ? B[1].name : C.stops[i].line ? C.stops[i].name + (C.stops[i].line === 'CR' ? ' Carousel stop' : ' station') : (C.stops[i].name || C.nearTown(C.stops[i]).replace(/^a stop near /, 'near ').replace(/^isang hintuan malapit sa /, 'near '));
@@ -73,7 +74,7 @@ async def main(base, out):
         pg = await b.new_page()
         await pg.route('https://**', lambda r: r.abort())
         await pg.goto(base + '/commute/')
-        await pg.wait_for_function("window.CommuteMo && window.CommuteMo.stops.length > 1000", timeout=90000)
+        await pg.wait_for_function("window.CommuteMo && window.CommuteMo.stops.length > 1000 && window.CommuteMo.PACKS.length > 0", timeout=90000)
         data = {'checked': '2026-12-20', 'trips': [], 'fares': await pg.evaluate(FARES)}
         for slug, a, c in TRIPS:
             r = await pg.evaluate(JS, [a, c])

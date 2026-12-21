@@ -224,8 +224,8 @@ APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS, category='TravelApplication', og='/assets/commute-og.png',
  head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js'],
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
- desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, pamasahe, at oras ng biyahe ayon sa trapiko.',
-       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite and Laguna, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
+ desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite, Laguna at mga lungsod sa buong bansa, pamasahe, at oras ng biyahe ayon sa trapiko.',
+       'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite, Laguna and cities around the country, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
  h1=('Commute Mo', 'Commute Mo'),
  lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
        'Where are you coming from, and where are you going? See the fastest and cheapest way to commute, the total fare, and how long the trip takes depending on traffic.'),
@@ -267,6 +267,7 @@ APPS.append(dict(
  '<b>Ano ang kaya at hindi kaya ng Commute Mo</b><ul class="cm-notes">'
  '<li>Sakop ang Metro Manila at ang Bulacan, Pampanga, Cavite at Laguna. Unang ginagamit ang kasalukuyang ruta mula sa OpenStreetMap (na-download Disyembre 20, 2026): 419 jeep, 156 city bus (kasama ang libreng Q City Bus at Pasig Bus), 25 UV Express, 58 P2P, 254 provincial bus at ilang ruta ng tricycle. Hindi pa kumpleto ang OpenStreetMap, lalo na sa probinsya.</li>'
  '<li>Kung wala pa sa OpenStreetMap, ginagamit ang 1,522 ruta ng jeep mula sa 2015 route list ng gobyerno (DOTC/LTFRB GTFS). May marka ang mga ito, at baka nagbago na. Tingnan palagi ang signboard.</li>'
+ '<li>Sa ibang bahagi ng bansa: mga jeep sa Baguio, Bacolod, Iloilo at Puerto Princesa na sinundan ng GPS ng SafeTravelPH (2026); mga ruta mula sa route plan ng Cebu, Cagayan de Oro, Davao, Naga at Tacloban (Lugar.ph); at mga ruta sa Batangas, Quezon, Bataan at Bicol mula sa OpenStreetMap. Puwedeng hanapin ang mahigit 1,300 bayan at lungsod sa buong bansa, pero kulang pa ang ruta sa maraming probinsya.</li>'
  '<li>Ang P2P ay sumasakay lang sa terminal at itinakdang hintuan. Ang provincial bus ay sa terminal lang sa Metro Manila, pero puwedeng pumara sa daan sa probinsya. Puwedeng hanapin ang terminal, bayan, lungsod, barangay, mall, ospital, paaralan o simbahan sa pangalan.</li>'
  '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi.</li>'
  '<li>Tren: LRT-1 (hanggang Dr. Santos), LRT-2 (hanggang Antipolo) at MRT-3, ang mga linyang tumatakbo sa Metro Manila ngayong Disyembre 2026. Hindi pa bukas ang MRT-7, NSCR at Metro Manila Subway, at suspendido ang PNR sa Metro Manila.</li>'
@@ -275,12 +276,13 @@ APPS.append(dict(
  '<b>What Commute Mo can and can\'t do</b><ul class="cm-notes">'
  '<li>Covers Metro Manila plus Bulacan, Pampanga, Cavite and Laguna. Current routes from OpenStreetMap (downloaded December 20, 2026) come first: 419 jeepney, 156 city bus (including the free Q City Bus and Pasig Bus), 25 UV Express, 58 P2P and 254 provincial bus routes, plus a few tricycle routes. OpenStreetMap doesn\'t have every route yet, especially in the provinces.</li>'
  '<li>Where OpenStreetMap has no route yet, the app falls back on 1,522 jeepney routes from the government\'s 2015 route list (DOTC/LTFRB GTFS). Those are marked, and some may have changed. Always check the signboard.</li>'
+ '<li>Elsewhere in the country: jeepney routes in Baguio, Bacolod, Iloilo and Puerto Princesa traced by GPS by SafeTravelPH (2026); routes from the route plans of Cebu, Cagayan de Oro, Davao, Naga and Tacloban (Lugar.ph); and routes in Batangas, Quezon, Bataan and Bicol from OpenStreetMap. You can search more than 1,300 towns and cities nationwide, but many provinces still have few or no routes.</li>'
  '<li>P2P buses only pick up at terminals and set stops. Provincial buses board only at terminals in Metro Manila, but can be flagged down on the road in the provinces. You can search for a terminal, town, city, barangay, mall, hospital, school or church by name.</li>'
  '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night.</li>'
  '<li>Trains: LRT-1 (to Dr. Santos), LRT-2 (to Antipolo) and MRT-3, the lines running in Metro Manila as of December 2026. MRT-7, NSCR and the Metro Manila Subway aren\'t open yet, and PNR\'s Metro Manila trains are suspended.</li>'
  '<li>Tricycles appear for the first or last stretch when no stop is within walking distance (up to 5 km in provincial towns). Their fare is a guess, and they are drawn as straight lines on the map.</li>'
  '<li>This is not a DOTr or LTFRB app. The fare posted in the vehicle always prevails.</li></ul>', 'div') + '''</div></div>
-<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) at DOTC (2015 GTFS, ayon sa Sakay.ph). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) and DOTC (2015 GTFS, as kept by Sakay.ph). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
+<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, ayon sa Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) at GeoNames (CC BY 4.0). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, as kept by Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) and GeoNames (CC BY 4.0). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
 ''',
  sources=[
   ('SunStar, LTFRB sets new PUV rates effective Sept 28, 2026', 'https://www.sunstar.com.ph/manila/ltfrb-sets-new-puv-rates-effective-sept-28'),
@@ -290,6 +292,9 @@ APPS.append(dict(
   ('Philstar, DOTr approves LRT-1 fare increase (Feb 2025)', 'https://www.philstar.com/nation/2025/02/19/2422547/dotr-approves-lrt-1-fare-increase'),
   ('OpenStreetMap, routes in the Philippines (ODbL)', 'https://www.openstreetmap.org/copyright'),
   ('Sakay.ph, DOTC 2015 GTFS', 'https://github.com/sakayph/gtfs'),
+  ('SafeTravelPH, PARASOL GTFS for selected cities (MIT)', 'https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities'),
+  ('Lugar.ph routes, jeepney route plans by city (ODbL)', 'https://github.com/lugarph/lugar-ph-routes'),
+  ('ph-geo, city and town points from GeoNames (CC BY 4.0)', 'https://github.com/kon2raya24/ph-geo'),
  ],
  script='/assets/commute.js'))
 
