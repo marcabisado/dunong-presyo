@@ -59,6 +59,9 @@ function draw(){
  <p class="cm-sv-sync">${sync&&sync.session?`${t('Naka-sync sa Google account','Synced to Google account')} <b>${esc(sync.email||sync.name||'')}</b>. <button type="button" class="cm-sv-link" data-out>${t('Mag-sign out','Sign out')}</button> · <button type="button" class="cm-sv-link" data-del>${t('Burahin ang naka-sync','Delete synced data')}</button>`
   :`${t('Nasa phone na ito lang naka-save.','Saved on this phone only.')}${clientId?` <button type="button" class="cm-sv-link" data-in>${t('Mag-sign in sa Google para magamit sa ibang phone o computer','Sign in with Google to use them on your other phones or computers')}</button>`:''}`}</p>`;
  drawTarget();
+ // the box sits folded in one line that counts what is inside
+ const sum=document.getElementById('c-svsum');
+ if(sum)sum.textContent=`${t('Naka-save','Saved')} (${pl.length}) · ${t('Kamakailan','Recent')} (${rc.length})`;
 }
 box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.tg){target=d.tg;drawTarget();return}
@@ -149,6 +152,6 @@ async function signOut(wipe){
 
 document.addEventListener('presyo:lang',draw);
 window.addEventListener('storage',e=>{if(e.key===KEY){S=store.get(KEY)||S;draw()}if(e.key===SKEY){sync=store.get(SKEY);draw()}});
-box.hidden=false;draw();
+box.hidden=false;{const d=document.getElementById('c-svd');if(d)d.hidden=false}draw();
 config().then(()=>{draw();if(sync&&sync.session)push(true)});
 })();

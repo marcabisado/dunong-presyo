@@ -173,6 +173,7 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 .cm-app{margin:0 0 14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
 .cm-app-inst{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card)}.cm-app-inst img{border-radius:10px;flex:none}.cm-app-inst div{flex:1;min-width:0}.cm-app-inst b{display:block}.cm-app-inst span{font-size:14px;color:var(--muted,inherit)}.cm-app-inst .btn{flex:none}
 .cm-app-x{flex:none;border:0;background:none;font-size:24px;line-height:1;padding:4px 6px;cursor:pointer;color:inherit}
+.cm-svd .cm-saved{margin:0;border-radius:0 0 12px 12px}.cm-svd[hidden]{display:none}
 .cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
 .cm-sv-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:2px 0 6px}.cm-sv-h{font-weight:700;font-size:15px}
 .cm-sv-tg{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);font-weight:600}
@@ -332,7 +333,9 @@ APPS.append(dict(
    <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
    <div class="cm-loc-row"><button type="button" class="cm-loc" id="c-loc"><span class="cm-loc-i" aria-hidden="true"></span>''' + T('Simulan sa lokasyon ko', 'Start from my location') + '''</button><span class="cm-loc-msg" id="c-locmsg" role="status" aria-live="polite"></span></div>
   </div>
+  <details class="cm-optd cm-svd" id="c-svd" hidden><summary id="c-svsum">''' + T('Naka-save · Kamakailan', 'Saved · Recent') + '''</summary>
   <div id="c-saved" class="cm-saved" hidden></div>
+  </details>
   <details class="cm-optd"><summary id="c-optsum">''' + T('Mga opsyon (pasahero, oras, iwasan)', 'Options (passenger, time, avoid)') + '''</summary>
   <div class="cm-opts">
    <label class="f"><span>''' + T('Pasahero', 'Passenger') + '''</span><select class="in" id="c-pax"><option value="reg" data-en="Regular">Regular</option><option value="disc" data-en="Student, senior or PWD">Estudyante, senior o PWD</option></select></label>
