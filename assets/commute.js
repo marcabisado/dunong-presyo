@@ -302,6 +302,17 @@ function plan(A,B,o){
  }
  const pref=o.pref||'fast',walkKm=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0);
  if(pref==='walk')cands.push(...raptor(A,B,o,'walk').map(sum));
+ // Drop roundabout trips: never send someone away and then back past where they started (or past where they are going),
+ // and never use a tricycle or walk longer than the whole trip would be straight.
+ {const P=i=>i===-1?A:i===-2?B:stops[i],dAB=hav(A,B);
+  const bad=j=>{const rides=j.legs.filter(l=>l.mode!=='walk'&&l.mode!=='tri');if(!rides.length)return false;
+   const d0=hav(A,P(rides[0].from)),dE=hav(B,P(rides.at(-1).to));
+   for(const l of rides){if(l!==rides[0]&&hav(A,P(l.from))<d0-0.3)return true;if(hav(A,P(l.to))<d0-0.3)return true;
+    if(l!==rides.at(-1)&&hav(B,P(l.to))<dE-0.3)return true;if(l!==rides[0]&&hav(B,P(l.from))<dE-0.3)return true}
+   // a short ride next to a longer tricycle ride: the tricycle could have gone straight there
+   if(j.legs.some((l,i)=>l.mode!=='walk'&&l.mode!=='tri'&&l.km<2&&[j.legs[i-1],j.legs[i+1]].some(x=>x&&x.mode==='tri'&&x.km>l.km)))return true;
+   return j.legs.some(l=>(l.mode==='tri'||l.mode==='walk')&&l.km>=dAB*1.3)};
+  const ok=cands.filter(j=>!bad(j));if(ok.length)cands=ok}
  const by=new Map();for(const c of cands){const e=by.get(c.sig);if(!e||score(c)<score(e))by.set(c.sig,c)}
  const fast=cands.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
  const cheap=list.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
@@ -720,7 +731,9 @@ const M=(()=>{
  const btns=[...document.querySelectorAll('[data-cm-pin]')];
  const mode=k=>{next=k;btns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmPin===k)))};
  btns.forEach(b=>b.addEventListener('click',()=>mode(b.dataset.cmPin)));
- const nearName=ll=>{if(!stops.length)return'';const p={lat:ll.lat,lng:ll.lng};const n=near(p,1.5).find(([s])=>stops[s].name);return n?stops[n[0]].name:''};
+ // name a dropped pin after the closest landmark (within 400 m), else a named stop within 1.5 km; nearer than that a far stop's name misleads
+ const nearName=ll=>{const p={lat:ll.lat,lng:ll.lng};let best=null,bd=0.4;for(const o of places){const q=o[1];if(q.lat==null||/^📍/.test(o[0]))continue;const d=hav(p,q);if(d<bd){bd=d;best=o[0]}}
+  if(best)return best.split(', ')[0];if(!stops.length)return'';const n=near(p,1.5).find(([s])=>stops[s].name);return n?stops[n[0]].name:''};
  let meC=null,meD=null;
  const me=(lat,lng,acc,fit)=>{if(meC){meC.remove();meD.remove();meC=meD=null}if(lat==null)return;
   meC=L.circle([lat,lng],{radius:acc,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(map);
