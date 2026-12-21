@@ -271,5 +271,12 @@ check('backup runs', s == 200 and j.get('ok') and j['counts']['reports'] > 0, j)
 s, j = call('/api/backup', key=BACKUP)
 check('backup files listed', s == 200 and len(j.get('files', [])) >= 6, j)
 
+# Commute Mo train advisories: read from the LRTA, LRMC and DOTr MRT-3 pages (live; a page that is down shows "unknown")
+s, j = call('/api/advisories')
+L = j.get('lines', {}) if s == 200 else {}
+check('advisories list every line', s == 200 and all(k in L for k in ('l1', 'l2', 'm3', 'pnr', 'cr')), j)
+check('advisories have a known status', all(L[k]['status'] in ('ok', 'notice', 'alert', 'unknown', 'off') for k in L), L)
+print('     advisories: ' + ', '.join('%s %s%s' % (L[k]['name'], L[k]['status'], ' (stale)' if L[k].get('stale') else '') for k in L))
+
 print('\n%d failed' % len(fails) if fails else '\nall passed')
 sys.exit(1 if fails else 0)

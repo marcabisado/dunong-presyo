@@ -239,6 +239,15 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
 .cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
 .cm-tag.ok{border-color:var(--green);color:var(--green)}
+.cm-tag.bad{border-color:var(--red);color:var(--red)}a.cm-tag{text-decoration:none}a.cm-tag:hover{text-decoration:underline}
+.cm-badge.warn{background:var(--redbg);color:var(--red)}
+.cm-status{display:grid;gap:6px}.cm-status>.tiny{margin:6px 0 0}
+.cm-adv{border:1.5px solid var(--line);border-radius:12px;padding:0 12px}.cm-adv>summary{cursor:pointer;padding:9px 0;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-right:18px;position:relative}.cm-adv .cm-mode{white-space:nowrap;flex:none}
+.cm-adv>summary::-webkit-details-marker{display:none}.cm-adv>summary::after{content:"▾";position:absolute;right:0;top:9px;color:var(--soft)}.cm-adv[open]>summary::after{transform:rotate(180deg)}
+.cm-adv-st{font-size:15px;white-space:nowrap}.cm-adv-n{color:var(--soft);font-size:14px;margin-left:6px}.cm-adv-st::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--green)}
+.cm-adv.notice .cm-adv-st::before{background:var(--acd)}.cm-adv.alert{border-color:var(--red)}.cm-adv.alert .cm-adv-st{color:var(--red)}.cm-adv.alert .cm-adv-st::before{background:var(--red)}
+.cm-adv.unknown .cm-adv-st::before,.cm-adv.off .cm-adv-st::before{background:var(--soft)}.cm-adv.unknown .cm-adv-st,.cm-adv.off .cm-adv-st{color:var(--soft)}
+.cm-adv p{margin:0 0 8px;font-size:15px}.cm-adv-ops{font-weight:600}.cm-adv-list{margin:0 0 8px;padding-left:1.1em;font-size:15px}.cm-adv-list li{margin:4px 0}.cm-adv-list small,.cm-adv-list span{color:var(--soft)}.cm-adv-list li.alert>a{color:var(--red);font-weight:700}
 .cm-end{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding-top:4px;font-weight:700}
 .cm-end i{width:19px;height:19px;border-radius:4px;background:var(--ink);margin:3px auto 0}
 .cm-empty{padding:22px;border:2px dashed var(--line);border-radius:12px}
@@ -295,6 +304,11 @@ APPS.append(dict(
  </form>
 </section>
 
+<section class="card tool cm" aria-labelledby="h-cm-s">
+ <h2 class="sh" id="h-cm-s">''' + T('Lagay ng tren ngayon', 'Train status now') + '''</h2>
+ <div id="c-status" class="cm-status"><p class="tiny">''' + T('Tinitingnan ang abiso ng LRT-1, LRT-2 at MRT-3…', 'Checking LRT-1, LRT-2 and MRT-3 notices…', 'span') + '''</p></div>
+</section>
+
 <section class="card tool cm" aria-labelledby="h-cm-r" aria-live="polite">
  <h2 class="sh" id="h-cm-r">''' + T('Mga ruta at pamasahe', 'Routes and fares') + '''</h2>
  <div id="c-out"><div class="cm-empty" id="c-loading">''' + T('Nilo-load ang mga ruta ng jeep at bus…', 'Loading jeepney and bus routes…') + '''</div></div>
@@ -312,6 +326,7 @@ APPS.append(dict(
  '<li>Kung wala pa sa OpenStreetMap, ginagamit ang 1,522 ruta ng jeep mula sa 2015 route list ng gobyerno (DOTC/LTFRB GTFS). May marka ang mga ito, at baka nagbago na. Tingnan palagi ang signboard.</li>'
  '<li>Sa ibang bahagi ng bansa: mga jeep sa Baguio, Bacolod, Iloilo at Puerto Princesa na sinundan ng GPS ng SafeTravelPH (2026); mga ruta mula sa route plan ng Cebu, Cagayan de Oro, Davao, Naga at Tacloban (Lugar.ph); at mga ruta sa Batangas, Quezon, Bataan at Bicol mula sa OpenStreetMap. Puwedeng hanapin ang mahigit 1,300 bayan at lungsod sa buong bansa, pero kulang pa ang ruta sa maraming probinsya.</li>'
  '<li>Ang P2P ay sumasakay lang sa terminal at itinakdang hintuan. Ang provincial bus ay sa terminal lang sa Metro Manila, pero puwedeng pumara sa daan sa probinsya. Puwedeng hanapin ang terminal, bayan, lungsod, barangay, mall, ospital, paaralan o simbahan sa pangalan.</li>'
+ '<li>Habang nagta-type ka, hinahanap din ang mga 300,000 pang lugar: tindahan at convenience store, kainan, gusali, kalye, bangko, klinika at iba pa (mula sa Overture Maps at OpenStreetMap, Disyembre 2026). Iyong mga titik lang na tina-type mo ang dina-download. Puwedeng idagdag ang lungsod o kalye, gaya ng "Ministop Aurora".</li>'
  '<li>Ang oras ng biyahe sa light, moderate at heavy traffic ay mula sa average na bilis na tantiya namin, hindi live traffic. Sa Auto, heavy tuwing rush hour sa weekday (6 hanggang 9:30 AM, 4:30 hanggang 8 PM) at light sa hatinggabi.</li>'
  '<li>Tren: LRT-1 (hanggang Dr. Santos), LRT-2 (hanggang Antipolo) at MRT-3, ang mga linyang tumatakbo sa Metro Manila ngayong Disyembre 2026. Hindi pa bukas ang MRT-7, NSCR at Metro Manila Subway, at suspendido ang PNR sa Metro Manila.</li>'
  '<li>Lalabas ang tricycle sa una o huling bahagi kung walang hintuan na malalakad (hanggang 5 km sa mga bayan sa probinsya). Tantiya lang ang pamasahe nito, at tuwid na linya lang ang guhit nito sa mapa.</li>'
@@ -321,11 +336,12 @@ APPS.append(dict(
  '<li>Where OpenStreetMap has no route yet, the app falls back on 1,522 jeepney routes from the government\'s 2015 route list (DOTC/LTFRB GTFS). Those are marked, and some may have changed. Always check the signboard.</li>'
  '<li>Elsewhere in the country: jeepney routes in Baguio, Bacolod, Iloilo and Puerto Princesa traced by GPS by SafeTravelPH (2026); routes from the route plans of Cebu, Cagayan de Oro, Davao, Naga and Tacloban (Lugar.ph); and routes in Batangas, Quezon, Bataan and Bicol from OpenStreetMap. You can search more than 1,300 towns and cities nationwide, but many provinces still have few or no routes.</li>'
  '<li>P2P buses only pick up at terminals and set stops. Provincial buses board only at terminals in Metro Manila, but can be flagged down on the road in the provinces. You can search for a terminal, town, city, barangay, mall, hospital, school or church by name.</li>'
+ '<li>As you type, it also searches about 300,000 more places: shops and convenience stores, eateries, buildings, streets, banks, clinics and more (from Overture Maps and OpenStreetMap, December 2026). Only the letters you type are downloaded. Add a city or street to narrow it down, like "Ministop Aurora".</li>'
  '<li>Travel times in light, moderate and heavy traffic use average speeds we estimated, not live traffic. On Auto, it is heavy on weekday rush hours (6 to 9:30 AM, 4:30 to 8 PM) and light late at night.</li>'
  '<li>Trains: LRT-1 (to Dr. Santos), LRT-2 (to Antipolo) and MRT-3, the lines running in Metro Manila as of December 2026. MRT-7, NSCR and the Metro Manila Subway aren\'t open yet, and PNR\'s Metro Manila trains are suspended.</li>'
  '<li>Tricycles appear for the first or last stretch when no stop is within walking distance (up to 5 km in provincial towns). Their fare is a guess, and they are drawn as straight lines on the map.</li>'
  '<li>This is not a DOTr or LTFRB app. The fare posted in the vehicle always prevails.</li></ul>', 'div') + '''</div></div>
-<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, ayon sa Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) at GeoNames (CC BY 4.0). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, as kept by Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) and GeoNames (CC BY 4.0). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
+<p class="tiny">''' + T('Datos ng ruta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, ayon sa Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) at GeoNames (CC BY 4.0). Mga lugar mula rin sa <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA-Permissive-2.0). Hindi kaanib ng DOTr o DOTC ang app na ito.', 'Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), DOTC (2015 GTFS, as kept by Sakay.ph), <a href="https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities" target="_blank" rel="noopener">SafeTravelPH</a> (MIT), <a href="https://github.com/lugarph/lugar-ph-routes" target="_blank" rel="noopener">Lugar.ph</a> (ODbL) and GeoNames (CC BY 4.0). Places also from the <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA-Permissive-2.0). This app is not affiliated with DOTr or DOTC.', 'span') + '''</p>
 ''',
  sources=[
   ('SunStar, LTFRB sets new PUV rates effective Sept 28, 2026', 'https://www.sunstar.com.ph/manila/ltfrb-sets-new-puv-rates-effective-sept-28'),
@@ -338,6 +354,7 @@ APPS.append(dict(
   ('SafeTravelPH, PARASOL GTFS for selected cities (MIT)', 'https://github.com/safetravelph-developer/parasol-gtfs-philippines-selected-cities'),
   ('Lugar.ph routes, jeepney route plans by city (ODbL)', 'https://github.com/lugarph/lugar-ph-routes'),
   ('ph-geo, city and town points from GeoNames (CC BY 4.0)', 'https://github.com/kon2raya24/ph-geo'),
+  ('Overture Maps Foundation, Places (CDLA-Permissive-2.0)', 'https://docs.overturemaps.org/attribution/'),
  ],
  script='/assets/commute.js', after=['/assets/commute-saved.js']))
 
