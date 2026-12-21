@@ -1,0 +1,95 @@
+name: Build the Android app (Commute Mo)
+
+# Builds the Google Play app (Trusted Web Activity made with Bubblewrap from app/android/twa-manifest.json).
+# It opens presyo.dunong.org/commute/ full screen, with its own icon; offline comes from commute/sw.js.
+# Run it after the PWA files are live on presyo.dunong.org (Bubblewrap downloads the icons from there).
+#
+# Secrets (Settings > Secrets and variables > Actions), see app/README.md:
+#   ANDROID_KEYSTORE_PASSWORD  a long password you choose (needed for every run)
+#   ANDROID_KEYSTORE_B64       the upload key. Leave it out on the first run: the run then makes a new upload key,
+#                              locked with your password, and leaves it as the "upload-key" download (kept 1 day).
+#                              Paste that file's text into this secret.
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Build number (must go up by 1 for every upload to Google Play)'
+        default: '1'
+      version_name:
+        description: 'Version people see (e.g. 1.0.0)'
+        default: '1.0.0'
+
+permissions:
+  contents: read
+
+concurrency: android-app
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    steps:
+      - name: Check the secrets
+        run: |
+          if [ ${#PW} -lt 12 ]; then echo "::error::Add the repository secret ANDROID_KEYSTORE_PASSWORD (12 characters or more) first."; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Upload key
+        id: key
+        working-directory: app/android
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > upload-key.keystore
+            echo "new=0" >> "$GITHUB_OUTPUT"
+          else
+            keytool -genkeypair -v -keystore upload-key.keystore -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$PW" -keypass "$PW" -dname "CN=Commute Mo, O=Dunong, C=PH"
+            mkdir -p /tmp/newkey && base64 -w0 upload-key.keystore > /tmp/newkey/ANDROID_KEYSTORE_B64.txt
+            echo "new=1" >> "$GITHUB_OUTPUT"
+          fi
+          FP=$(keytool -list -v -keystore upload-key.keystore -alias upload -storepass "$PW" | sed -n 's/.*SHA256: *//p' | head -1)
+          [ -n "$FP" ] || { echo "::error::Could not open the upload key. Is ANDROID_KEYSTORE_PASSWORD the password it was made with?"; exit 1; }
+          echo "fp=$FP" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.new == '1'
+        with:
+          name: upload-key
+          path: /tmp/newkey/ANDROID_KEYSTORE_B64.txt
+          retention-days: 1
+      - name: Make the Android project and build
+        working-directory: app/android
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_SDK_ROOT\"}" > ~/.bubblewrap/config.json
+          npm install -g @bubblewrap/cli@1 >/dev/null 2>&1
+          jq --argjson c "${{ inputs.version_code }}" --arg n "${{ inputs.version_name }}" '.appVersionCode=$c | .appVersionName=$n' twa-manifest.json > t.json && mv t.json twa-manifest.json
+          yes "" | bubblewrap update --skipVersionUpgrade
+          yes "" | bubblewrap build --skipPwaValidation
+          ls -la *.aab *.apk
+          mkdir -p /tmp/out && cp app-release-bundle.aab /tmp/out/commute-mo-${{ inputs.version_name }}-${{ inputs.version_code }}.aab && cp app-release-signed.apk /tmp/out/commute-mo-${{ inputs.version_name }}-${{ inputs.version_code }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commute-mo-android
+          path: /tmp/out/
+          retention-days: 30
+      - name: Summary
+        run: |
+          {
+            echo "### Commute Mo for Android ${{ inputs.version_name }} (build ${{ inputs.version_code }})"
+            echo "- Upload the **.aab** from the commute-mo-android download to Google Play Console. The .apk is for trying it on a phone."
+            [ "${{ steps.key.outputs.new }}" = 1 ] && echo "- **New upload key made.** Download **upload-key** now (it is deleted after 1 day), open ANDROID_KEYSTORE_B64.txt and paste its text into the repository secret ANDROID_KEYSTORE_B64. Keep a copy somewhere safe."
+            echo "- Upload key SHA-256: \`${{ steps.key.outputs.fp }}\`"
+            echo "- Send this SHA-256, and the App signing key SHA-256 from Play Console (Test and release > App integrity), so both go in /.well-known/assetlinks.json. Without them the app shows a browser bar at the top."
+          } >> "$GITHUB_STEP_SUMMARY"
