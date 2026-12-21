@@ -56,6 +56,28 @@ const SPEED={
  heavy:{walk:4.5,jeep:8, tri:12,bus:10,cr:20,uv:12,p2p:18,prov:28,l1:30,l2:30,m3:26}};
 const WAIT={walk:0,jeep:6,tri:4,bus:8,cr:5,uv:8,p2p:15,prov:20,l1:5,l2:5,m3:6},XWAIT={light:-1,mod:0,heavy:5};
 const mins=(sm,km,tr='mod')=>sm==='walk'?km/4.5*60:km/SPEED[tr][sm]*60+WAIT[sm]+(sm==='tri'?0:XWAIT[tr]);
+// ---------- Clock (Philippine time; minutes on a wall clock with no time zone, so the day of week and hour read directly) ----------
+const nowWall=()=>Math.floor((Date.now()+8*3600e3)/60000);
+const wallDate=m=>new Date(m*60000),hourOf=m=>{const d=wallDate(m);return d.getUTCHours()+d.getUTCMinutes()/60},weekend=m=>wallDate(m).getUTCDay()%6===0;
+const fmtClock=m=>{const d=wallDate(Math.round(m)),h=d.getUTCHours(),mi=d.getUTCMinutes();return (h%12||12)+':'+String(mi).padStart(2,'0')+(h<12?' AM':' PM')};
+// Traffic by time of day: heavy on weekday rush hours, light late at night (our estimate, not live traffic)
+function trafficAt(m){const h=hourOf(m);if(h<5||h>=22)return'light';if(!weekend(m)&&((h>=6&&h<9.5)||(h>=16.5&&h<20)))return'heavy';return'mod'}
+// Fewer jeeps and buses run from 11 PM to 4 AM, so the wait doubles then (our estimate)
+const lateNight=m=>{const h=hourOf(m);return h>=23||h<4};
+// Train hours (regular days, LRTA/LRMC/MRT-3 schedules as published Dec 2026). first = first train from either end;
+// last = last train leaving the first station of the line as listed above ('f') or the last station ('r'). [weekday, weekend]
+const HOURS={
+ L1:{first:[4.5,5],f:[22.75,21.75],r:[22.5,21.5]},
+ L2:{first:[5,5],f:[21.5,21.5],r:[21,21]},
+ M3:{first:[4.5,4.5],rfirst:[5+5/60,5+5/60],f:[22.5,21.5],r:[23+9/60,22+9/60]}};
+// Is this train running when you board at stop index b of route R at wall time m?
+function trainRuns(R,b,m){
+ const H=HOURS[R.line];if(!H)return true;
+ const fw=R.s[0]===LINES[R.line].ids[0],we=weekend(m)?1:0,ride=R.cum[b]/SPEED.mod[R.mode];
+ let h=hourOf(m);if(h<3)h+=24;
+ const first=(!fw&&H.rfirst?H.rfirst:H.first)[we]+ride,last=H[fw?'f':'r'][we]+ride;
+ return h>=first&&h<=last;
+}
 const TRL=()=>({light:t('Light na trapiko','Light traffic'),mod:t('Katamtamang trapiko','Moderate traffic'),heavy:t('Mabigat na trapiko','Heavy traffic')});
 
 // ---------- Network (filled after the route file loads) ----------
@@ -111,6 +133,8 @@ const find=t=>{t=t.trim().toLowerCase();if(!t)return null;const o=places.find(o=
 const MAXR=4;
 const W={
  fast:l=>l.min+(l.mode==='walk'?0:5)+(l.pen||0),
+ // less walking: every walking minute counts three times
+ walk:l=>l.min*(l.mode==='walk'?3:1)+(l.mode==='walk'?0:5)+(l.pen||0),
  cheap:l=>l.fare+l.min*.25+(l.mode==='walk'?0:4)+(l.pen||0)
 };
 const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge):FARE[R.mode](km,R.jt?{...o,jeep:R.jt}:o,n);
@@ -119,10 +143,11 @@ function leg(mode,km,o,extra){const l={mode,sm:mode,km,fare:FARE[mode](km,o),min
 function rleg(R,km,o,n){return{mode:R.mode,sm:smR(R),km,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr),pen:R.pen}}
 function endLegs(p,o,isEnd){
  // walk to stops within 1 km; tricycle when nothing is walkable, or where tricycles are usual
- const out=[];const w=near(p,1.0);
+ // with tricycles avoided, walk up to 1.5 km instead
+ const noTri=o.avoid&&o.avoid.has('tri'),out=[];const w=near(p,noTri?1.5:1.0);
  // the 40 nearest stops, plus any bus terminal within walking distance (dense areas like Cubao have more than 40 stops nearby)
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- if(w.length<3||p.tri)near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
+ if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
  return out;
 }
 // Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
@@ -138,7 +163,7 @@ function canStop(s,R){
 const TRI_PEN=8,triN=j=>j.legs.filter(l=>l.mode==='tri').length;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
- const wq=crit==='fast'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
+ const wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R);
  const cost=[],from=[];
  cost[0]=new Float64Array(N).fill(Infinity);from[0]=new Array(N).fill(null);
  let marked=new Set();
@@ -148,13 +173,14 @@ function raptor(A,B,o,crit,ban){
  // direct walk or tricycle with no rides
  const dd=hav(A,B);
  if(dd<1.2)found.push({k:0,legs:[leg('walk',dd*1.3,o)]});
- else if(dd<3&&(A.tri||B.tri))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN})]});
+ else if(dd<3&&(A.tri||B.tri)&&!(o.avoid&&o.avoid.has('tri')))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN})]});
  for(let k=1;k<=MAXR;k++){
   const C=cost[k-1],cur=C.slice(),fr=from[k-1].slice(),rideC=new Float64Array(N).fill(Infinity),rideF=new Array(N).fill(null);
   const rs=new Set();for(const s of marked)for(const [r] of byStop[s])rs.add(r);
   const improved=[];
   for(const r of rs){
    const R=routes[r],n=R.s.length;
+   if(o.avoid&&o.avoid.has(GRP[R.mode])||o.closed&&R.line&&o.closed.has(R.line))continue;
    const boards=[];
    for(let i=0;i<n;i++){
     const s=R.s[i];
@@ -190,6 +216,8 @@ function raptor(A,B,o,crit,ban){
  return found;
 }
 const rkey=R=>R.line||R.mode+':'+R.name;
+// Kinds of ride a person can choose to avoid
+const GRP={jeep:'jeep',tri:'tri',bus:'bus',p2p:'bus',prov:'bus',uv:'uv',l1:'rail',l2:'rail',m3:'rail'};
 // Fastest trip first, then up to 5 other ways to go (different rides), each tagged if it is the cheapest or has the fewest rides.
 function plan(A,B,o){
  const sum=j=>({...j,fare:j.legs.reduce((s,l)=>s+l.fare,0),min:j.legs.reduce((s,l)=>s+l.min,0),rides:j.legs.filter(l=>l.mode!=='walk').length,
@@ -204,6 +232,8 @@ function plan(A,B,o){
   for(const j of cands)if(j.sig!=='walk'&&score(j)<=score(best())*1.6+20)for(const l of j.legs)if(l.route!=null)ban.add(rkey(routes[l.route]));
   cands.push(...raptor(A,B,o,'fast',ban).map(sum));
  }
+ const pref=o.pref||'fast',walkKm=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0);
+ if(pref==='walk')cands.push(...raptor(A,B,o,'walk').map(sum));
  const by=new Map();for(const c of cands){const e=by.get(c.sig);if(!e||score(c)<score(e))by.set(c.sig,c)}
  const fast=cands.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
  const cheap=list.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
@@ -211,15 +241,53 @@ function plan(A,B,o){
  const alts=list.filter(c=>c.sig!==fast.sig).sort((a,b)=>a.min-b.min||a.rides-b.rides).slice(0,5);
  if(cheap.sig!==fast.sig&&!alts.includes(cheap))alts.push(cheap);
  if(few&&few.sig!==fast.sig&&!alts.includes(few))alts.push(few);
- return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
+ if(pref==='fast')return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
+ // The person chose to put another kind of trip first: that trip opens first and the others follow in the same order
+ const fewest=list.slice().sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
+ const lw=list.filter(u=>u.min<=fast.min*1.5+15).sort((a,b)=>walkKm(a)-walkKm(b)||a.min-b.min)[0]||fast;
+ const key={cheap:j=>j.fare+j.min*.25,few:j=>j.rides*1000+j.min,walk:j=>walkKm(j)*1000+j.min}[pref];
+ const top=pref==='cheap'?cheap:pref==='few'?fewest:lw;
+ const rest=list.filter(c=>c.sig!==top.sig).sort((a,b)=>key(a)-key(b)).slice(0,5);
+ if(fast.sig!==top.sig&&!rest.some(c=>c.sig===fast.sig))rest.push(fast);
+ return [top,...rest].map(j=>({j,tags:[j.sig===fast.sig?'fast':null,j.sig===cheap.sig?'cheap':null,j.sig===fewest.sig&&fewest.rides<fast.rides?'few':null,pref==='walk'&&j.sig===lw.sig&&walkKm(lw)<walkKm(fast)-0.05?'walk':null].filter(Boolean)}));
 }
 
 // ---------- Render ----------
-const LBL=()=>({fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides')});
+const LBL=()=>({fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides'),walk:t('Kaunting lakad','Least walking')});
 const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricycle','var(--tri)'],bus:['Bus','var(--bus)'],p2p:['P2P','var(--p2p)'],prov:['Provincial bus','var(--prov)'],uv:['UV Express','var(--uv)'],l1:['LRT-1','var(--l1)'],l2:['LRT-2','var(--l2)'],m3:['MRT-3','var(--m3)']};
 const fmtMin=m=>{m=Math.round(m/5)*5||5;return m<60?m+' min':Math.floor(m/60)+' '+t('oras','hr')+(m%60?' '+m%60+' min':'')};
-let RES=[],cur=0,A=null,B=null,O={tr:'mod'};
-function trafficNow(){const v=$('traffic').value;if(v!=='auto')return v;const d=new Date(),h=d.getHours()+d.getMinutes()/60,wk=d.getDay()%6!==0;if(h<5||h>=22)return'light';if(wk&&((h>=6&&h<9.5)||(h>=16.5&&h<20)))return'heavy';return'mod'}
+let RES=[],cur=0,A=null,B=null,O={tr:'mod'},CLOSED=new Set();
+// ---------- Depart at / arrive by ----------
+// Each ride is timed with the traffic at the hour it starts, so a trip that leaves at 9 AM eases out of the rush as it goes.
+const RAIL=/^(l1|l2|m3)$/;
+function retime(j,start,o){
+ let m=start;
+ for(const l of j.legs){l.at=m;if(l.mode!=='walk'){const lv=o.fixed||trafficAt(m);l.min=mins(l.sm,l.km,lv)+(lateNight(m)&&!RAIL.test(l.sm)?WAIT[l.sm]:0);l.late=!RAIL.test(l.sm)&&lateNight(m)}m+=l.min}
+ j.dep=start;j.arr=m;j.min=m-start;j.tr=o.fixed||trafficAt(start);
+}
+const shutLeg=l=>{const R=l.route!=null?routes[l.route]:null;return R&&R.line&&HOURS[R.line]&&!trainRuns(R,l.b,l.at)?R.line:null};
+// Plan, then time every trip from the departure (or back from the arrival). If a train turns out to be closed when
+// you would board it, plan again without that line.
+function timePlan(A,B,o){
+ const fit=j=>{if(o.when!=='arr'){retime(j,o.at,o);return}
+  let d=o.at-j.min;for(let n=0;n<4;n++){retime(j,d,o);d-=j.arr-o.at}
+  retime(j,Math.floor(d/5)*5,o)};
+ const closed=new Set();let res=[];
+ for(let n=0;n<4;n++){
+  res=plan(A,B,{...o,closed});res.forEach(r=>fit(r.j));
+  const shut=new Set();for(const r of res)for(const l of r.j.legs){const x=shutLeg(l);if(x)shut.add(x)}
+  if(!shut.size)break;shut.forEach(x=>closed.add(x));
+ }
+ return {res:res.filter(r=>!r.j.legs.some(shutLeg)),closed};
+}
+const wallInput=m=>wallDate(m).toISOString().slice(0,16);
+function readOpts(){
+ const v=$('traffic').value,fixed=v==='auto'?null:v,when=$('when').value;let at=nowWall();
+ const m=$('at').value.match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/);
+ if(when!=='now'&&m)at=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])/60000;
+ const avoid=new Set([...document.querySelectorAll('[data-cm-avoid]')].filter(c=>c.checked).map(c=>c.value));
+ return {disc:$('pax').value==='disc',fixed,when,at,pref:$('pref').value,avoid,tr:fixed||trafficAt(when==='arr'?at-60:at)};
+}
 // unnamed stops: say which town or landmark they are near
 const nearTown=p=>{let best=null,bd=4;for(const q of [...PLACES,...PROV_PLACES]){const d=hav(p,{lat:q[1],lng:q[2]});if(d<bd){bd=d;best=q[0]}}return best?t('isang hintuan malapit sa ','a stop near ')+best:t('isang hintuan sa daang ito','a stop on this road')};
 const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||nearTown(stops[i]));
@@ -235,21 +303,21 @@ function legHTML(l){
   if(l.mode==='jeep'&&!R.jt)tag+='<div><span class="cm-tag">'+t('Hindi nakalista kung tradisyonal o modern. Pamasahe ng tradisyonal ang ginamit; '+peso(fareR({...R,jt:'mod'},l.km,O))+' kung modern.','Not listed as traditional or modern. Traditional fare used; '+peso(fareR({...R,jt:'mod'},l.km,O))+' if it is a modern jeep.')+'</span></div>'}
  else{const R=routes[l.route];what=t(`${esc(R.name)} mula ${esc(where(l.from))} hanggang ${esc(where(l.to))}`,`${esc(R.name)} from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
   if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}}
- return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span><h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}<small>${fmtMin(l.min)}</small></div></li>`;
+ return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span>${l.at!=null?`<span class="cm-at">${fmtClock(l.at)}</span>`:''}<h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}<small>${fmtMin(l.min)}</small></div></li>`;
 }
 function tripHTML(r,i){
  const j=r.j,TL=TRL(),L=LBL();
  const guess=j.legs.some(l=>l.mode==='tri'||(l.mode==='p2p'&&!routes[l.route]?.charge)||(l.mode==='jeep'&&!routes[l.route]?.jt));
  const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x)),0)]),mx=Math.max(...T.map(x=>x[1]));
- const bars=T.map(([x,m])=>`<div class="cm-tr${x===O.tr?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx*100).toFixed(1)}%"></i></div>`).join('');
+ const on=j.tr||O.tr,bars=T.map(([x,m])=>`<div class="cm-tr${x===on?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx*100).toFixed(1)}%"></i></div>`).join('');
  const chips=j.legs.filter(l=>l.mode!=='walk').map(l=>{const R=routes[l.route];const nm=R&&R.line==='CR'?'Carousel':l.mode==='jeep'&&R&&R.jt==='mod'?'Modern jeep':l.mode==='jeep'&&R&&R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):MODE[l.mode][0];return `<span class="cm-mode" style="--c:${MODE[l.mode][1]}">${nm}</span>`}).join('<span class="cm-arr" aria-hidden="true">›</span>')||`<span class="cm-mode" style="--c:var(--walk)">${t('Lakad','Walk')}</span>`;
  const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route];return esc((R.ref?R.ref+' ':'')+R.name)}).join(' › ');
  const tags=r.tags.map(k=>`<span class="cm-badge ${k}">${L[k]}</span>`).join('');
  return `<details class="cm-trip" data-i="${i}"${i===0?' open':''}><summary>
   <div class="cm-sum"><div class="cm-sum-t">${i===0?'':`<span class="cm-alt">${t('Iba pang ruta','Other route')} ${i}</span>`}${tags}</div>
-  <div class="cm-sum-n"><b>${fmtMin(j.min)}</b><b>${peso(j.fare)}</b><span>${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}</span></div>
+  <div class="cm-sum-n"><b>${fmtMin(j.min)}</b><b>${peso(j.fare)}</b><span>${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}</span>${j.dep!=null?`<span class="cm-when">${fmtClock(j.dep)} – ${fmtClock(j.arr)}</span>`:''}</div>
   <div class="cm-chips">${chips}</div>${via?`<div class="cm-via">${via}</div>`:''}</div></summary>
-  <div class="cm-body"><p class="cm-sub">${t('Oras sa','Time in')} ${TL[O.tr].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
+  <div class="cm-body"><p class="cm-sub">${j.dep!=null?TL[on]+t(` sa pag-alis nang ${fmtClock(j.dep)}`,` when you leave at ${fmtClock(j.dep)}`):t('Oras sa','Time in')+' '+TL[on].toLowerCase()}${guess?t(' · may tantiya',' · includes estimates'):''}</p>
   <div class="cm-traffic" aria-label="${t('Oras ng biyahe ayon sa trapiko','Travel time by traffic')}">${bars}</div>
   <ol class="cm-legs">${j.legs.map(legHTML).join('')}</ol><div class="cm-end"><i></i><div>${esc(B.name)}</div></div>
   <div class="cm-share" role="group" aria-label="${t('Ibahagi ang biyaheng ito','Share this trip')}">${navigator.share?`<button type="button" data-share="native" data-i="${i}">${t('Ibahagi','Share')}</button>`:''}<button type="button" data-share="fb" data-i="${i}">Facebook</button><button type="button" data-share="copy" data-i="${i}">${t('Kopyahin ang link','Copy link')}</button><button type="button" data-share="text" data-i="${i}">${t('Kopyahin bilang comment','Copy as comment')}</button></div></div></details>`;
@@ -304,8 +372,15 @@ async function share(kind,i,btn){
   else{const url=await link;await navigator.clipboard.writeText(text+' '+url)}done()}
  catch(e){const url=await link;window.prompt(t('Kopyahin ang link:','Copy the link:'),text+' '+url)}
 }
+// Train lines left out because they are closed at that hour, and a late-night warning
+function notes(){
+ const out=[];
+ if(CLOSED.size){const H=[...CLOSED].map(k=>LINES[k].name).join(', ');out.push(t(`Sarado na ang ${H} sa oras na iyan, kaya hindi ito isinama. Karaniwang tumatakbo ang tren mula mga 4:30 o 5 AM hanggang 9 o 11 PM.`,`${H} ${CLOSED.size>1?'are':'is'} closed at that hour, so it is left out. Trains usually run from about 4:30 or 5 AM to 9 to 11 PM.`))}
+ if(RES.some(r=>r.j.legs.some(l=>l.late)))out.push(t('Mula 11 PM hanggang 4 AM, kaunti ang jeep at bus kaya mas matagal ang hintay. Dinoble namin ang oras ng paghihintay.','From 11 PM to 4 AM fewer jeeps and buses run, so waits are longer. We doubled the waiting time.'));
+ return out.map(x=>`<p class="cm-note">${x}</p>`).join('');
+}
 function show(){
- $('out').innerHTML=RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
+ $('out').innerHTML=notes()+RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
 $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointerdown',()=>shortLink(+b.dataset.i),{passive:true});b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b))});
  $('out').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
  cur=0;M.route(RES[0]&&RES[0].j);
@@ -368,20 +443,25 @@ function go(){
  const a=pick('from'),b=pick('to');
  if(!a||!b||a[0]===b[0]){$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
  $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];M.set('from',A);M.set('to',B);M.fit();
- const o={disc:$('pax').value==='disc',tr:trafficNow()};O=o;
+ const o=readOpts();O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
- setTimeout(()=>{RES=plan(A,B,o);cur=0;render()},30);
+ setTimeout(()=>{const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;render()},30);
 }
 function render(){
- if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+'</div>';return}
+ if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+(O.avoid&&O.avoid.size?' '+t('O tanggalin ang check sa ilang sasakyang iniiwasan mo.','Or untick some of the rides you are avoiding.'):'')+'</div>'+notes();return}
  show();
 }
 $('form').addEventListener('submit',e=>{e.preventDefault();go()});
 document.addEventListener('presyo:lang',()=>{if(RES.length)render()});
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
+// Leave now / depart at / arrive by: the time box shows only for the last two, starting at the next 5 minutes
+const showAt=()=>{const now=$('when').value==='now';$('atw').hidden=now;if(!now&&!$('at').value)$('at').value=wallInput(Math.ceil(nowWall()/5)*5)};
+$('when').addEventListener('change',()=>{showAt();RES.length&&go()});$('at').addEventListener('change',()=>RES.length&&go());
+$('pref').addEventListener('change',()=>RES.length&&go());
+document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('change',()=>RES.length&&go()));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown};
+window.CommuteMo={plan,timePlan,retime,trafficAt,trainRuns,find,stops,routes,build,mins,FARE,nearTown};
 
 async function load(){
  try{
