@@ -1,1 +1,3 @@
 include: [".well-known"]
+# app/ holds the phone app projects (not part of the site); its iOS symlink stops the Pages build
+exclude: ["app"]
