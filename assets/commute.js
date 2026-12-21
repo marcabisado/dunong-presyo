@@ -716,6 +716,8 @@ function notes(){
  const out=[];
  if(CLOSED.size){const H=[...CLOSED].map(k=>LINES[k].name).join(', ');out.push(t(`Sarado na ang ${H} sa oras na iyan, kaya hindi ito isinama. Karaniwang tumatakbo ang tren mula mga 4:30 o 5 AM hanggang 9 o 11 PM.`,`${H} ${CLOSED.size>1?'are':'is'} closed at that hour, so it is left out. Trains usually run from about 4:30 or 5 AM to 9 to 11 PM.`))}
  if(RES.some(r=>r.j.legs.some(l=>l.late)))out.push(t('Mula 11 PM hanggang 4 AM, kaunti ang jeep at bus kaya mas matagal ang hintay. Dinoble namin ang oras ng paghihintay.','From 11 PM to 4 AM fewer jeeps and buses run, so waits are longer. We doubled the waiting time.'));
+ // outside Metro Manila our route data is thinner: say so on any trip that leaves it
+ if(RES.length&&A&&B&&(!inMM(A)||!inMM(B)))out.push(t('Mas kaunti ang datos namin sa labas ng Metro Manila. Baka may kulang na jeep o bus, o luma na ang ruta, at tantiya lang ang oras at pamasahe. Magtanong sa terminal o sa driver, at tingnan ang signboard.','We have less route data outside Metro Manila. Some jeeps or buses may be missing or out of date, and times and fares are estimates. Ask at the terminal or the driver, and check the signboard.'));
  return out.map(x=>`<p class="cm-note">${x}</p>`).join('');
 }
 // ---------- Train status and advisories: from the LRTA, LRMC and DOTr MRT-3 pages, read by the report server ----------
