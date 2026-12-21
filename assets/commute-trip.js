@@ -67,7 +67,7 @@ function makeTrip(i) {
   const steps = j.legs.map((l) => {
     const ride = l.route != null, Rt = ride ? routes[l.route] : null;
     const ids = ride ? Rt.s.slice(l.b, l.i + 1) : null;
-    const pts = ride ? ids.map((s) => [stops[s].lat, stops[s].lng]) : [pt(l.from), pt(l.to)];
+    const pts = ride ? ids.map((s) => [stops[s].lat, stops[s].lng]) : (l.path || [pt(l.from), pt(l.to)]);
     const w = both(() => words(l));
     const names = ride ? ids.map((s) => stops[s].name || '') : null;
     const step = { mode: l.mode, sm: l.sm, km: l.km, min: l.min, fare: l.fare, pts, cum: cumOf(pts), w,

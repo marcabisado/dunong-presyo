@@ -235,8 +235,8 @@ function raptor(A,B,o,crit,ban){
  const found=[];
  // direct walk or tricycle with no rides
  const dd=hav(A,B);
- if(dd<1.2)found.push({k:0,legs:[leg('walk',dd*1.3,o)]});
- else if(dd<3&&(A.tri||B.tri)&&!(o.avoid&&o.avoid.has('tri')))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN})]});
+ if(dd<1.2)found.push({k:0,legs:[leg('walk',dd*1.3,o,{from:-1,to:-2})]});
+ else if(dd<3&&(A.tri||B.tri)&&!(o.avoid&&o.avoid.has('tri')))found.push({k:0,legs:[leg('tri',dd*1.35,o,{guess:1,pen:TRI_PEN,from:-1,to:-2})]});
  for(let k=1;k<=MAXR;k++){
   const C=cost[k-1],cur=C.slice(),fr=from[k-1].slice(),rideC=new Float64Array(N).fill(Infinity),rideF=new Array(N).fill(null);
   const rs=new Set();for(const s of marked)for(const [r] of byStop[s])rs.add(r);
@@ -315,6 +315,179 @@ function plan(A,B,o){
  return [top,...rest].map(j=>({j,tags:[j.sig===fast.sig?'fast':null,j.sig===cheap.sig?'cheap':null,j.sig===fewest.sig&&fewest.rides<fast.rides?'few':null,pref==='walk'&&j.sig===lw.sig&&walkKm(lw)<walkKm(fast)-0.05?'walk':null].filter(Boolean)}));
 }
 
+// ---------- Streets: walking and tricycle paths along real roads ----------
+// data/commute/roads/ holds the street map in 2.8 km tiles (tools/commute/roads.py, from Overture Maps, which is OpenStreetMap data).
+// Only the tiles around a leg are loaded, and the shortest path is found here in the browser, so no routing server is needed.
+const ROADS=(()=>{
+ const BASE='/data/commute/roads/',U=1.11195;  // 1e-5 degree of latitude in meters
+ let idx=null;const tiles=new Map(),tileE=new Map(),E=[],adj=new Map();
+ const key=(la,lo)=>la*2e7+lo;
+ const dec=s=>{const o=[];let i=0,la=0,lo=0;const n=()=>{let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);return r&1?~(r>>1):r>>1};while(i<s.length){la+=n();lo+=n();o.push([la,lo])}return o};
+ function add(tk,d){
+  const ids=[];
+  for(const [f,ni,g] of d.e){
+   const p=dec(g),cx=Math.cos(p[0][0]/1e5*Math.PI/180)*U,m=[0];
+   for(let k=1;k<p.length;k++)m.push(m[k-1]+Math.hypot((p[k][0]-p[k-1][0])*U,(p[k][1]-p[k-1][1])*cx));
+   const e={f,nm:d.n[ni],p,m,cx,a:key(...p[0]),b:key(...p.at(-1))},id=E.push(e)-1;ids.push(id);
+   for(const n of [e.a,e.b]){let l=adj.get(n);if(!l)adj.set(n,l=[]);l.push(id)}
+  }
+  tileE.set(tk,ids);
+ }
+ const TS=0.025,tk=(y,x)=>y+'_'+x;
+ async function ensure(la0,lo0,la1,lo1){
+  if(!idx)idx=fetch(BASE+'index.json').then(r=>r.json()).then(d=>new Set(d.tiles.map(([y,x])=>tk(y,x))));
+  const have=await idx,ps=[];
+  for(let y=Math.floor(la0/TS);y<=Math.floor(la1/TS);y++)for(let x=Math.floor(lo0/TS);x<=Math.floor(lo1/TS);x++){
+   const k=tk(y,x);if(!have.has(k))continue;
+   if(!tiles.has(k))tiles.set(k,fetch(BASE+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>add(k,d)).catch(()=>tiles.delete(k)));
+   ps.push(tiles.get(k));
+  }
+  await Promise.all(ps);
+ }
+ // who may use an edge, and how much each meter costs (walkers avoid big roads a little; tricycles stay off highways when they can)
+ const cls=f=>f&31; // 0 motorway 1 trunk 2 primary 3 secondary 4 tertiary 5 unclassified 6 residential 7 living 8 service 9 pedestrian 10 footway 11 steps 12 path 13 track 14 cycleway 15 bridleway 16 unknown
+ const WK=[9,1.25,1.12,1.05,1,1,1,1,1.02,.97,.97,1.3,1.02,1.1,1,1.1,1.05],TK=[9,2.2,1.35,1.12,1,1,1,1,1.05,9,9,9,9,1.2,9,9,1.1];
+ const ok=(e,mode)=>mode==='walk'?(e.f&32):(e.f&64);
+ const cost=(e,mode)=>mode==='walk'?WK[cls(e.f)]:TK[cls(e.f)]*(e.f&512?1.6:1);
+ // may we travel the edge forward (a to b) or backward?
+ const fw=(e,mode)=>mode==='walk'||!(e.f&256),bw=(e,mode)=>mode==='walk'||!(e.f&128);
+ // nearest points on allowed streets within 350 m, one per street, nearest first (a few, in case the nearest is a dead end or an island)
+ function snap(p,mode){
+  const la=p.lat*1e5,lo=p.lng*1e5,y=Math.floor(p.lat/TS),x=Math.floor(p.lng/TS);const all=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const id of tileE.get(tk(y+dy,x+dx))||[]){
+   const e=E[id];if(!ok(e,mode))continue;const q=e.p,cx=e.cx;let best=null;
+   for(let k=1;k<q.length;k++){
+    const ax=(q[k-1][1]-lo)*cx,ay=(q[k-1][0]-la)*U,bx=(q[k][1]-lo)*cx,by=(q[k][0]-la)*U,vx=bx-ax,vy=by-ay,L=vx*vx+vy*vy;
+    if(Math.min(ax,bx)>350||Math.max(ax,bx)<-350||Math.min(ay,by)>350||Math.max(ay,by)<-350)continue;
+    const t=L?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L)):0,d=Math.hypot(ax+vx*t,ay+vy*t);
+    if(d<=350&&(!best||d<best.d))best={id,d,s:e.m[k-1]+t*(e.m[k]-e.m[k-1])};
+   }
+   if(best)all.push(best);
+  }
+  all.sort((a,b)=>a.d-b.d);
+  return all.filter((c,i)=>i<5&&c.d<=all[0].d+120);
+ }
+ // the part of an edge between two distances along it (in either direction), as [lat,lng] points
+ function cut(e,s0,s1){
+  const rev=s0>s1,a=Math.min(s0,s1),b=Math.max(s0,s1),q=e.p,m=e.m,o=[];
+  const at=s=>{let k=1;while(k<m.length-1&&m[k]<s)k++;const t=m[k]>m[k-1]?(s-m[k-1])/(m[k]-m[k-1]):0;return[q[k-1][0]+(q[k][0]-q[k-1][0])*t,q[k-1][1]+(q[k][1]-q[k-1][1])*t]};
+  o.push(at(a));for(let k=0;k<q.length;k++)if(m[k]>a&&m[k]<b)o.push(q[k]);o.push(at(b));
+  return rev?o.reverse():o;
+ }
+ // a small binary heap for the path search
+ function heap(){const h=[];return{get size(){return h.length},push(x){h.push(x);let i=h.length-1;while(i){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}},
+  pop(){const top=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let s=i;if(a<h.length&&h[a][0]<h[s][0])s=a;if(b<h.length&&h[b][0]<h[s][0])s=b;if(s===i)break;[h[s],h[i]]=[h[i],h[s]];i=s}}return top}}}
+ async function route(A,B,mode){
+  const pad=mode==='walk'?0.006:0.012;
+  await ensure(Math.min(A.lat,B.lat)-pad,Math.min(A.lng,B.lng)-pad,Math.max(A.lat,B.lat)+pad,Math.max(A.lng,B.lng)+pad);
+  const SA=snap(A,mode),SB=snap(B,mode);if(!SA.length||!SB.length)return null;
+  const OFF=1.5; // stepping off a street to reach the pin costs a little more than walking along one
+  const tla=B.lat*1e5,tlo=B.lng*1e5,cxB=Math.cos(B.lat*Math.PI/180)*U;
+  const h=n=>Math.max(0,Math.hypot((Math.floor(n/2e7)-tla)*U,((n%2e7)-tlo)*cxB)-SB.at(-1).d)*.95;
+  const g=new Map(),prev=new Map(),H=heap();
+  const relax=(n,c,from)=>{if(c<(g.get(n)??Infinity)){g.set(n,c);prev.set(n,from);H.push([c+h(n),n])}};
+  for(const sa of SA){const ea=E[sa.id],c0=sa.d*OFF;
+   if(fw(ea,mode))relax(ea.b,c0+(ea.m.at(-1)-sa.s)*cost(ea,mode),{start:sa,e:sa.id,s0:sa.s,s1:ea.m.at(-1)});
+   if(bw(ea,mode))relax(ea.a,c0+sa.s*cost(ea,mode),{start:sa,e:sa.id,s0:sa.s,s1:0})}
+  // ways to finish: from either end of a street near B, or along the same street when A and B share it
+  const fin=new Map(),fset=(n,v)=>{if(!fin.has(n)||fin.get(n).c>v.c)fin.set(n,v)};
+  for(const sb of SB){const eb=E[sb.id],c1=sb.d*OFF;
+   if(fw(eb,mode))fset(eb.a,{sb,s0:0,c:c1+sb.s*cost(eb,mode)});
+   if(bw(eb,mode))fset(eb.b,{sb,s0:eb.m.at(-1),c:c1+(eb.m.at(-1)-sb.s)*cost(eb,mode)})}
+  let best=Infinity,end=null;
+  for(const sa of SA)for(const sb of SB)if(sa.id===sb.id&&(sb.s>=sa.s?fw(E[sa.id],mode):bw(E[sa.id],mode))){
+   const c=(sa.d+sb.d)*OFF+Math.abs(sb.s-sa.s)*cost(E[sa.id],mode);if(c<best){best=c;end={direct:1,sa,sb}}}
+  const done=new Set();let n=0;
+  while(H.size&&n++<150000){
+   const [f,u]=H.pop();if(f>=best)break;if(done.has(u))continue;done.add(u);const gu=g.get(u);
+   const F=fin.get(u);if(F&&gu+F.c<best){best=gu+F.c;end={u,s0:F.s0,sb:F.sb}}
+   for(const id of adj.get(u)||[]){const e=E[id];if(!ok(e,mode))continue;const L=e.m.at(-1)*cost(e,mode);
+    if(e.a===u&&fw(e,mode))relax(e.b,gu+L,{u,e:id,s0:0,s1:e.m.at(-1)});
+    if(e.b===u&&bw(e,mode))relax(e.a,gu+L,{u,e:id,s0:e.m.at(-1),s1:0})}
+  }
+  if(!end)return null;
+  // pieces of street in travel order
+  const pcs=[],sb=end.sb;let sa=end.sa;
+  if(end.direct)pcs.push({e:E[sa.id],pts:cut(E[sa.id],sa.s,sb.s)});
+  else{pcs.push({e:E[sb.id],pts:cut(E[sb.id],end.s0,sb.s)});let u=end.u;
+   for(;;){const p=prev.get(u);pcs.push({e:E[p.e],pts:cut(E[p.e],p.s0,p.s1)});if(p.start){sa=p.start;break}u=p.u}
+   pcs.reverse()}
+  const ll=q=>[q[0]/1e5,q[1]/1e5];
+  const pts=[[A.lat,A.lng]];let m=sa.d+sb.d;
+  for(const pc of pcs){for(const q of pc.pts)pts.push(ll(q));pc.len=0;for(let k=1;k<pc.pts.length;k++)pc.len+=Math.hypot((pc.pts[k][0]-pc.pts[k-1][0])*U,(pc.pts[k][1]-pc.pts[k-1][1])*pc.e.cx);m+=pc.len}
+  pts.push([B.lat,B.lng]);
+  return{m,pts,steps:steps(pcs,sa.d),roads:pcs};
+ }
+ // turn-by-turn steps for walking: one step per street, with the turn onto it
+ const brg=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(a[0]/1e5*Math.PI/180),b[0]-a[0])*180/Math.PI;
+ const head=(q,fromEnd)=>{if(q.length<2)return null;if(!fromEnd){let k=1;while(k<q.length-1&&Math.hypot(q[k][0]-q[0][0],q[k][1]-q[0][1])<8)k++;return brg(q[0],q[k])}
+  let k=q.length-2;while(k>0&&Math.hypot(q.at(-1)[0]-q[k][0],q.at(-1)[1]-q[k][1])<8)k--;return brg(q[k],q.at(-1))};
+ function label(e){
+  const c=cls(e.f),sub=e.f&1024;
+  if(e.nm)return{tl:e.nm,en:e.nm,named:1};
+  if(c===11)return{tl:'hagdan',en:'the stairs'};
+  if(sub&&c===10)return{tl:'bangketa o tawiran',en:'the sidewalk or crossing'};
+  if(c>=9&&c<=15)return{tl:'daanan ng tao',en:'the footpath'};
+  if(c===8)return{tl:'eskinita o daanang walang pangalan',en:'an alley or unnamed lane'};
+  return{tl:'kalyeng walang pangalan',en:'an unnamed street'};
+ }
+ function steps(pcs){
+  const gs=[];
+  for(const pc of pcs){if(pc.pts.length<2)continue;const L=label(pc.e),k=L.tl,last=gs.at(-1);
+   if(last&&last.k===k){last.len+=pc.len;last.end=head(pc.pts,1)??last.end}
+   else gs.push({k,L,len:pc.len,start:head(pc.pts,0),end:head(pc.pts,1)})}
+  // fold tiny bits (under 15 m) into the step before, then join steps left on the same street
+  const o=[];for(const s of gs){const p=o.at(-1);if(p&&(s.len<15||s.k===p.k)){p.len+=s.len;if(s.k===p.k)p.end=s.end;continue}o.push(s)}
+  const DIR=[['hilaga','north'],['hilagang-silangan','northeast'],['silangan','east'],['timog-silangan','southeast'],['timog','south'],['timog-kanluran','southwest'],['kanluran','west'],['hilagang-kanluran','northwest']];
+  return o.map((s,i)=>{
+   const on=s.L,m=Math.max(10,Math.round(s.len/10)*10);
+   if(i===0||o[i-1].end==null||s.start==null){const d=DIR[Math.round(((s.start??0)+360)%360/45)%8];return{tl:`Maglakad pa-${d[0]} sa ${on.tl}`,en:`Head ${d[1]} on ${on.en}`,m}}
+   let a=((s.start-o[i-1].end)%360+540)%360-180;
+   const tl=Math.abs(a)<25?'Dumiretso sa':Math.abs(a)<50?(a<0?'Bahagyang kumaliwa sa':'Bahagyang kumanan sa'):(a<0?'Kumaliwa sa':'Kumanan sa');
+   const en=Math.abs(a)<25?'Continue onto':Math.abs(a)<50?(a<0?'Bear left onto':'Bear right onto'):Math.abs(a)<150?(a<0?'Turn left onto':'Turn right onto'):(a<0?'Turn sharp left onto':'Turn sharp right onto');
+   return{tl:`${tl} ${on.tl}`,en:`${en} ${on.en}`,m};
+  });
+ }
+ return{route};
+})();
+// Swap the straight-line guesses for real street paths in the trips found, then update their times, fares and tags.
+// Streets that fail to load leave the guess in place.
+async function refine(res,o,A0,B0){
+ const jobs=new Map();
+ for(const r of res)for(const l of r.j.legs){
+  if((l.mode!=='walk'&&l.mode!=='tri')||l.path)continue;
+  const a=l.from===-1?A0:l.from===-2?B0:stops[l.from],b=l.to===-1?A0:l.to===-2?B0:stops[l.to];if(!a||!b)continue;
+  const k=l.mode+':'+a.lat+','+a.lng+'>'+b.lat+','+b.lng;if(!jobs.has(k))jobs.set(k,{a,b,mode:l.mode,legs:[]});jobs.get(k).legs.push(l);
+ }
+ await Promise.all([...jobs.values()].map(async J=>{
+  let R=null;try{R=await ROADS.route(J.a,J.b,J.mode)}catch(e){}
+  if(!R)return;
+  const km=R.m/1000;
+  for(const l of J.legs){
+   l.path=R.pts;l.km=km;
+   if(l.mode==='walk'){l.min=mins('walk',km,o.tr);l.steps=R.steps}
+   else{l.min=mins('tri',km,o.tr);l.fare=FARE.tri(km,o);
+    // the main roads, longest first, so riders can check the driver's way
+    const by=new Map();for(const p of R.roads)if(p.e.nm)by.set(p.e.nm,(by.get(p.e.nm)||0)+p.len);
+    l.via=[...by].filter(x=>x[1]>150).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}
+  }
+ }));
+ for(const r of res){const j=r.j;j.fare=j.legs.reduce((s,l)=>s+l.fare,0);j.min=j.legs.reduce((s,l)=>s+l.min,0)}
+ // with a departure or arrival time, time the trips again (tricycle times follow the traffic at that hour)
+ if(o.at!=null)for(const r of res)fitTime(r.j,o);
+ // other "Unahin" choices keep plan()'s order and tags
+ return o.pref&&o.pref!=='fast'?res:retag(res.map(r=>r.j));
+}
+// the same tags as plan(), worked out again after the times change; the fastest goes first
+function retag(L){
+ if(!L.length)return[];
+ const eff=j=>j.min+triN(j)*TRI_PEN;
+ const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
+ const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
+ const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
+ return [fast,...L.filter(j=>j!==fast)].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
+}
+
 // ---------- Render ----------
 const LBL=()=>({fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides'),walk:t('Kaunting lakad','Least walking')});
 const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricycle','var(--tri)'],bus:['Bus','var(--bus)'],p2p:['P2P','var(--p2p)'],prov:['Provincial bus','var(--prov)'],uv:['UV Express','var(--uv)'],l1:['LRT-1','var(--l1)'],l2:['LRT-2','var(--l2)'],m3:['MRT-3','var(--m3)']};
@@ -331,10 +504,12 @@ function retime(j,start,o){
 const shutLeg=l=>{const R=l.route!=null?routes[l.route]:null;return R&&R.line&&HOURS[R.line]&&!trainRuns(R,l.b,l.at)?R.line:null};
 // Plan, then time every trip from the departure (or back from the arrival). If a train turns out to be closed when
 // you would board it, plan again without that line.
+// time a trip from the departure, or back from the arrival
+function fitTime(j,o){if(o.when!=='arr'){retime(j,o.at,o);return}
+ let d=o.at-j.min;for(let n=0;n<4;n++){retime(j,d,o);d-=j.arr-o.at}
+ retime(j,Math.floor(d/5)*5,o)}
 function timePlan(A,B,o){
- const fit=j=>{if(o.when!=='arr'){retime(j,o.at,o);return}
-  let d=o.at-j.min;for(let n=0;n<4;n++){retime(j,d,o);d-=j.arr-o.at}
-  retime(j,Math.floor(d/5)*5,o)};
+ const fit=j=>fitTime(j,o);
  const closed=new Set();let res=[];
  for(let n=0;n<4;n++){
   res=plan(A,B,{...o,closed});res.forEach(r=>fit(r.j));
@@ -356,8 +531,9 @@ const nearTown=p=>{let best=null,bd=4;for(const q of [...PLACES,...PROV_PLACES,.
 const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||nearTown(stops[i]));
 function legHTML(l){
  const [mn,c]=MODE[l.mode];let what,detail,tag='';
- if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min)}
- else if(l.mode==='tri'){what=t(`Tricycle mula ${esc(where(l.from))} papunta sa ${esc(where(l.to))}`,`Tricycle from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${t('mga','about')} ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;tag='<div><span class="cm-tag">'+t('Bawat lungsod ang nagtatakda ng pamasahe sa tricycle. Tantiya lang ito.','Tricycle fares are set by each city. This is a guess.')+'</span></div>'}
+ if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min);
+  if(l.steps&&l.steps.length>1)tag=`<details class="cm-steps"><summary>${t('Paano maglakad','Walking directions')} (${l.steps.length})</summary><ol>${l.steps.map(x=>`<li>${esc(t(x.tl,x.en))} <span>${x.m>=1000?(x.m/1000).toFixed(1)+' km':x.m+' m'}</span></li>`).join('')}<li>${t('Dumating sa ','Arrive at ')+esc(where(l.to))}</li></ol></details>`}
+ else if(l.mode==='tri'){what=t(`Tricycle mula ${esc(where(l.from))} papunta sa ${esc(where(l.to))}`,`Tricycle from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${t('mga','about')} ${l.km.toFixed(1)} km${l.via&&l.via.length?' · '+t('dadaan sa ','via ')+l.via.map(esc).join(', '):''} · ${fmtMin(l.min)}`;tag='<div><span class="cm-tag">'+t('Bawat lungsod ang nagtatakda ng pamasahe sa tricycle. Tantiya lang ito.','Tricycle fares are set by each city. This is a guess.')+'</span></div>'}
  else if(!routes[l.route].line){const R=routes[l.route],kind=l.mode==='jeep'?(R.jt==='mod'?'Modern jeep':R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):'Jeep'):l.mode==='uv'?'UV Express':l.mode==='p2p'?'P2P bus':l.mode==='prov'?'Provincial bus':R.free?t('Libreng city bus','Free city bus'):'Bus';
   what=`${kind}${R.ref?' '+esc(R.ref):''}: <q>${esc(R.name)}</q>`;
   const on=where(l.from),off=where(l.to);
@@ -379,7 +555,7 @@ function tripHTML(r,i){
  const chips=j.legs.filter(l=>l.mode!=='walk').map(l=>{const R=routes[l.route];const nm=R&&R.line==='CR'?'Carousel':l.mode==='jeep'&&R&&R.jt==='mod'?'Modern jeep':l.mode==='jeep'&&R&&R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):MODE[l.mode][0];return `<span class="cm-mode" style="--c:${MODE[l.mode][1]}">${nm}</span>`}).join('<span class="cm-arr" aria-hidden="true">›</span>')||`<span class="cm-mode" style="--c:var(--walk)">${t('Lakad','Walk')}</span>`;
  const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route];return esc((R.ref?R.ref+' ':'')+R.name)}).join(' › ');
  const tags=r.tags.map(k=>`<span class="cm-badge ${k}">${L[k]}</span>`).join('');
- return `<details class="cm-trip" data-i="${i}"${i===0?' open':''}><summary>
+ return `<details class="cm-trip" data-i="${i}"${i===OPEN?' open':''}><summary>
   <div class="cm-sum"><div class="cm-sum-t">${i===0?'':`<span class="cm-alt">${t('Iba pang ruta','Other route')} ${i}</span>`}${tags}${advTrip(j)?`<span class="cm-badge warn">⚠ ${t('May aberya sa tren','Train disruption')}</span>`:''}</div>
   <div class="cm-sum-n"><b>${fmtMin(j.min)}</b><b>${peso(j.fare)}</b><span>${j.rides} ${t('sakay',j.rides===1?'ride':'rides')}</span>${j.dep!=null?`<span class="cm-when">${fmtClock(j.dep)} – ${fmtClock(j.arr)}</span>`:''}</div>
   <div class="cm-chips">${chips}</div>${via?`<div class="cm-via">${via}</div>`:''}</div></summary>
@@ -401,7 +577,7 @@ const API=P.api||'https://presyo-api.dunong.org';
 function tripGeo(j){
  const pt=i=>i===-1?[A.lat,A.lng]:i===-2?[B.lat,B.lng]:[stops[i].lat,stops[i].lng];
  const thin=a=>{if(a.length<=60)return a;const k=(a.length-1)/59,o=[];for(let n=0;n<60;n++)o.push(a[Math.round(n*k)]);return o};
- return j.legs.map(l=>[l.mode,thin(l.route!=null?routes[l.route].s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng]):[pt(l.from),pt(l.to)]).map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])]);
+ return j.legs.map(l=>[l.mode,thin(l.route!=null?routes[l.route].s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng]):l.path||[pt(l.from),pt(l.to)]).map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])]);
 }
 const LINKS=new Map();
 function shortLink(i){
@@ -478,13 +654,15 @@ function advLeg(l){
 const advTrip=j=>!!ADV&&j.legs.some(l=>ADV.lines[l.mode]&&ADV.lines[l.mode].items.some(i=>i.kind==='alert'));
 function loadAdv(){
  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
- fetch(API+'/api/advisories',{signal:ctl.signal}).then(r=>r.ok?r.json():null).then(d=>{ADV=d&&d.lines?d:null;advPanel();if(RES.length&&ADV)show()})
+ fetch(API+'/api/advisories',{signal:ctl.signal}).then(r=>r.ok?r.json():null).then(d=>{ADV=d&&d.lines?d:null;advPanel();if(RES.length&&ADV)show(RES[cur]&&RES[cur].j)})
   .catch(()=>{ADV=null;advPanel()}).finally(()=>clearTimeout(tm))}
-function show(){
+let OPEN=0,REF=0;
+function show(keep){
+ OPEN=Math.max(0,RES.findIndex(r=>r.j===keep));
  $('out').innerHTML=notes()+RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
 $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointerdown',()=>shortLink(+b.dataset.i),{passive:true});b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b))});
- $('out').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
- cur=0;M.route(RES[0]&&RES[0].j);
+ $('out').querySelectorAll('details.cm-trip').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
+ cur=OPEN;M.route(RES[cur]&&RES[cur].j);
 }
 
 // ---------- Map: tap to pin the start and destination, and see the route ----------
@@ -537,7 +715,7 @@ const M=(()=>{
    for(const l of j.legs){
     let ll;
     if(l.route!=null){const R=routes[l.route];ll=R.s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng])}
-    else ll=[pt(l.from),pt(l.to)];
+    else ll=l.path||[pt(l.from),pt(l.to)];
     all.push(...ll);
     L.polyline(ll,{interactive:false,color:HEX[l.mode]||'#1d5aa6',weight:l.mode==='walk'?4:6,opacity:.9,dashArray:l.mode==='walk'?'4 8':null}).addTo(layer);
    }
@@ -619,11 +797,13 @@ async function go(auto){
  const o=readOpts();O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
  const a0=A,b0=B;
- loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;render()},30));
+ loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;render();
+  // then draw walks and tricycle rides along the streets, and update the numbers
+  const tok=++REF;if(RES.length)refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;const keep=RES[cur]&&RES[cur].j;RES=r;show(keep)}).catch(()=>{})},30));
 }
 function render(){
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+(O.avoid&&O.avoid.size?' '+t('O tanggalin ang check sa ilang sasakyang iniiwasan mo.','Or untick some of the rides you are avoiding.'):'')+'</div>'+notes();return}
- show();
+ show(RES[cur]&&RES[cur].j);
 }
 $('form').addEventListener('submit',e=>{e.preventDefault();go()});
 document.addEventListener('presyo:lang',()=>{advPanel();if(RES.length)render()});
@@ -635,7 +815,7 @@ $('when').addEventListener('change',()=>{showAt();RES.length&&go()});$('at').add
 $('pref').addEventListener('change',()=>RES.length&&go());
 document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('change',()=>RES.length&&go()));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,timePlan,retime,trafficAt,trainRuns,find,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
+window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
