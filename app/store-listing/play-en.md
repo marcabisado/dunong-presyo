@@ -17,7 +17,7 @@ BUILT FOR FILIPINO COMMUTERS
 • Leave out jeepneys, tricycles, buses, UVs or trains if you'd rather avoid them
 
 COVERAGE
-Metro Manila, Bulacan, Pampanga, Cavite and Laguna, plus the routes elsewhere in Luzon, the Visayas and Mindanao found in open data. Over 300,000 searchable places: malls, hospitals, schools, terminals, streets and buildings.
+Metro Manila, Bulacan, Pampanga, Cavite and Laguna, plus the routes elsewhere in Luzon, the Visayas and Mindanao found in open data. Over 300,000 searchable places: malls, hospitals, schools, terminals, streets and buildings. Coverage is best in Metro Manila; outside it some jeepney and bus routes may be missing, and times and fares are estimates.
 
 ON THE ROAD
 • "Start trip": follows where you are by GPS, one step at a time

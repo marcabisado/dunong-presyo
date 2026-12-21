@@ -17,7 +17,7 @@ PARA SA COMMUTER NA PINOY
 • Iwasan ang jeep, tricycle, bus, UV o tren kung ayaw mo
 
 SAKOP
-Metro Manila, Bulacan, Pampanga, Cavite at Laguna, at ang mga ruta sa iba pang bahagi ng Luzon, Visayas at Mindanao na nasa open data. Mahigit 300,000 lugar ang mahahanap: mall, ospital, paaralan, terminal, kalye at gusali.
+Metro Manila, Bulacan, Pampanga, Cavite at Laguna, at ang mga ruta sa iba pang bahagi ng Luzon, Visayas at Mindanao na nasa open data. Mahigit 300,000 lugar ang mahahanap: mall, ospital, paaralan, terminal, kalye at gusali. Pinakakumpleto sa Metro Manila; sa labas nito, baka may kulang na ruta ng jeep at bus, at tantiya ang oras at pamasahe.
 
 HABANG NASA BIYAHE
 • "Simulan ang biyahe": sinusundan ng GPS kung nasaan ka, isa-isang hakbang

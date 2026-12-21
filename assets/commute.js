@@ -621,7 +621,9 @@ function alsoRides(l){
  return out;
 }
 function legHTML(l){
- const [mn,c]=MODE[l.mode];let what,detail,tag='';
+ const [mn,c]=MODE[l.mode];
+ // jeep, bus and tricycle legs outside Metro Manila: fare and time are rougher there
+ const est=l.mode!=='walk'&&!(l.route!=null&&routes[l.route].line)&&[l.from,l.to].some(i=>i>=0&&!inMM(stops[i]));let what,detail,tag='';
  if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min);
   if(l.steps&&l.steps.length>1)tag=`<details class="cm-steps"><summary>${t('Paano maglakad','Walking directions')} (${l.steps.length})</summary><ol>${l.steps.map(x=>`<li>${esc(t(x.tl,x.en))} <span>${x.m>=1000?(x.m/1000).toFixed(1)+' km':x.m+' m'}</span></li>`).join('')}<li>${t('Dumating sa ','Arrive at ')+esc(where(l.to))}</li></ol></details>`}
  else if(l.mode==='tri'){what=t(`Tricycle mula ${esc(where(l.from))} papunta sa ${esc(where(l.to))}`,`Tricycle from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${t('mga','about')} ${l.km.toFixed(1)} km${l.via&&l.via.length?' · '+t('dadaan sa ','via ')+l.via.map(esc).join(', '):''} · ${fmtMin(l.min)}`;tag='<div><span class="cm-tag">'+t('Bawat lungsod ang nagtatakda ng pamasahe sa tricycle. Tantiya lang ito.','Tricycle fares are set by each city. This is a guess.')+'</span></div>'}
@@ -645,7 +647,7 @@ function legHTML(l){
  else{const R=routes[l.route];what=esc(R.name);detail=`<span class="cm-bo"><b>${t('Sakay:','Board:')}</b> ${esc(where(l.from))}</span><i class="cm-sep"> · </i><span class="cm-bo"><b>${t('Baba:','Get off:')}</b> ${esc(where(l.to))}</span><i class="cm-sep"> · </i><span class="cm-km">${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}</span>`;
   if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}
   if(l.mode==='l1'||l.mode==='l2'||l.mode==='m3')tag=advLeg(l)+tag}
- return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span>${l.at!=null?`<span class="cm-at">${fmtClock(l.at)}</span>`:''}<h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}<small>${fmtMin(l.min)}</small></div></li>`;
+ return `<li class="cm-leg ${l.mode}" style="--c:${c}"><div class="cm-rail"><i></i></div><div><span class="cm-mode">${l.mode==='walk'?t('Lakad','Walk'):mn}</span>${l.at!=null?`<span class="cm-at">${fmtClock(l.at)}</span>`:''}<h3>${what}</h3><p>${detail}</p>${tag}</div><div class="cm-fare">${l.fare?peso(l.fare):t('Libre','Free')}<small>${fmtMin(l.min)}</small>${est?`<em class="cm-est" title="${t('Tantiya: mas kaunti ang datos namin sa labas ng Metro Manila','Estimate: we have less data outside Metro Manila')}">${t('Tantiya','Estimate')}</em>`:''}</div></li>`;
 }
 function tripHTML(r,i){
  const j=r.j,TL=TRL(),L=LBL();
@@ -720,10 +722,12 @@ function notes(){
  if(CLOSED.size){const H=[...CLOSED].map(k=>LINES[k].name).join(', ');out.push(t(`Sarado na ang ${H} sa oras na iyan, kaya hindi ito isinama. Karaniwang tumatakbo ang tren mula mga 4:30 o 5 AM hanggang 9 o 11 PM.`,`${H} ${CLOSED.size>1?'are':'is'} closed at that hour, so it is left out. Trains usually run from about 4:30 or 5 AM to 9 to 11 PM.`))}
  if(RES.some(r=>r.j.legs.some(l=>l.late)))out.push(t('Mula 11 PM hanggang 4 AM, kaunti ang jeep at bus kaya mas matagal ang hintay. Dinoble namin ang oras ng paghihintay.','From 11 PM to 4 AM fewer jeeps and buses run, so waits are longer. We doubled the waiting time.'));
  // outside Metro Manila our route data is thinner: say so on any trip that leaves it
- if(RES.length&&A&&B&&(!inMM(A)||!inMM(B)))out.push(t('Mas kaunti ang datos namin sa labas ng Metro Manila. Baka may kulang na jeep o bus, o luma na ang ruta, at tantiya lang ang oras at pamasahe. Magtanong sa terminal o sa driver, at tingnan ang signboard.','We have less route data outside Metro Manila. Some jeeps or buses may be missing or out of date, and times and fares are estimates. Ask at the terminal or the driver, and check the signboard.'));
+ if(RES.length&&A&&B&&(!inMM(A)||!inMM(B)))out.push(t('Mas kaunti ang datos namin sa labas ng Metro Manila. Baka may kulang na jeep o bus, o luma na ang ruta, at tantiya lang ang oras at pamasahe. Magtanong sa terminal o sa driver, at tingnan ang signboard.','We have less route data outside Metro Manila. Some jeeps or buses may be missing or out of date, and times and fares are estimates. Ask at the terminal or the driver, and check the signboard.')+` <button type="button" class="cm-linkbtn" data-cm-missing>${t('Alam mo ang tamang ruta? I-report mo','Know the right route? Report it')}</button>`);
  return out.map(x=>`<p class="cm-note">${x}</p>`).join('');
 }
 // ---------- Train status and advisories: from the LRTA, LRMC and DOTr MRT-3 pages, read by the report server ----------
+// the provincial note's report button opens the same form as "Kulang na ruta" under the results
+document.addEventListener('click',e=>{if(e.target.closest('[data-cm-missing]')){const b=document.querySelector('.ct-missing button');if(b)b.click()}});
 let ADV=null;
 const mnlTime=ms=>new Date(ms).toLocaleTimeString(t('fil-PH','en-PH'),{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'});
 const mnlDate=ms=>new Date(ms).toLocaleDateString(t('fil-PH','en-PH'),{timeZone:'Asia/Manila',month:'short',day:'numeric'});
