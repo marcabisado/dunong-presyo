@@ -122,7 +122,7 @@ async function config(){
 }
 function gis(){return window.google&&google.accounts&&google.accounts.id?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function signIn(){
- dlg.innerHTML=`<form method="dialog"><h3>${t('Mag-sign in sa Google','Sign in with Google')}</h3><p>${t('Para magamit ang mga naka-save na lugar at kamakailang biyahe sa ibang phone o computer. Ang listahan lang ang itatago namin, hindi ang email o pangalan mo.','So your saved places and recent trips show on your other phones and computers. We keep only the list, not your email or name.')}</p>
+ dlg.innerHTML=`<form method="dialog"><h3>${t('Mag-sign in sa Google','Sign in with Google')}</h3><p>${t('Para magamit ang mga naka-save na lugar at kamakailang biyahe sa ibang phone o computer. Ang listahan lang ang itatago namin, hindi ang email o pangalan mo.','So your saved places and recent trips show on your other phones and computers. We keep only the list, not your email or name.')} <a href="/pangako/#commute" target="_blank" rel="noopener">${t('Basahin ang pangako namin','Read our promise')}</a></p>
   <div id="c-gbtn" class="cm-sv-g">${t('Nilo-load…','Loading…')}</div><p class="cm-sv-msg" role="alert"></p><p class="cm-sv-btns"><button class="btn line" value="x">${t('Kanselahin','Cancel')}</button></p></form>`;
  dlg.showModal();const msg=dlg.querySelector('.cm-sv-msg'),g=dlg.querySelector('#c-gbtn');
  try{await gis();
