@@ -64,6 +64,7 @@ const cell=(lat,lng)=>Math.floor(lat/0.005)+':'+Math.floor(lng/0.005);
 const near=(p,km)=>{const out=[],r=Math.ceil(km/0.55),a=Math.floor(p.lat/0.005),b=Math.floor(p.lng/0.005);
  for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(const s of grid.get((a+i)+':'+(b+j))||[]){const d=hav(p,stops[s]);if(d<=km)out.push([s,d])}
  return out.sort((x,y)=>x[1]-y[1])};
+const gridAdd=i=>{const s=stops[i],c=cell(s.lat,s.lng);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(i)};
 function addRoute(name,mode,ids,line,f,x={}){
  const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+hav(stops[ids[i-1]],stops[ids[i]])*f;
  const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
@@ -81,7 +82,7 @@ function build(data,osm,lm,ex){
  for(const [k,L] of Object.entries(LINES)){
   L.ids=L.st.map(([n,lat,lng])=>{stops.push({name:n,lat,lng,line:k});byStop.push([]);return stops.length-1});
  }
- stops.forEach((s,i)=>{const c=cell(s.lat,s.lng);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(i)});
+ stops.forEach((s,i)=>gridAdd(i));
  for(const [name,ids] of data.routes)addRoute(name,'jeep',ids,null,1.08,{src:'2015',pen:4});
  // tools/commute/extra.py lists broken OSM routes to drop and one-way ones to also ride in reverse
  const drop=new Set(ex&&ex.drop||[]),rev=new Set(ex&&ex.rev||[]);
@@ -103,6 +104,32 @@ function build(data,osm,lm,ex){
  stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng})});
  stops.forEach(s=>{if(!s.line&&s.name&&!s.term&&cnt[s.name]<=2)push(s.name,{name:s.name,lat:s.lat,lng:s.lng,tri:/Antipolo|Bacoor|Dasmari|Montalban|San Mateo|Cainta|Taytay|Binangonan|Imus|Molino/.test(s.name)})});
  places=opts.sort((a,b)=>a[0].localeCompare(b[0]));
+ allOpts=places.map(o=>`<option value="${esc(o[0])}">`).join('');$('places').innerHTML=allOpts;$('places').dataset.all='1';
+}
+// ---------- Regional route packs (tools/commute/packs.py): loaded when a trip starts or ends in, or crosses, their area ----------
+let PACKS=[],TOWNS=[];const packP=new Map();
+const SRC_PEN={lugar:2,parasol:1};
+function addPack(P){
+ const s0=stops.length;
+ for(const [lat,lng,name,term] of P.stops){stops.push({name:name||'',lat,lng,term:!!term});byStop.push([]);gridAdd(stops.length-1)}
+ for(const [name,ref,mode,jt,free,f,ids,charge,src] of P.routes){const lh=mode==='prov'||mode==='p2p';
+  addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,pen:(lh?3:0)+(SRC_PEN[src]||0),lh})}
+ // walking links (400 m) to and from the new stops
+ for(let i=s0;i<stops.length;i++){foot[i]=[];for(const [t,d] of near(stops[i],0.4))if(t!==i){foot[i].push([t,d*1.3]);if(t<s0)foot[t].push([i,d*1.3])}}
+}
+function needPacks(A,B){
+ const pad=.15,lo=[Math.min(A.lat,B.lat),Math.min(A.lng,B.lng)],hi=[Math.max(A.lat,B.lat),Math.max(A.lng,B.lng)];
+ return PACKS.filter(k=>!(k.bbox[0]-pad>hi[0]||k.bbox[2]+pad<lo[0]||k.bbox[1]-pad>hi[1]||k.bbox[3]+pad<lo[1]));
+}
+function loadPacks(A,B){
+ return Promise.all(needPacks(A,B).map(k=>{
+  if(!packP.has(k.key))packP.set(k.key,fetch('/data/commute/packs/'+k.key+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(addPack).catch(()=>{packP.delete(k.key)}));
+  return packP.get(k.key)}));
+}
+function addTowns(T){
+ TOWNS=T.towns;const have=new Set(places.map(o=>o[0]));
+ for(const [n,lat,lng] of TOWNS)if(!have.has(n))places.push([n,{name:n,lat,lng,tri:true}]);
+ places.sort((a,b)=>a[0].localeCompare(b[0]));
  allOpts=places.map(o=>`<option value="${esc(o[0])}">`).join('');$('places').innerHTML=allOpts;$('places').dataset.all='1';
 }
 // ---------- More places: about 300,000 stores, eateries, buildings, streets and more, loaded only as you type ----------
@@ -257,7 +284,7 @@ const fmtMin=m=>{m=Math.round(m/5)*5||5;return m<60?m+' min':Math.floor(m/60)+' 
 let RES=[],cur=0,A=null,B=null,O={tr:'mod'};
 function trafficNow(){const v=$('traffic').value;if(v!=='auto')return v;const d=new Date(),h=d.getHours()+d.getMinutes()/60,wk=d.getDay()%6!==0;if(h<5||h>=22)return'light';if(wk&&((h>=6&&h<9.5)||(h>=16.5&&h<20)))return'heavy';return'mod'}
 // unnamed stops: say which town or landmark they are near
-const nearTown=p=>{let best=null,bd=4;for(const q of [...PLACES,...PROV_PLACES]){const d=hav(p,{lat:q[1],lng:q[2]});if(d<bd){bd=d;best=q[0]}}return best?t('isang hintuan malapit sa ','a stop near ')+best:t('isang hintuan sa daang ito','a stop on this road')};
+const nearTown=p=>{let best=null,bd=4;for(const q of [...PLACES,...PROV_PLACES,...TOWNS]){const d=hav(p,{lat:q[1],lng:q[2]});if(d<bd){bd=d;best=q[0]}}return best?t('isang hintuan malapit sa ','a stop near ')+best:t('isang hintuan sa daang ito','a stop on this road')};
 const where=i=>i===-1?A.name:i===-2?B.name:stops[i].line?stops[i].name+(stops[i].line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')):(stops[i].name||nearTown(stops[i]));
 function legHTML(l){
  const [mn,c]=MODE[l.mode];let what,detail,tag='';
@@ -268,6 +295,8 @@ function legHTML(l){
   const on=where(l.from),off=where(l.to);
   detail=`${t('Sumakay sa ','Board at ')+esc(on)}${off?t(', bumaba sa ',', get off at ')+esc(off):''} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
   tag=R.src==='manual'?'<div><span class="cm-tag">'+t('Idinagdag namin mula sa Google Maps (Dis. 2026). Tingnan ang signboard.','Added by us from Google Maps (Dec 2026). Check the signboard.')+'</span>'+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':R.src==='osm'?'<div><span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&!R.charge?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
+  if(R.src==='parasol')tag='<div><span class="cm-tag">'+t('Mula sa SafeTravelPH (sinundan gamit ang GPS, 2026). Tingnan ang signboard.','From SafeTravelPH (traced by GPS, 2026). Check the signboard.')+'</span></div>';
+  else if(R.src==='lugar')tag='<div><span class="cm-tag">'+t('Mula sa route plan ng lungsod (Lugar.ph). Tantiya ang dinadaanan; tingnan ang signboard.','From the city\'s route plan (Lugar.ph). The path is estimated; check the signboard.')+'</span></div>';
   if(l.mode==='jeep'&&!R.jt)tag+='<div><span class="cm-tag">'+t('Hindi nakalista kung tradisyonal o modern. Pamasahe ng tradisyonal ang ginamit; '+peso(fareR({...R,jt:'mod'},l.km,O))+' kung modern.','Not listed as traditional or modern. Traditional fare used; '+peso(fareR({...R,jt:'mod'},l.km,O))+' if it is a modern jeep.')+'</span></div>'}
  else{const R=routes[l.route];what=t(`${esc(R.name)} mula ${esc(where(l.from))} hanggang ${esc(where(l.to))}`,`${esc(R.name)} from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}`;
   if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}
@@ -447,7 +476,8 @@ async function go(auto){
  document.dispatchEvent(new CustomEvent('commute:trip',{detail:{f:endParam('from'),t:endParam('to'),fn:A.name,tn:B.name,auto:auto===true}}));
  const o={disc:$('pax').value==='disc',tr:trafficNow()};O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
- setTimeout(()=>{RES=plan(A,B,o);cur=0;render()},30);
+ const a0=A,b0=B;
+ loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;RES=plan(A,B,o);cur=0;render()},30));
 }
 function render(){
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+'</div>';return}
@@ -458,7 +488,7 @@ document.addEventListener('presyo:lang',()=>{advPanel();if(RES.length)render()})
 for(const id of['from','to'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('pax').addEventListener('change',()=>RES.length&&go());$('traffic').addEventListener('change',()=>RES.length&&go());
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown,more:XP,
+window.CommuteMo={plan,find,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
@@ -469,12 +499,15 @@ async function load(){
  try{
   const lmP=fetch('/data/commute/places.json').then(r=>r.json()).catch(()=>null);
   const exP=fetch('/data/commute/extra-routes.json').then(r=>r.json()).catch(()=>null);
+  const pkP=fetch('/data/commute/packs/index.json').then(r=>r.json()).catch(()=>null);
+  const twP=fetch('/data/commute/towns.json').then(r=>r.json()).catch(()=>null);
   const osm=await (await fetch('/data/commute/osm-routes.json')).json();
   const res=await fetch('/data/commute/jeepney-routes.json');
   const reader=res.body.getReader();const parts=[];let got=0;
   for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('Nilo-load ang 2015 na ruta ng jeep… ','Loading 2015 jeepney routes… ')+Math.round(got/1024)+' KB'}
   const text=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
   build(JSON.parse(text),osm,await lmP,await exP);
+  const pk=await pkP,tw=await twP;if(pk)PACKS=pk.packs;if(tw)addTowns(tw);
   // links like /commute/?from=Cubao&to=Makati open with the trip filled in
   const q=new URLSearchParams(location.search);if(q.get('from'))$('from').value=q.get('from');if(q.get('to'))$('to').value=q.get('to');
   const sample=!$('from').value&&!$('to').value;if(sample){$('from').value='SM North EDSA';$('to').value='Intramuros'}

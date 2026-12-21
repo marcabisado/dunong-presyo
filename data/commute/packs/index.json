@@ -1,0 +1,119 @@
+{
+ "packs": [
+  {
+   "key": "nluzon",
+   "name": [
+    "Hilagang Luzon",
+    "Northern Luzon"
+   ],
+   "bbox": [
+    14.55,
+    120.469,
+    16.502,
+    121.029
+   ],
+   "routes": 151,
+   "modes": {
+    "prov": 2,
+    "jeep": 149
+   },
+   "src": [
+    "lugar",
+    "osm",
+    "parasol"
+   ],
+   "bytes": 80803
+  },
+  {
+   "key": "sluzon",
+   "name": [
+    "Timog Luzon at Bicol",
+    "Southern Luzon and Bicol"
+   ],
+   "bbox": [
+    12.49,
+    120.46,
+    14.689,
+    124.641
+   ],
+   "routes": 68,
+   "modes": {
+    "uv": 6,
+    "prov": 28,
+    "jeep": 34
+   },
+   "src": [
+    "lugar",
+    "osm"
+   ],
+   "bytes": 65219
+  },
+  {
+   "key": "west",
+   "name": [
+    "Mindoro at Palawan",
+    "Mindoro and Palawan"
+   ],
+   "bbox": [
+    9.74,
+    118.691,
+    9.844,
+    118.755
+   ],
+   "routes": 11,
+   "modes": {
+    "jeep": 11
+   },
+   "src": [
+    "parasol"
+   ],
+   "bytes": 3608
+  },
+  {
+   "key": "visayas",
+   "name": [
+    "Visayas",
+    "Visayas"
+   ],
+   "bbox": [
+    10.131,
+    122.454,
+    12.505,
+    125.265
+   ],
+   "routes": 172,
+   "modes": {
+    "prov": 5,
+    "jeep": 166,
+    "uv": 1
+   },
+   "src": [
+    "lugar",
+    "osm",
+    "parasol"
+   ],
+   "bytes": 175132
+  },
+  {
+   "key": "mindanao",
+   "name": [
+    "Mindanao",
+    "Mindanao"
+   ],
+   "bbox": [
+    7.05,
+    124.569,
+    8.516,
+    125.661
+   ],
+   "routes": 59,
+   "modes": {
+    "jeep": 59
+   },
+   "src": [
+    "lugar"
+   ],
+   "bytes": 54413
+  }
+ ]
+}
