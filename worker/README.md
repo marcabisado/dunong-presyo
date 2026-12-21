@@ -100,6 +100,16 @@ Saved places (Home, Work, your own) and recent trips work with no setup: they st
 
 What the server keeps: a scrambled form of the Google account id, the saved list, and a random sign-in key per device (180 days). No email, name or picture. "Burahin ang naka-sync" on the page deletes the list and every sign-in key. The list is in the nightly backup like the other tables.
 
+## Commute Mo: live traffic (optional, TomTom)
+
+When someone plans a trip that leaves now, the app asks `GET /api/traffic/12/x/y` for TomTom's traffic flow tiles on the roads of the shown trips, and times each jeep, bus, UV and tricycle ride by how fast those roads are moving compared with an empty road. The Worker keeps each tile for 10 minutes and shares it with everyone, so TomTom is asked at most once per tile every 10 minutes no matter how many people use the app. Trains and the EDSA Carousel busway are not affected. With no key, over the allowance, or when TomTom fails, the app keeps its own light / moderate / heavy estimates.
+
+1. Make a free account at [developer.tomtom.com](https://developer.tomtom.com/) and copy the API key it makes for you (Dashboard › Keys). No card is needed for the free tier.
+2. GitHub › this repo › Settings › Secrets and variables › Actions › New repository secret: `TOMTOM_KEY` = that key.
+3. Run **Actions › Deploy the report server** (or merge any change to `worker/worker.js`). It puts the key in the Worker.
+
+The free tier (December 2026) includes 200,000 traffic tile requests a month. The Worker stops at `TRAFFIC_DAILY` requests a Manila day (default 6,000, about 180,000 a month) and then answers "no live traffic" until midnight. Metro Manila is about 20 tiles, so even with every tile asked for every 10 minutes from 5 AM to 11 PM it uses about 2,200 a day. Usage is counted in the D1 table `rate` (`key = 'tomtom'`).
+
 ## Backups
 
 - Nightly into `presyo-backup/backups/YYYYMMDD/HHMM/`, one JSONL file per table; the last 35 runs are kept.
