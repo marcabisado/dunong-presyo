@@ -269,6 +269,7 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-leg p{margin:4px 0 0;color:var(--soft);font-size:15px}
 .cm-bo{display:block;color:var(--ink);line-height:1.35;margin-top:2px}.cm-bo b{display:inline-block;min-width:3.6em;color:var(--soft);font-weight:700}.cm-bo small{color:var(--soft);font-size:13px}.cm-sep{display:none}.cm-km{display:block;font-size:14px;margin-top:3px}
 .cm-also{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px;font-size:14px;color:var(--soft)}.cm-chip{display:inline-block;padding:1px 9px;border-radius:999px;border:1.5px solid var(--c,var(--line));color:var(--ink);font-weight:700;font-size:13.5px;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cm-more{font-size:13.5px}
+.cm-est{display:block;margin-top:3px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--tri);border:1.5px solid var(--tri);border-radius:6px;padding:0 5px;text-align:center}.cm-linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--acd);text-decoration:underline;cursor:pointer}
 .cm-rd{margin-top:6px;font-size:14px}.cm-rd>summary{cursor:pointer;color:var(--acd);font-weight:600}.cm-rd .cm-rn{font-size:14px;margin:4px 0 0}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
 .cm-rn{display:block;font-size:14px;font-weight:600;color:var(--muted,#5b6577);margin-top:2px}
