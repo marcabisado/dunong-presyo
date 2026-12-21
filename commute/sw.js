@@ -12,7 +12,8 @@
 const VERSION = 'v1';
 const SHELL = 'cm-shell-' + VERSION, DATA = 'cm-data-' + VERSION, TILES = 'cm-tiles-' + VERSION;
 const PAGE = '/commute/';
-const CORE_DATA = ['/data/commute/osm-routes.json', '/data/commute/jeepney-routes.json', '/data/commute/places.json', '/data/commute/extra-routes.json', '/data/commute/search/index.json'];   // the place search files (19 MB in all) are saved as they are used
+const CORE_DATA = ['/data/commute/osm-routes.json', '/data/commute/jeepney-routes.json', '/data/commute/places.json', '/data/commute/extra-routes.json', '/data/commute/search/index.json',
+  '/data/commute/towns.json', '/data/commute/packs/index.json'];   // the place search files (19 MB in all) are saved as they are used
 const MAX_TILES = 1500, TILE_DAYS = 7;
 const KEEP_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'dunong.org'];   // fonts and the Dunong logos in the top bar
 
@@ -41,6 +42,11 @@ async function saveShell() {
 async function saveData() {
   const cache = await caches.open(DATA);
   await Promise.all(CORE_DATA.map(u => cache.match(u).then(hit => hit || cache.add(u))));
+  // the regional route packs are small (under 0.5 MB together), so all of them are saved too
+  try {
+    const idx = await (await cache.match('/data/commute/packs/index.json')).json();
+    await Promise.all((idx.packs || []).map(k => '/data/commute/packs/' + k.key + '.json').map(u => cache.match(u).then(hit => hit || cache.add(u).catch(() => {}))));
+  } catch (err) {}
 }
 
 self.addEventListener('install', e => {
