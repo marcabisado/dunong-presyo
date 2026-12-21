@@ -68,6 +68,21 @@
   draw();
 })();
 
+/* Options (passenger, time, traffic, priority, avoid) sit folded in one line; its label says what is set. */
+(function () {
+  var det = document.querySelector('.cm-optd'), sum = document.getElementById('c-optsum');
+  if (!det || !sum) return;
+  var P = window.Py || { t: function (a) { return a; } }, t = function (tl, en) { return P.t(tl, en); };
+  var label = function () {
+    var bits = [];
+    det.querySelectorAll('.cm-opts select').forEach(function (s) { if (s.selectedIndex > 0) bits.push(s.options[s.selectedIndex].text); });
+    var av = det.querySelectorAll('input[type=checkbox]:checked').length;
+    if (av) bits.push(t('iwas ', 'avoid ') + av);
+    sum.textContent = t('Mga opsyon', 'Options') + (bits.length ? ': ' + bits.join(' · ') : t(' (pasahero, oras, iwasan)', ' (passenger, time, avoid)'));
+  };
+  det.addEventListener('change', label); document.addEventListener('presyo:lang', label); window.addEventListener('load', label); label();
+})();
+
 /* App mode (html.cm-am, set in the page head when Commute Mo runs as an installed app): the planner first,
    results right under it, options folded away, and short links in place of the website's reading sections. */
 (function () {
@@ -77,22 +92,6 @@
   var main = document.querySelector('main.wrap'); if (!main) return;
   var tag = function (sel, k) { var e = document.querySelector(sel); var s = e && e.closest('section'); if (s) s.classList.add('cm-amk', k); return s; };
   tag('#c-form', 'cm-amk-form'); var out = tag('#c-out', 'cm-amk-out'); tag('#c-status', 'cm-amk-st');
-  // options (passenger, time, traffic, priority, avoid) folded into one line
-  var opts = document.querySelector('.cm-opts');
-  if (opts) {
-    var det = document.createElement('details'); det.className = 'cm-optd';
-    var sum = document.createElement('summary'); det.appendChild(sum);
-    opts.parentNode.insertBefore(det, opts); det.appendChild(opts);
-    var avoid = document.querySelector('.cm-avoid'); if (avoid) det.appendChild(avoid);
-    var label = function () {
-      var bits = [];
-      opts.querySelectorAll('select').forEach(function (s) { if (s.selectedIndex > 0) bits.push(s.options[s.selectedIndex].text); });
-      var av = det.querySelectorAll('input[type=checkbox]:checked').length;
-      if (av) bits.push(t('iwas ', 'avoid ') + av);
-      sum.textContent = t('Mga opsyon', 'Options') + (bits.length ? ': ' + bits.join(' · ') : t(' (pasahero, oras, iwasan)', ' (passenger, time, avoid)'));
-    };
-    det.addEventListener('change', label); document.addEventListener('presyo:lang', label); label();
-  }
   // links to what the hidden sections held
   var links = document.createElement('nav'); links.className = 'cm-amlinks';
   var en = /^\/en\//.test(location.pathname) ? '/en' : '';
