@@ -1,0 +1,42 @@
+{
+  "packageId": "org.dunong.commutemo",
+  "host": "presyo.dunong.org",
+  "name": "Commute Mo: ruta at pamasahe",
+  "launcherName": "Commute Mo",
+  "display": "standalone",
+  "themeColor": "#101F40",
+  "themeColorDark": "#101F40",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#13233A",
+  "navigationDividerColor": "#00000000",
+  "navigationDividerColorDark": "#00000000",
+  "backgroundColor": "#101F40",
+  "enableNotifications": true,
+  "startUrl": "/commute/?app=android",
+  "iconUrl": "https://presyo.dunong.org/assets/commute-icon-512.png",
+  "maskableIconUrl": "https://presyo.dunong.org/assets/commute-icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./upload-key.keystore",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://presyo.dunong.org/commute/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": { "enabled": true }
+  },
+  "alphaDependencies": { "enabled": false },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://presyo.dunong.org/commute/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}

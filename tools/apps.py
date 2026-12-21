@@ -139,7 +139,10 @@ APPS.append(dict(
  script='/assets/papeles.js'))
 
 # ---------------------------------------------------------------- Commute Mo
-CM_CSS = '''.cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+CM_CSS = '''.cm-app{margin:0 0 14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
+.cm-app-inst{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card)}.cm-app-inst img{border-radius:10px;flex:none}.cm-app-inst div{flex:1;min-width:0}.cm-app-inst b{display:block}.cm-app-inst span{font-size:14px;color:var(--muted,inherit)}.cm-app-inst .btn{flex:none}
+.cm-app-x{flex:none;border:0;background:none;font-size:24px;line-height:1;padding:4px 6px;cursor:pointer;color:inherit}
+.cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .cm-share button{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--acd);font-weight:700;cursor:pointer}
 .cm-share button[data-share=fb]{background:#1877f2;border-color:#1877f2;color:#fff}
 @media(max-width:520px){.cm-tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.cm-tr i{grid-column:1/-1}.cm-tr b{white-space:nowrap;text-align:right}.cm-traffic{gap:8px}}
@@ -222,7 +225,12 @@ CM_RULES_HTML = ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (T(esc(a[
 
 APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS, category='TravelApplication', og='/assets/commute-og.png',
- head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js'],
+ head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', libs=['/assets/leaflet/leaflet.js', '/assets/commute-pwa.js'],
+ # its own home screen icon, and the manifest that makes it installable (offline: commute/sw.js, registered by commute-pwa.js)
+ icons=('<link rel="icon" href="/assets/commute-icon-48.png" type="image/png" sizes="48x48"><link rel="icon" href="/assets/commute-icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/commute-icon-180.png">'
+        '<link rel="manifest" href="/commute/manifest.webmanifest"><meta name="theme-color" content="#101f40">'
+        '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
+        '<meta name="apple-mobile-web-app-title" content="Commute Mo"><meta name="apple-mobile-web-app-status-bar-style" content="default">'),
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
  desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna, pamasahe, at oras ng biyahe ayon sa trapiko.',
        'Enter where you are and where you are going. Commute Mo shows the route by jeep, bus, P2P, provincial bus, LRT and MRT in Metro Manila, Bulacan, Pampanga, Cavite and Laguna, the fare for every ride, and the travel time in light, moderate and heavy traffic.'),
@@ -230,6 +238,7 @@ APPS.append(dict(
  lead=('Saan ka galing, saan ka pupunta? Alamin ang pinakamabilis at pinakamurang paraan ng pag-commute, magkano ang kabuuang pamasahe, at gaano katagal ang biyahe depende sa trapiko.',
        'Where are you coming from, and where are you going? See the fastest and cheapest way to commute, the total fare, and how long the trip takes depending on traffic.'),
  main='''
+<div id="c-app" class="cm-app" hidden></div>
 <section class="card tool cm" aria-labelledby="h-cm">
  <h2 class="sh" id="h-cm">''' + T('Saan ka pupunta?', 'Where are you going?') + '''</h2>
  <form id="c-form" autocomplete="off">
@@ -334,7 +343,7 @@ def render(app, ctx, topic_guides):
 <title data-en="{esc(title[1])} · Dunong Presyo">{esc(title[0])} · Dunong Presyo</title>
 <meta name="description" content="{esc(desc[0])}">
 <link rel="canonical" href="{ctx['SITE']}{path}">{alt}
-<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">
+{app.get('icons', '<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-180.png"><meta name="theme-color" content="#cfe2f7">')}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Dunong Presyo"><meta property="og:title" content="{esc(title[0])}"><meta property="og:description" content="{esc(desc[0])}"><meta property="og:url" content="{ctx['SITE']}{path}"><meta property="og:image" content="{ctx['SITE']}{app.get('og', '/assets/og.png')}"><meta name="twitter:card" content="summary_large_image">
 {ld}
 {ctx['HEAD_FONTS']}
