@@ -197,6 +197,7 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
 .cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
 .cm-tag.ok{border-color:var(--green);color:var(--green)}
+.cm-steps{margin-top:6px;font-size:15px}.cm-steps summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px;display:flex;align-items:center}.cm-steps ol{margin:4px 0 0;padding-left:22px;color:var(--soft)}.cm-steps li{padding:3px 0}.cm-steps li span{color:var(--soft);font-size:13.5px;white-space:nowrap}
 .cm-end{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;padding-top:4px;font-weight:700}
 .cm-end i{width:19px;height:19px;border-radius:4px;background:var(--ink);margin:3px auto 0}
 .cm-empty{padding:22px;border:2px dashed var(--line);border-radius:12px}

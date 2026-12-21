@@ -37,17 +37,18 @@ TRIPS = [
  ('san-fernando-to-angeles', 'San Fernando City, Pampanga', 'Angeles City, Pampanga'),
 ]
 
-JS = r'''([a, b]) => {
+JS = r'''async ([a, b]) => {
  const C = window.CommuteMo, A = C.find(a), B = C.find(b);
  if (!A || !B) return {error: 'not found: ' + (!A ? a : b)};
  const o = {disc: false, tr: 'mod'};
- const res = C.plan(A[1], B[1], o);
+ // walks and tricycle rides measured along the streets, as the app shows them
+ const res = await C.refine(C.plan(A[1], B[1], o), o, A[1], B[1]);
  const nm = i => i === -1 ? A[1].name : i === -2 ? B[1].name : C.stops[i].line ? C.stops[i].name + (C.stops[i].line === 'CR' ? ' Carousel stop' : ' station') : (C.stops[i].name || C.nearTown(C.stops[i]).replace(/^a stop near /, 'near ').replace(/^isang hintuan malapit sa /, 'near '));
  const leg = l => {const R = l.route != null ? C.routes[l.route] : null;
   return {mode: l.mode, line: R && R.line || null, name: R && !R.line ? R.name : null, ref: R && R.ref || null, jt: R && R.jt || null, src: R && R.src || null,
    from: nm(l.from), to: nm(l.to), km: +l.km.toFixed(2), fare: l.fare, min: Math.round(l.min), n: l.n || null,
    tr: Object.fromEntries(['light', 'mod', 'heavy'].map(t => [t, Math.round(l.mode === 'walk' ? l.min : C.mins(l.sm, l.km, t))]))}};
- const disc = C.plan(A[1], B[1], {disc: true, tr: 'mod'});
+ const od = {disc: true, tr: 'mod'}, disc = await C.refine(C.plan(A[1], B[1], od), od, A[1], B[1]);
  return {from: A[0], to: B[0], fromLL: [A[1].lat, A[1].lng], toLL: [B[1].lat, B[1].lng],
   trips: res.map(r => ({tags: r.tags, fare: r.j.fare, min: Math.round(r.j.min), rides: r.j.rides, legs: r.j.legs.map(leg)})),
   discFare: disc.length ? Math.min(...disc.map(r => r.j.fare)) : null};
