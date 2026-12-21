@@ -40,6 +40,7 @@ TRIPS = [
 JS = r'''async ([a, b]) => {
  const C = window.CommuteMo, A = C.find(a), B = C.find(b);
  if (!A || !B) return {error: 'not found: ' + (!A ? a : b)};
+ await C.loadPacks(A[1], B[1]);
  const o = {disc: false, tr: 'mod'};
  // walks and tricycle rides measured along the streets, as the app shows them
  const res = await C.refine(C.plan(A[1], B[1], o), o, A[1], B[1]);
@@ -74,7 +75,7 @@ async def main(base, out):
         pg = await b.new_page()
         await pg.route('https://**', lambda r: r.abort())
         await pg.goto(base + '/commute/')
-        await pg.wait_for_function("window.CommuteMo && window.CommuteMo.stops.length > 1000", timeout=90000)
+        await pg.wait_for_function("window.CommuteMo && window.CommuteMo.stops.length > 1000 && window.CommuteMo.PACKS.length > 0", timeout=90000)
         data = {'checked': '2026-12-20', 'trips': [], 'fares': await pg.evaluate(FARES)}
         for slug, a, c in TRIPS:
             r = await pg.evaluate(JS, [a, c])
