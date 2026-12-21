@@ -31,6 +31,24 @@ ol.pick .fee{font-size:22px;font-weight:700}ol.pick .tip{margin:6px 0;padding:8p
 label.ftj{padding:12px;border-radius:12px;background:var(--band)}
 .gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}.gl a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit}.gl a b{display:block;font-size:16.5px;line-height:1.25}.gl a span{display:block;color:var(--soft);font-size:14.5px;margin-top:4px}
 .srcs{font-size:14.5px}.srcs li{margin:6px 0}
+.cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
+.cm-sv-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:2px 0 6px}.cm-sv-h{font-weight:700;font-size:15px}
+.cm-sv-tg{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--soft);font-weight:600}
+.cm-sv-tg button{min-height:36px;min-width:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;display:inline-grid;place-items:center}
+.cm-sv-tg button[aria-pressed=true]{border-color:var(--acd);box-shadow:0 0 0 2px var(--acd) inset}.cm-sv-tg .cm-pin,.cm-sv-opt .cm-pin{transform:none;border-radius:50%;width:22px;height:22px;box-shadow:none;border:0;font-size:12px}
+.cm-sv-list{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cm-sv-c{display:inline-flex;align-items:center}
+.cm-sv-p{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-sv-empty,.cm-sv-add{border-style:dashed;border-color:var(--soft);color:var(--soft);font-weight:600}.cm-sv-empty small{font-size:15px}
+.cm-sv-x{min-height:36px;min-width:36px;margin-left:2px;border-radius:50%;border:0;background:var(--redbg);color:var(--red);font-size:20px;font-weight:700;cursor:pointer}
+.cm-sv-ed,.cm-sv-link{background:none;border:0;padding:6px 2px;color:var(--acd);font-weight:700;font-size:15px;cursor:pointer;text-decoration:underline}
+.cm-sv-rec{list-style:none;margin:0;padding:0}.cm-sv-rec li{display:flex;align-items:center;gap:4px;margin:4px 0}
+.cm-sv-r{flex:1;display:flex;gap:8px;align-items:center;min-height:42px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15.5px;text-align:left;cursor:pointer;min-width:0}
+.cm-sv-r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.cm-sv-r i{font-style:normal;color:var(--soft);flex:none}
+.cm-sv-sync{margin:8px 0 0;font-size:14.5px;color:var(--soft)}.cm-sv-sync .cm-sv-link{font-size:14.5px;padding:2px 0;text-align:left}
+.cm-sv-dlg{border:0;border-radius:16px;padding:18px 18px 8px;max-width:min(92vw,430px);width:100%;color:var(--ink);background:var(--card)}.cm-sv-dlg::backdrop{background:rgba(10,20,40,.45)}
+.cm-sv-dlg h3{margin:0 0 8px}.cm-sv-dlg fieldset{border:0;padding:0;margin:10px 0}.cm-sv-dlg legend{font-weight:700;padding:0;margin-bottom:4px}
+.cm-sv-opt{display:flex;gap:8px;align-items:center;min-height:40px;font-size:16px}.cm-sv-opt input{width:20px;height:20px;accent-color:#1d5aa6}.cm-sv-dlg .in{width:100%;margin-top:4px}
+.cm-sv-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.cm-sv-btns .btn{min-height:44px;padding:8px 18px;font-size:16px}.cm-sv-msg{color:var(--red);font-weight:600;margin:4px 0;min-height:1em}.cm-sv-g{min-height:44px;margin:12px 0}
 .cm-share{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .cm-share button{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--acd);background:var(--card);color:var(--acd);font-weight:700;cursor:pointer}
 .cm-share button[data-share=fb]{background:#1877f2;border-color:#1877f2;color:#fff}
@@ -94,6 +112,28 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-end i{width:19px;height:19px;border-radius:4px;background:var(--ink);margin:3px auto 0}
 .cm-empty{padding:22px;border:2px dashed var(--line);border-radius:12px}
 .cm-scroll{overflow-x:auto}table.cm-rules th{width:auto}ul.cm-notes{margin:8px 0 0;padding-left:1.2em}ul.cm-notes li{margin:5px 0}
+.ct-go{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px}.ct-go .btn{flex:0 1 auto}
+.ct-replink{background:none;border:0;padding:6px 2px;color:var(--acd);font-weight:600;text-decoration:underline;cursor:pointer;font-size:15px}
+.ct-missing{margin:14px 0 0}
+html.ct-on{overflow:hidden}
+dialog.ct{max-width:none;width:100%;height:100%;max-height:none;margin:0;border-radius:0;inset:0}
+dialog.ct .ct-in{max-width:620px;margin:0 auto;padding:14px 16px 28px}
+.ct-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.ct-top>div{min-width:0}.ct-top .btn{flex:none;white-space:nowrap}.ct-top h3{margin:0;font-size:19px;line-height:1.25}.ct-top small{color:var(--soft);font-weight:600}
+.ct-gps{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--soft)}.ct-gps.ok{color:var(--green)}.ct-gps.bad{color:var(--red)}
+.ct-alert{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--mat);color:#13233a;font-size:17px;animation:ctp 1s ease-in-out 3}
+.ct-alert.now{background:var(--red);color:#fff}.ct-alert b{display:block;font-size:22px}.ct-alert .btn{margin-top:8px;background:#13233a;border-color:#13233a;color:#fff}
+@keyframes ctp{50%{transform:scale(1.02)}}@media(prefers-reduced-motion:reduce){.ct-alert{animation:none}}
+.ct-now{margin:12px 0 0;padding:14px;border:2px solid var(--acd);border-radius:16px;background:var(--card)}
+.ct-now h4{margin:6px 0 4px;font-size:19px;line-height:1.3}.ct-now p{margin:4px 0}.ct-step{display:block;font-size:13.5px;font-weight:700;color:var(--soft)}
+.ct-now .cm-mode{display:inline-block;margin-top:4px;padding:1px 10px;border-radius:999px;background:var(--c);color:#fff;font-size:13.5px;font-weight:700}
+.ct-off{font-size:16px}.ct-big{font-size:30px;font-weight:800;line-height:1.15;margin-top:10px!important}.ct-big small{font-size:16px;font-weight:600;color:var(--soft)}.ct-meta{color:var(--soft);font-weight:600}
+.ct-nav{display:flex;gap:10px;margin:12px 0 0}.ct-nav .btn{flex:1 1 0}.ct-nav .btn:last-child{flex:2 1 0}
+.ct-map{height:230px;margin:12px 0 0;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+ol.ct-steps{list-style:none;margin:12px 0 0;padding:0}ol.ct-steps li{padding:8px 0 8px 14px;border-left:4px solid var(--c,var(--line));margin:0 0 4px;font-size:15px}
+ol.ct-steps li b{margin-right:4px}ol.ct-steps li.done{opacity:.5}ol.ct-steps li.on{background:var(--band);border-radius:0 10px 10px 0;font-weight:600}ol.ct-steps li.end{--c:var(--ink)}
+.ct-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ct-ctx{margin:12px 0 0;font-size:14px}.ct-ctx summary{cursor:pointer;color:var(--acd);font-weight:600}.ct-ctx pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:var(--band);padding:8px 10px;border-radius:10px;max-height:180px;overflow:auto}
+.ct-resume{margin:0 0 16px}
 </style>
 <!--lan--><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "77a8cf904a3b4189ab30166551de8e02"}'></script><!--/lan-->
 </head>
@@ -116,6 +156,7 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
    <button type="button" class="cm-swap" id="c-swap" data-en-al="Swap from and to" aria-label="Swap from and to" data-tl-aria-label="Pagpalitin ang mula at papunta">⇄</button>
    <label class="f"><span><span data-tl="Papunta sa" data-en="To">To</span></span><input class="in" id="c-to" list="c-places" data-en-ph="Landmark, station or street" placeholder="Landmark, station or street" data-tl-placeholder="Landmark, istasyon o kalye"></label>
   </div>
+  <div id="c-saved" class="cm-saved" hidden></div>
   <div class="cm-opts">
    <label class="f"><span><span data-tl="Pasahero" data-en="Passenger">Passenger</span></span><select class="in" id="c-pax"><option value="reg" data-tl="Regular" data-en="Regular">Regular</option><option value="disc" data-tl="Estudyante, senior o PWD" data-en="Student, senior or PWD">Student, senior or PWD</option></select></label>
    <label class="f"><span><span data-tl="Trapiko" data-en="Traffic">Traffic</span></span><select class="in" id="c-traffic"><option value="auto" data-tl="Auto (ayon sa oras)" data-en="Auto (time of day)">Auto (time of day)</option><option value="light" data-tl="Light" data-en="Light">Light</option><option value="mod" data-tl="Moderate" data-en="Moderate">Moderate</option><option value="heavy" data-tl="Heavy" data-en="Heavy">Heavy</option></select></label>
@@ -151,7 +192,7 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 </main>
 <footer class="foot"><div class="in"><a href="/">Dunong Presyo</a><a href="/bigas/"><span data-tl="₱20 na Bigas" data-en="₱20 Rice">₱20 Rice</span></a><a href="/padala/">Padala Check</a><a href="/papeles/"><span data-tl="Presyo ng Papeles" data-en="Document Fees">Document Fees</span></a><a href="/krudo/">Krudo</a><a href="/en/commute/">Commute Mo</a><a href="/guides/" data-tl="Mga gabay" data-en="Guides">Guides</a><span>Made by <a href="https://dunong.org" target="_blank" rel="noopener">Dunong</a></span></div></footer>
 <!-- dunong-family --><nav class="dfam" aria-label="Dunong sites"><style>.dfam{border-top:1px solid rgba(127,140,150,.28);padding:22px max(5vw,16px) 26px;font:14px/1.45 system-ui,sans-serif;color:inherit}.dfam-in{max-width:980px;margin:0 auto}.dfam-h{margin:0 0 10px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.72}.dfam-h a{color:inherit;font-weight:700}.dfam ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.dfam li>*{display:block;height:100%;box-sizing:border-box;padding:10px 12px;border:1px solid rgba(127,140,150,.28);border-left:4px solid var(--dfc);border-radius:10px;color:inherit;text-decoration:none}.dfam a.dfam-c:hover,.dfam a.dfam-c:focus-visible{background:rgba(127,140,150,.10)}.dfam b{display:block;font-size:15px}.dfam b img{width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-right:7px}.dfam span{display:block;opacity:.75}.dfam em{font-style:normal;font-size:12px;opacity:.7}.dfam-fb{margin:12px 0 0;font-size:13.5px;opacity:.85}.dfam-fb a{color:inherit;font-weight:700}@media print{.dfam{display:none!important}}</style><div class="dfam-in"><p class="dfam-h">Bahagi ng <a href="https://dunong.org/">Dunong</a></p><ul><li style="--dfc:#ffb733"><a class="dfam-c" href="https://balita.dunong.org/"><b><img src="https://dunong.org/assets/strands/balita-128.png" alt="" width="20" height="20">Balitang Panalo</b><span>Good news para sa bawat Pilipino, araw-araw</span></a></li><li style="--dfc:#63cccb"><a class="dfam-c" href="https://basa.dunong.org/"><b><img src="https://dunong.org/assets/strands/basa-128.png" alt="" width="20" height="20">Dunong Basa</b><span>Bible-based reading practice para sa mga bata</span></a></li><li style="--dfc:#e3c786"><a class="dfam-c" href="https://agapay.dunong.org/"><b><img src="https://dunong.org/assets/strands/agapay-128.png" alt="" width="20" height="20">Dunong Agapay</b><span>Libreng tools para sa church, school at iba pang organization</span></a></li><li style="--dfc:#d9842f"><a class="dfam-c" href="https://damayan.dunong.org/"><b><img src="https://dunong.org/assets/strands/damayan-128.png" alt="" width="20" height="20">Dunong Damayan</b><span>Tulong-tulong sa oras ng pangangailangan: Akay burol at abuloy page, at mga gabay</span></a></li><li style="--dfc:#2f7fd0"><a class="dfam-c" href="https://presyo.dunong.org/"><b><img src="https://presyo.dunong.org/assets/icon-180.png" alt="" width="20" height="20">Dunong Presyo</b><span>Libreng tools sa presyo: gas, ₱20 na bigas, padala at papeles</span><em>Nandito ka · Home ›</em></a></li><li style="--dfc:#8fcf6a"><a class="dfam-c" href="https://laro.dunong.org/"><b><img src="https://dunong.org/assets/strands/laro-128.png" alt="" width="20" height="20">Dunong Laro</b><span>Libreng Bible games para sa mga bata at kabataan</span></a></li><li style="--dfc:#d9684f"><a class="dfam-c" href="https://bantay.dunong.org/"><b><img src="https://dunong.org/assets/strands/bantay-128.png" alt="" width="20" height="20">Dunong Bantay</b><span>Libreng gabay laban sa scam para sa bawat Pilipino</span></a></li><li style="--dfc:#1b6b3a"><a class="dfam-c" href="https://asenso.dunong.org/"><b><img src="https://asenso.dunong.org/strand-128.png" alt="" width="20" height="20">Dunong Asenso</b><span>Libreng tools para sa negosyo, ipon at pera</span></a></li></ul><p class="dfam-fb">May mali o suggestion? <a href="https://dunong.org/feedback/?page=https%3A%2F%2Fpresyo.dunong.org%2Fcommute%2F">Sabihin sa amin ›</a></p></div></nav><!-- /dunong-family -->
-<script src="/assets/presyo.js?v=6263878bc7"></script>
-<script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script><script src="/assets/commute.js?v=fe346f3394"></script>
+<script src="/assets/config.js?v=d657d15a7a"></script><script src="/assets/presyo.js?v=62f969f133"></script>
+<script src="/assets/leaflet/leaflet.js?v=5a640ff863"></script><script src="/assets/commute-trip.js?v=dabfa56bf1"></script><script src="/assets/commute.js?v=ae9492af55"></script><script src="/assets/commute-saved.js?v=0129709502"></script>
 </body>
 </html>
