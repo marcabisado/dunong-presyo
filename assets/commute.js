@@ -126,7 +126,7 @@ function build(data,osm,lm,ex){
  const drop=new Set(ex&&ex.drop||[]),rev=new Set(ex&&ex.rev||[]);
  for(const [name,ref,mode,jt,free,f,ids,charge] of osm.routes){if(drop.has(name))continue;
   const x={ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'},g=ids.map(i=>i+o0);
-  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x})}
+  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x,back:1})}
  if(ex)for(const [name,ref,mode,jt,free,f,ids,charge,src] of ex.routes)addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,pen:(mode==='prov'||mode==='p2p'?3:0)+(SRC_PEN[src]||0),lh:mode==='prov'||mode==='p2p'});
  for(const [k,L] of Object.entries(LINES)){addRoute(L.name,L.mode,L.ids,k,L.f);addRoute(L.name,L.mode,[...L.ids].reverse(),k,L.f)}
  // footpaths: 400 m between any stops, 600 m between train/Carousel stops of different lines
@@ -623,23 +623,81 @@ const where=i=>i===-1?A.name:i===-2?B.name:stops[i].term&&stops[i].name&&!/\s/.t
 const rname=R=>R.name.replace(/^(Jeepney|Jeep|Bus Route|Bus):\s*/i,'').replace(/\s*\((inbound|outbound|northbound|southbound|eastbound|westbound|[a-z]+-bound)\)$/i,'');
 const townOf=p=>{let best='',bd=6;for(const q of [...PROV_PLACES,...TOWNS,...PLACES]){const d=hav(p,{lat:q[1],lng:q[2]});if(d<bd){bd=d;best=q[0]}}
  return best.split(', ')[0]};
-// Which way the ride is heading: its last stop, or on a loop route the farthest point ahead of where you board
+// ---------- Which way a ride is heading ----------
+// A route's name lists both of its ends ("EDSA Shaw–Kalentong/JRC") and is the same in both directions, so the label for a
+// ride names only the end it is going to. The ends are placed on the map from our place list, and from where the routes
+// that share an end's name start and stop ("Pier South" is in 40 route names).
+const END_FIX=[[/\s*\((?:TP|ABC|LRT)\)/gi,''],[/\bEDSA\s*[\/.]?\s*Shaw(?:[\s.]+Central)?\b/i,'EDSA Shaw'],[/\bKalentong[\s\/]+JR[CU]\b/i,'Kalentong/JRC'],[/\bVito Cruz\b/i,'Vito Cruz'],
+ [/^(?:EDSA\s*\/\s*(?:SM North|North Ave\.?)|EDSA North Ave|SM North|North EDSA)$/i,'North EDSA'],[/\bProj(?:ect|\.)?\s*(\d)/i,'Project $1'],[/\bPasay Rt?(?:o[tn]u?n?)?da\.?/i,'Pasay Rotonda'],
+ [/\bSta\.?\s/i,'Santa '],[/\bSto\.?\s/i,'Santo '],[/^L\.?\s*Guinto$/i,'L. Guinto'],[/^Stop\s*(?:&|n'?)\s*Shop$/i,"Stop n' Shop"],[/^(?:Parañaque Integrated Terminal Exchange)$/i,'PITX'],[/^Munoz$/i,'Muñoz'],[/^Binan$/i,'Biñan'],[/^Las Pinas$/i,'Las Piñas']];
+const ACR=/^(?:PITX|SM|UP|MCU|FTI|EDSA|NLET|SSS|PUC|PRC|LRT|MRT|MOA|BGC|VGC|QMC|NAIA|JR[CU]|GMA|SJDM|TP|II|III|IV|AFP|PNP|SSH|CCP|DBB|EPZA|SRITT|SMDC|NCC|CAA|CDO)$/;
+// one end as shown: known spellings made the same, and no shouting ("BINANGONAN")
+function endName(x){
+ x=x.replace(/\s+/g,' ').replace(/^[\s,.–-]+|[\s,–-]+$/g,'');
+ if(x.length>3&&x===x.toUpperCase())x=x.replace(/[^\s\/().-]+/g,w=>ACR.test(w)?w:w[0]+w.slice(1).toLowerCase());
+ for(const [a,b] of END_FIX)x=x.replace(a,b);
+ return x.trim();
+}
+const endKey=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+// the places a route's name lists, in the order written
+function routeEnds(R){
+ if(R.ends)return R.ends;
+ let n=rname(R).replace(/^[^:–→]{1,40}:\s*/,'').replace(/\s*\((?:[a-z]+-?bound|e-jeep|via |Baguio\))[^)]*\)?/ig,'').replace(/\s*\bv[iv]+a\b.*$/i,'').replace(/\s+(?:UV Express|P2P|Loop)$/i,'');
+ let a=n.split(/\s*(?:–|—|→|->|\s-\s)\s*/);
+ // the 2015 list also writes "CUBAO-ROSARIO" and "Boni- Kalentong"; not "C-5" or "R-10", and not "Balic-Balic"
+ if(a.length<2)a=n.replace(/\b([A-Z])-(\d)/gi,'$1\u2011$2').replace(/\b(Balic)-(Balic)\b/i,'$1\u2011$2').replace(/\b(Dagat)-(Dagatan)\b/i,'$1\u2011$2').split(/\s*-\s*/).map(x=>x.replace(/\u2011/g,'-'));
+ return R.ends=a.map(endName).filter(x=>x.length>1);
+}
+// a name with nothing between its ends ("EDSA Shaw Quiapo"): split where both halves are places at opposite ends of the route
+function splitEnds(R){
+ const e=routeEnds(R);if(e.length!==1||R.split)return e;R.split=1;
+ const w=e[0].split(' '),p=stops[R.s[0]],q=stops[R.s[R.s.length-1]],at=(x,c,km)=>endPoints(x).some(z=>hav(z,c)<km);
+ for(let i=1;i<w.length;i++){const a=endName(w.slice(0,i).join(' ')),b=endName(w.slice(i).join(' '));
+  if((at(a,p,2)&&at(b,q,5))||(at(a,p,5)&&at(b,q,2))||(at(a,q,2)&&at(b,p,5))||(at(a,q,5)&&at(b,p,2)))return R.ends=[a,b]}
+ return e;
+}
+// name of an end -> the points it may stand for (made again when a regional pack adds routes)
+let ENDS=null,endsN=-1;
+function endPoints(name){
+ if(endsN!==routes.length){
+  endsN=routes.length;ENDS=new Map();const add=(k,p)=>{if(!ENDS.has(k))ENDS.set(k,[]);ENDS.get(k).push(p)};
+  for(const [n,p] of places){const q=n.replace(/ \([^()]*\)$/,'').split(', ')[0],k=endKey(q);if(k.length<3)continue;add(k,p);if(/ city$/.test(k))add(k.slice(0,-5),p)}
+  // where routes with this end meet: a point near the first or last stop of routes to two or more different other ends
+  const by=new Map();
+  for(const R of routes){if(R.line)continue;const e=routeEnds(R);if(e.length!==2)continue;
+   e.forEach((x,i)=>{const k=endKey(x);if(!by.has(k))by.set(k,[]);by.get(k).push([endKey(e[1-i]),stops[R.s[0]],stops[R.s[R.s.length-1]]])})}
+  for(const [k,L] of by){
+   let best=null,bn=1;for(const [,p,q] of L)for(const c of [p,q]){const o=new Set();for(const [y,u,v] of L)if(hav(c,u)<0.8||hav(c,v)<0.8)o.add(y);if(o.size>bn){bn=o.size;best=c}}
+   if(best)add(k,best)}
+ }
+ return ENDS.get(endKey(name))||[];
+}
 // the name shown, and the point it stands for (for tools/commute/check.py)
 function headTo(l){return headAt(l)[0]}
 function headAt(l){
- const R=routes[l.route],last=R.s[R.s.length-1],b=stops[R.s[l.b]];let to=last;
- // (also when the route ends back near where you board: it goes out and comes back, so name the far end)
- if(hav(stops[R.s[0]],stops[last])<2||hav(b,stops[last])<2){let bd=-1;for(let k=l.i;k<R.s.length;k++){const d=hav(b,stops[R.s[k]]);if(d>bd){bd=d;to=R.s[k]}}}
+ const R=routes[l.route],first=stops[R.s[0]],last=R.s[R.s.length-1],b=stops[R.s[l.b]];let to=last;
+ // a loop, or a route that ends back near where you board: it goes out and comes back, so take the farthest point ahead
+ const loop=hav(first,stops[last])<2;
+ if(loop||hav(b,stops[last])<2){let bd=-1;for(let k=l.i;k<R.s.length;k++){const d=hav(b,stops[R.s[k]]);if(d>bd){bd=d;to=R.s[k]}}}
  const S=stops[to];if(S.line)return [S.name,S];
- // the end of the route's own name that lies that way (e.g. "Malanday" in "Ayala–Malanday"), when we can place it
- let nm=null,bd=8;for(const part of rname(R).replace(/\s+via\s.*$/i,'').split(/\s*(?:–|—|→| - )\s*/)){
-  const k=part.toLowerCase();if(k.length<3)continue;
-  const hit=places.find(o=>{const n=o[0].toLowerCase();return n===k||n.startsWith(k+',')||n.startsWith(k+' city')});
-  // and only a place the ride does get closer to (a "Cubao–Parang" jeep boarded near Cubao is not heading to Cubao)
-  if(hit){const d=hav(S,hit[1]);if(d<bd&&d<hav(b,hit[1])-0.5){bd=d;nm=[part,hit[1]]}}}
- if(nm)return nm;
- // otherwise: a long-haul bus's last terminal, or the town a provincial jeep is heading to; city stop names would only confuse
- return [R.lh&&S.name?S.name.split(', ')[0]:R.lh||!inMM(S)?townOf(S):'',S];
+ const ends=splitEnds(R),dist=ends.map(x=>endPoints(x).reduce((m,p)=>{const d=hav(S,p);return d<m[0]?[d,p]:m},[Infinity,null]));
+ let bi=-1;
+ // only a place the ride does get closer to (a "Cubao–Parang" jeep boarded near Cubao is not heading to Cubao)
+ dist.forEach(([d,p],i)=>{if(p&&d<8&&d<hav(b,p)-0.5&&(loop||d<hav(first,p))&&(bi<0||d<dist[bi][0]))bi=i});
+ // one end is clearly the one behind you: the ride goes to the other
+ if(ends.length===2){
+  const back=i=>{const L=endPoints(ends[i]);return L.some(p=>hav(first,p)<1.5&&hav(S,p)>Math.max(0.6,2*hav(first,p)))},x=back(0),y=back(1);
+  if(x!==y){const o=x?1:0;if(bi!==o&&(bi<0||dist[bi][0]>1.5))return [ends[o],dist[o][0]<3?dist[o][1]:S]}}
+ if(bi>=0)return [ends[bi],dist[bi][1]];
+ // "A → B" is written in the direction of travel
+ if(to===last&&!R.back&&ends.length>1&&/→|->/.test(R.name))return [ends[ends.length-1],S];
+ // otherwise: a long-haul bus's last terminal, or the town a provincial jeep is heading to
+ if(R.lh&&S.name)return [endName(S.name.split(', ')[0]),S];
+ if(R.lh||!inMM(S))return [townOf(S),S];
+ // in Metro Manila, a landmark or train station by the last stop; the name of the street there would only confuse
+ let nm='',bd=1;for(const q of PLACES){const d=hav(S,{lat:q[1],lng:q[2]});if(d<bd){bd=d;nm=q[0].replace(/ \(.*/,'')}}
+ for(const [s,d] of near(S,bd))if(stops[s].line&&d<bd){bd=d;nm=stops[s].name}
+ return [nm,S];
 }
 // Other routes of the same kind that also run from near where you board to near where you get off
 function alsoRides(l){
@@ -686,7 +744,7 @@ function tripHTML(r,i){
  const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x)),0)]),mx=Math.max(...T.map(x=>x[1]));
  const on=j.tr||O.tr,lv=j.live&&j.dep!=null,mx2=Math.max(mx,lv?j.min:0),bars=(lv?`<div class="cm-tr on live"><span>${t('Ngayon (live)','Now (live)')}</span><b>${fmtMin(j.min)}</b><i style="width:${(j.min/mx2*100).toFixed(1)}%"></i></div>`:'')+T.map(([x,m])=>`<div class="cm-tr${x===on&&!lv?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx2*100).toFixed(1)}%"></i></div>`).join('');
  const chips=j.legs.filter(l=>l.mode!=='walk').map(l=>{const R=routes[l.route];const nm=R&&R.line==='CR'?'Carousel':l.mode==='jeep'&&R&&R.jt==='mod'?'Modern jeep':l.mode==='jeep'&&R&&R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):MODE[l.mode][0];return `<span class="cm-mode" style="--c:${MODE[l.mode][1]}">${nm}</span>`}).join('<span class="cm-arr" aria-hidden="true">›</span>')||`<span class="cm-mode" style="--c:var(--walk)">${t('Lakad','Walk')}</span>`;
- const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route];return esc((R.ref?R.ref+' ':'')+rname(R))}).join(' › ');
+ const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route],hd=headTo(l);return esc((R.ref?R.ref+' ':'')+(hd?t((R.ref?'':MODE[l.mode][0]+' ')+'papuntang ',(R.ref?'':MODE[l.mode][0]+' ')+'to ')+hd:rname(R)))}).join(' › ');
  const tags=r.tags.map(k=>`<span class="cm-badge ${k}">${L[k]}</span>`).join('');
  return `<details class="cm-trip" data-i="${i}"${i===OPEN?' open':''}><summary>
   <div class="cm-sum"><div class="cm-sum-t">${i===0?'':`<span class="cm-alt">${t('Iba pang ruta','Other route')} ${i}</span>`}${tags}${advTrip(j)?`<span class="cm-badge warn">⚠ ${t('May aberya sa tren','Train disruption')}</span>`:''}</div>
@@ -962,7 +1020,7 @@ window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,sto
 // for trip mode and route reports (assets/commute-trip.js): the shown trips and how they are written
 Object.assign(window.CommuteMo,{at:i=>RES[i]&&{j:RES[i].j,A,B,O},legHTML,where,commentText,shareURL,MODE,HEX,fmtMin});
 // for the trip checker (tools/commute/check.py)
-Object.assign(window.CommuteMo,{needless,headTo,headAt,canStop,inMM,hav,near,byStop});
+Object.assign(window.CommuteMo,{needless,headTo,headAt,routeEnds,canStop,inMM,hav,near,byStop});
 
 async function load(){
  try{
