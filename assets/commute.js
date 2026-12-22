@@ -251,12 +251,15 @@ for(const id of['from','to'])$(id).addEventListener('input',()=>{clearTimeout(su
 
 // ---------- Planner (RAPTOR-style rounds; each round adds one ride) ----------
 const MAXR=4;
+// A long walk counts for more than its minutes: past the first 700 m of one walk, every minute counts twice when choosing
+// (people ride on rather than walk 1.7 km from Magallanes to Greenbelt; our estimate). The minutes shown are not changed.
+const WALK_FREE=0.7,walkX=l=>l.mode==='walk'&&l.km>WALK_FREE?(l.km-WALK_FREE)/4.5*60:0,walkP=j=>j.legs.reduce((s,l)=>s+walkX(l),0);
 const W={
- fast:l=>l.min+(l.mode==='walk'?0:5)+(l.pen||0),
- freq:l=>l.min+(l.mode==='walk'?0:5)+(l.pen||0),
+ fast:l=>l.min+walkX(l)+(l.mode==='walk'?0:5)+(l.pen||0),
+ freq:l=>l.min+walkX(l)+(l.mode==='walk'?0:5)+(l.pen||0),
  // less walking: every walking minute counts three times
  walk:l=>l.min*(l.mode==='walk'?3:1)+(l.mode==='walk'?0:5)+(l.pen||0),
- cheap:l=>l.fare+l.min*.25+(l.mode==='walk'?0:4)+(l.pen||0)
+ cheap:l=>l.fare+(l.min+walkX(l))*.25+(l.mode==='walk'?0:4)+(l.pen||0)
 };
 const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge):FARE[R.mode](km,R.jt?{...o,jeep:R.jt}:o,n);
 const smR=R=>R.line==='CR'?'cr':R.rural?R.mode+'R':R.mode;
@@ -430,7 +433,7 @@ function plan(A,B,o){
  // where the data has no jeep, a short provincial bus ride beats no answer (buses on the MacArthur Highway do drop people off)
  if(!cands.length&&!o.shortProv){o={...o,shortProv:1};cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum)}
  if(!cands.length)return[];
- const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j),eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j);
+ const score=j=>j.min+j.rides*5+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j)+walkP(j),eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j)+walkP(j);
  const best=()=>cands.reduce((a,b)=>score(b)<score(a)?b:a);
  // look again while steering away from the rides already found, to surface real alternatives
  const ban=new Set();
@@ -446,7 +449,7 @@ function plan(A,B,o){
  const fast=cands.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a),list=[...by.values()].filter(c=>c.min<=fast.min*2+30);
  const cheap=list.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=list.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
- const alts=list.filter(c=>c.sig!==fast.sig).sort((a,b)=>a.min+rankP(a)-b.min-rankP(b)||a.rides-b.rides).slice(0,5);
+ const alts=list.filter(c=>c.sig!==fast.sig).sort((a,b)=>a.min+rankP(a)+walkP(a)-b.min-rankP(b)-walkP(b)||a.rides-b.rides).slice(0,5);
  if(cheap.sig!==fast.sig&&!alts.includes(cheap))alts.push(cheap);
  if(few&&few.sig!==fast.sig&&!alts.includes(few))alts.push(few);
  if(pref==='fast')return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
@@ -633,7 +636,7 @@ async function refine(res,o,A0,B0){
 // the same tags as plan(), worked out again after the times change; the fastest goes first
 function retag(L){
  if(!L.length)return[];
- const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j);
+ const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j)+walkP(j);
  const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
  const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
