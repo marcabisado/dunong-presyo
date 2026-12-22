@@ -1,6 +1,6 @@
 /* Commute Mo: "Mga biyahe ko", a log of the trips you actually took. Made by Dunong (https://dunong.org).
    A trip is written down when you tap "Simulan ang biyahe" (trip mode, assets/commute-trip.js) and is marked finished
-   when trip mode reaches the end. Everything stays on this phone (localStorage key cm.log): no account, nothing is sent
+   when trip mode reaches the end, or at once when you tap "Itala ang biyaheng ito" on a route. Everything stays on this phone (localStorage key cm.log): no account, nothing is sent
    anywhere, and it is not part of the Google sync that saved places use. Fares and minutes are the planner's estimates
    for that trip, not what was really paid. */
 (function(){
@@ -22,13 +22,17 @@ const when=d=>{const x=new Date(d),loc=P.lang==='en'?'en-PH':'fil-PH';
 document.addEventListener('commute:tripmode',e=>{const d=e.detail;if(!d||!d.id)return;
  let x=L.find(r=>r.id===d.id);
  if(d.kind==='start'&&!x){L.push({id:d.id,d:Date.now(),a:d.a,b:d.b,min:d.min,fare:d.fare,rides:d.rides||[],link:d.link||'',done:0});save();draw()}
- else if(d.kind==='done'&&x&&!x.done){x.done=Date.now();save();draw()}});
+ else if(d.kind==='done'&&x&&!x.done){x.done=Date.now();save();draw()}
+ // "Itala ang biyaheng ito": a trip taken without trip mode. A second tap on the same trip within 10 minutes adds nothing.
+ else if(d.kind==='log'){const now=Date.now();
+  if(L.some(r=>r.a===d.a&&r.b===d.b&&Math.round(r.fare)===Math.round(d.fare)&&now-r.d<6e5))return;
+  L.push({id:d.id+'m'+now.toString(36),d:now,a:d.a,b:d.b,min:d.min,fare:d.fare,rides:d.rides||[],link:d.link||'',done:now});save();draw()}});
 
 function draw(){
  const n=L.length;
  if(sum)sum.textContent=t('Mga biyahe ko','My trips')+(n?' ('+n+')':'');
  det.hidden=false;
- if(!n){box.innerHTML=`<p class="cm-log-note">${t('Wala pang biyahe rito. Kapag pinindot mo ang "Simulan ang biyahe" sa isang ruta, itatala iyon dito: saan ka galing, saan pumunta, anong sinakyan at magkano ang tantiyang pamasahe.','No trips here yet. When you tap "Start trip" on a route, it is written down here: where you came from, where you went, what you rode and the estimated fare.')} ${t('Nasa phone na ito lang; walang account at walang ipinapadala.','It stays on this phone only; no account, and nothing is sent.')}</p>`;return}
+ if(!n){box.innerHTML=`<p class="cm-log-note">${t('Wala pang biyahe rito. Kapag pinindot mo ang "Simulan ang biyahe" o "Itala ang biyaheng ito" sa isang ruta, itatala iyon dito: saan ka galing, saan pumunta, anong sinakyan at magkano ang tantiyang pamasahe.','No trips here yet. When you tap "Start trip" or "Log this trip" on a route, it is written down here: where you came from, where you went, what you rode and the estimated fare.')} ${t('Nasa phone na ito lang; walang account at walang ipinapadala.','It stays on this phone only; no account, and nothing is sent.')}</p>`;return}
  const now=new Date(),mon=L.filter(r=>{const x=new Date(r.d);return x.getFullYear()===now.getFullYear()&&x.getMonth()===now.getMonth()});
  const tot=a=>({n:a.length,fare:a.reduce((s,r)=>s+(r.fare||0),0),min:a.reduce((s,r)=>s+(r.min||0),0)});
  const line=(lbl,o)=>`<li><span>${lbl}</span><b>${o.n} ${t('biyahe',o.n===1?'trip':'trips')}</b><b>${peso(o.fare)}</b><b>${mins(o.min)}</b></li>`;

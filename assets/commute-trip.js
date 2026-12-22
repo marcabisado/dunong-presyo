@@ -358,12 +358,16 @@ function decorate() {
     const i = +((g.closest('.cm-trip') || { dataset: {} }).dataset.i) || 0;
     let go = g.parentNode.querySelector('.ct-go');
     if (!go) {
-      go = el('<div class="ct-go"><button type="button" class="btn" data-ct-start></button><button type="button" class="ct-replink" data-ct-rep></button></div>');
+      go = el('<div class="ct-go"><button type="button" class="btn" data-ct-start></button><button type="button" class="ct-log" data-ct-log></button><button type="button" class="ct-replink" data-ct-rep></button></div>');
       g.parentNode.insertBefore(go, g);
       go.querySelector('[data-ct-start]').addEventListener('click', () => { const tr = makeTrip(i); if (tr) { start(tr); tell('start', tr); } });
+      /* for a trip taken without trip mode: write it into "Mga biyahe ko" (assets/commute-log.js) with one tap */
+      go.querySelector('[data-ct-log]').addEventListener('click', (e) => { const tr = makeTrip(i); if (!tr) return; tell('log', tr); e.currentTarget.dataset.done = '1'; e.currentTarget.disabled = true; decorate(); });
       go.querySelector('[data-ct-rep]').addEventListener('click', () => { const C = CM(), r = C.at && C.at(i); openReport({ kind: 'wrong-route', j: r && r.j, link: C.shareURL && C.shareURL() }); });
     }
     go.querySelector('[data-ct-start]').textContent = '▶ ' + t('Simulan ang biyahe', 'Start trip');
+    const lg = go.querySelector('[data-ct-log]');
+    lg.textContent = lg.dataset.done ? '✓ ' + t('Naitala sa Mga biyahe ko', 'Added to My trips') : '＋ ' + t('Itala ang biyaheng ito', 'Log this trip');
     go.querySelector('[data-ct-rep]').textContent = t('May mali sa rutang ito?', 'Something wrong with this route?');
   });
   /* one general "missing route" link under the results */

@@ -1315,7 +1315,7 @@ async function go(auto){
 }
 // the trips are final: take the "still checking" line away and let the buttons work (without drawing the list again)
 function unlock(){CHK=false;const o=$('out');o.classList.remove('cm-checking');const p=o.querySelector('.cm-chk');if(p)p.remove()}
-$('out').addEventListener('click',e=>{if(CHK&&e.target.closest('[data-ct-start],[data-share]')){e.preventDefault();e.stopPropagation()}},true);
+$('out').addEventListener('click',e=>{if(CHK&&e.target.closest('[data-ct-start],[data-ct-log],[data-share]')){e.preventDefault();e.stopPropagation()}},true);
 function render(){
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+(O.avoid&&O.avoid.size?' '+t('O tanggalin ang check sa ilang sasakyang iniiwasan mo.','Or untick some of the rides you are avoiding.'):'')+'</div>'+notes();return}
  show(RES[cur]&&RES[cur].j);
