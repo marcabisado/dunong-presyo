@@ -1026,8 +1026,10 @@ function shortLink(i){
 function commentText(j){
  const sh=n=>n.replace(/^📍 /,'').split(/ \(|, /)[0],div=document.createElement('div');
  const steps=j.legs.map((l,k)=>{div.innerHTML='<ol>'+legHTML(l)+'</ol>';div.querySelectorAll('q').forEach(q=>q.replaceWith('“'+q.textContent+'”'));
-  const what=div.querySelector('h3').textContent.trim(),on=div.querySelector('p').textContent.split(' · ')[0];
-  return `${k+1}. ${what}${/^(Sumakay|Board)/.test(on)?' ('+on+')':''} · ${fmtMin(l.min)}${l.fare?' · '+peso(l.fare):''}`});
+  // a ride says where to board and where to get off ("Sakay: … · Baba: …"): without the stop to get off at, a reader
+  // takes "Jeep 427 papuntang Baclaran" to mean riding all the way to Baclaran
+  const what=div.querySelector('h3').textContent.trim(),bo=[...div.querySelectorAll('p .cm-bo')].map(x=>{x.querySelectorAll('small').forEach(m=>m.textContent=', '+m.textContent);return x.textContent.replace(/\s+/g,' ').replace(/ ,/g,',').trim()}).filter(Boolean);
+  return `${k+1}. ${what}${bo.length?' ('+bo.join(' · ')+')':''} · ${fmtMin(l.min)}${l.fare?' · '+peso(l.fare):''}`});
  return [t(`${sh(A.name)} papuntang ${sh(B.name)}`,`${sh(A.name)} to ${sh(B.name)}`),
   t(`${fmtMin(j.min)} · ${peso(j.fare)} kabuuang pamasahe · ${j.rides} sakay`,`${fmtMin(j.min)} · ${peso(j.fare)} total fare · ${j.rides} ${j.rides===1?'ride':'rides'}`),'',
   ...steps,'',t('Tantiya lang ang oras at pamasahe. Ruta at mapa sa Commute Mo:','Times and fares are estimates. Route and map on Commute Mo:'),shareURL()].join('\n');
