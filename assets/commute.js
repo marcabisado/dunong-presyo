@@ -627,7 +627,7 @@ const townOf=p=>{let best='',bd=6;for(const q of [...PROV_PLACES,...TOWNS,...PLA
 // A route's name lists both of its ends ("EDSA Shaw–Kalentong/JRC") and is the same in both directions, so the label for a
 // ride names only the end it is going to. The ends are placed on the map from our place list, and from where the routes
 // that share an end's name start and stop ("Pier South" is in 40 route names).
-const END_FIX=[[/\s*\((?:TP|ABC|LRT)\)/gi,''],[/\bEDSA\s*[\/.]?\s*Shaw(?:[\s.]+Central)?\b/i,'EDSA Shaw'],[/\bKalentong[\s\/]+JR[CU]\b/i,'Kalentong/JRC'],[/\bVito Cruz\b/i,'Vito Cruz'],
+const END_FIX=[[/^rancisco\b/i,'Francisco'],[/\s*\((?:TP|ABC|LRT)\)/gi,''],[/\bEDSA\s*[\/.]?\s*Shaw(?:[\s.]+Central)?\b/i,'EDSA Shaw'],[/\bKalentong[\s\/]+JR[CU]\b/i,'Kalentong/JRC'],[/\bVito Cruz\b/i,'Vito Cruz'],
  [/^(?:EDSA\s*\/\s*(?:SM North|North Ave\.?)|EDSA North Ave|SM North|North EDSA)$/i,'North EDSA'],[/\bProj(?:ect|\.)?\s*(\d)/i,'Project $1'],[/\bPasay Rt?(?:o[tn]u?n?)?da\.?/i,'Pasay Rotonda'],
  [/\bSta\.?\s/i,'Santa '],[/\bSto\.?\s/i,'Santo '],[/^L\.?\s*Guinto$/i,'L. Guinto'],[/^Stop\s*(?:&|n'?)\s*Shop$/i,"Stop n' Shop"],[/^(?:Parañaque Integrated Terminal Exchange)$/i,'PITX'],[/^Munoz$/i,'Muñoz'],[/^Binan$/i,'Biñan'],[/^Las Pinas$/i,'Las Piñas']];
 const ACR=/^(?:PITX|SM|UP|MCU|FTI|EDSA|NLET|SSS|PUC|PRC|LRT|MRT|MOA|BGC|VGC|QMC|NAIA|JR[CU]|GMA|SJDM|TP|II|III|IV|AFP|PNP|SSH|CCP|DBB|EPZA|SRITT|SMDC|NCC|CAA|CDO)$/;

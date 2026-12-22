@@ -46,6 +46,14 @@ def build(T, esc, rules_html, checked, checked_en):
             return ('libreng city bus', 'free city bus')
         return MODE[l['mode']]
 
+    def ride(l, k):
+        # "jeep 3113 papuntang EDSA Shaw": only the end the ride is heading to, as the app labels it. A route's own name lists
+        # both ends, so it is used only when the planner can't tell the direction.
+        ref = ' ' + l['ref'] if l['ref'] else ''
+        if l.get('head'):
+            return ('%s%s papuntang %s' % (k[0], ref, l['head']), '%s%s to %s' % (k[1], ref, l['head']))
+        return tuple('%s%s (%s)' % (x, ref, l['name']) for x in k)
+
     def step(l):
         a, b = place(l['from']), place(l['to'])
         t = mins(l['min'])
@@ -60,11 +68,11 @@ def build(T, esc, rules_html, checked, checked_en):
             n = l['n'] or 1
             return T('Sumakay ng <b>%s</b> mula %s hanggang <b>%s</b> (%d istasyon, %s, %s)' % (k[0], esc(a[0]), esc(b[0]), n, t[0], peso(l['fare'])),
                      'Take the <b>%s</b> from %s to <b>%s</b> (%d stop%s, %s, %s)' % (k[1], esc(a[1]), esc(b[1]), n, '' if n == 1 else 's', t[1], peso(l['fare'])))
-        nm = ((l['ref'] + ' ') if l['ref'] and l['ref'] not in (l['name'] or '') else '') + (l['name'] or '')
+        nm = ride(l, k)
         fare = peso(l['fare']) if l['fare'] else T('libre', 'free')
         old = T(' Nasa 2015 na listahan lang ito; tingnan ang signboard.', ' Only in the 2015 route list; check the signboard.') if l['src'] == '2015' else ''
-        return T('Sumakay ng <b>%s</b> na “%s” sa %s, bumaba sa <b>%s</b> (%.1f km, %s, %s).' % (k[0], esc(nm), esc(a[0]), esc(b[0]), l['km'], t[0], fare),
-                 'Take the <b>%s</b> “%s” at %s and get off at <b>%s</b> (%.1f km, %s, %s).' % (k[1], esc(nm), esc(a[1]), esc(b[1]), l['km'], t[1], fare)) + old
+        return T('Sumakay ng <b>%s</b> sa %s, bumaba sa <b>%s</b> (%.1f km, %s, %s).' % (esc(nm[0]), esc(a[0]), esc(b[0]), l['km'], t[0], fare),
+                 'Take the <b>%s</b> at %s and get off at <b>%s</b> (%.1f km, %s, %s).' % (esc(nm[1]), esc(a[1]), esc(b[1]), l['km'], t[1], fare)) + old
 
     def chips(tr):
         rides = [l for l in tr['legs'] if l['mode'] != 'walk']
@@ -98,9 +106,11 @@ def build(T, esc, rules_html, checked, checked_en):
         cheap = min(t['trips'], key=lambda x: x['fare'])
         tm = mins(f['min'])
         ttable, tot = traffic(f)
-        via = lambda o: ' › '.join(l['name'] for l in o['legs'] if l['name'])
+        def via(o):
+            r = [ride(l, (CHIP[l['mode']],) * 2) for l in o['legs'] if l['name']]
+            return T(*(esc(' › '.join(x[i] for x in r)) for i in (0, 1))) if r else ''
         others = ''.join('<li><b>%s · %s</b> · %s%s%s</li>' % (T(*mins(o['min'])), peso(o['fare']) if o['fare'] else T('libre', 'free'), esc(chips(o)),
-                         (' · ' + T('pinakamura', 'cheapest')) if 'cheap' in o['tags'] else '', ('<br><small>%s</small>' % esc(via(o))) if via(o) else '') for o in t['trips'][1:])
+                         (' · ' + T('pinakamura', 'cheapest')) if 'cheap' in o['tags'] else '', ('<br><small>%s</small>' % via(o)) if via(o) else '') for o in t['trips'][1:])
         main = (
             '<section class="card tool"><h2 class="sh">' + T('Pinakamabilis na paraan', 'Fastest way') + '</h2>'
             '<p class="out"><span class="big"><b>' + T(*tm) + ' · ' + (peso(f['fare']) if f['fare'] else T('libre', 'free')) + '</b></span><br>' + esc(chips(f)) + '</p>'
