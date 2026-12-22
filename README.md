@@ -25,6 +25,8 @@ Their guides are in `tools/guides_topics.py`, three per tool, each with a Tagalo
 
 Utang Check was merged into Dunong Asenso's Hiram (asenso.dunong.org/hiram/) on December 17, 2026. Its old addresses (`/utang/` and its three guides in both languages) are forwarding pages written by the build from `REDIRECTS` in `tools/guides_topics.py`.
 
+The invite to put Commute Mo on the home screen is `assets/install-card.js`, an exact copy of the card all Dunong apps share (master copy: marcabisado/dunong-hub `assets/install-card.js`; change it there first). `assets/commute-pwa.js` sets its words, icon and store links (`STORE`).
+
 ## Building
 
 Run `python3 tools/build.py` after editing a guide or the shared header and footer snippets in `tools/snippets/`. Also run it after changing any file in `assets/`: it adds `?v=<hash>` to every script and style link, because Cloudflare tells browsers to keep `/assets/` files for 4 hours and an unstamped change can show up with old scripts. It fills in the home page, Krudo and the promise page, and keeps every page hidden from search while `HIDE_FROM_SEARCH` is on.

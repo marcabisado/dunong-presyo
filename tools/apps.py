@@ -170,9 +170,7 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 @media(max-width:700px){#c-form{display:flex;flex-direction:column}#c-form>.cm-mapbox{order:9;margin-top:6px}#c-form>.row{margin:10px 0}#c-go{width:100%}}
 .cm-optd{margin:8px 0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.cm-optd>summary{cursor:pointer;padding:10px 12px;font-weight:700;color:var(--acd);font-size:15px;list-style-position:inside}.cm-optd[open]>summary{border-bottom:1px solid var(--line)}.cm-optd>.cm-opts,.cm-optd>.cm-avoid{padding:4px 10px 8px;margin:0}.cm-optd>.cm-avoid{border:0}
 .cm-amlinks{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:4px 0 28px;font-size:14.5px}.cm-amlinks a{color:var(--acd);font-weight:600}
-.cm-app{margin:0 0 14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
-.cm-app-inst{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card)}.cm-app-inst img{border-radius:10px;flex:none}.cm-app-inst div{flex:1;min-width:0}.cm-app-inst b{display:block}.cm-app-inst span{font-size:14px;color:var(--muted,inherit)}.cm-app-inst .btn{flex:none}
-.cm-app-x{flex:none;border:0;background:none;font-size:24px;line-height:1;padding:4px 6px;cursor:pointer;color:inherit}
+.cm-app{margin:0}.cm-app .dinst{margin-top:14px}.cm-app p{margin:0 0 10px;padding:10px 14px;border-radius:12px;font-size:15px}.cm-app-off{background:#fff3d6;border:2px solid #f2b53a;color:#13233a}.cm-app-ok{background:var(--band);color:var(--ink)}
 .cm-svd .cm-saved{margin:0;border-radius:0 0 12px 12px}.cm-svd[hidden]{display:none}
 .cm-saved{margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--band)}.cm-saved[hidden]{display:none}
 .cm-sv-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:2px 0 6px}.cm-sv-h{font-weight:700;font-size:15px}
@@ -318,7 +316,7 @@ CM_RULES_HTML = ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (T(esc(a[
 
 APPS.append(dict(
  slug='commute', icon='🚌', topic='commute', css=CM_CSS + CM_TRIP_CSS, category='TravelApplication', og='/assets/commute-og.png',
- head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-basemap.js', '/assets/commute-trip.js', '/assets/commute-pwa.js', '/assets/commute-traffic.js'],
+ head='<link rel="stylesheet" href="/assets/leaflet/leaflet.css">', pre=['/assets/config.js'], libs=['/assets/leaflet/leaflet.js', '/assets/commute-basemap.js', '/assets/commute-trip.js', '/assets/install-card.js', '/assets/commute-pwa.js', '/assets/commute-traffic.js'],
  # its own home screen icon, and the manifest that makes it installable (offline: commute/sw.js, registered by commute-pwa.js)
  icons=('<link rel="icon" href="/assets/commute-icon-48.png" type="image/png" sizes="48x48"><link rel="icon" href="/assets/commute-icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/assets/commute-icon-180.png">'
         '<link rel="manifest" href="/commute/manifest.webmanifest"><meta name="theme-color" content="#101f40">'
@@ -326,7 +324,7 @@ APPS.append(dict(
         '<meta name="apple-mobile-web-app-title" content="Commute Mo"><meta name="apple-mobile-web-app-status-bar-style" content="default">'
         # app mode: opened as the installed app (home screen, Play or App Store app), so the website's header, footer and
         # reading sections are hidden and the planner comes first (CSS in CM_CSS, layout in commute-pwa.js)
-        '<script>(function(){try{var a=/[?&]app=/.test(location.search)||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/^android-app:/.test(document.referrer)||!!window.Capacitor;'
+        '<script>(function(){try{var a=/[?&]app=/.test(location.search)||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/^android-app:\\/\\/org\\.dunong\\.commutemo/.test(document.referrer)||!!window.Capacitor;'
         'if(a)sessionStorage.setItem("cm.app","1");if(a||sessionStorage.getItem("cm.app"))document.documentElement.classList.add("cm-am")}catch(e){}})()</script>'),
  title=('Commute Mo: paano pumunta at magkano ang pamasahe', 'Commute Mo: how to get there and what the fare is'),
  desc=('Libreng commute planner: ruta sa jeep, bus, LRT at MRT sa Metro Manila, Bulacan, Pampanga, Cavite, Laguna at mga lungsod sa buong bansa, pamasahe, at oras ng biyahe ayon sa trapiko.',

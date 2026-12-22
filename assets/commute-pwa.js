@@ -7,15 +7,19 @@
   var STORE = { play: '', ios: '' };
   var box = document.getElementById('c-app');
   if (!box) return;
-  var ua = navigator.userAgent || '';
-  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var isAndroid = /Android/.test(ua);
-  var standalone = document.documentElement.classList.contains('cm-am') || !!window.Capacitor || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /^android-app:/.test(document.referrer);
-  var hideKey = 'cm.installHide', hidden = false;
-  try { hidden = Date.now() - Number(localStorage.getItem(hideKey) || 0) < 14 * 864e5; } catch (e) {}
-  var prompt = null, ready = false, shownOk = false;
+  // Opened as the app: from the home screen, or the store app. A link tapped in Facebook, Gmail or the Google app also has an
+  // android-app: referrer, so only Commute Mo's own app name counts.
+  var standalone = document.documentElement.classList.contains('cm-am') || !!window.Capacitor || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /^android-app:\/\/org\.dunong\.commutemo/.test(document.referrer);
+  var ready = false, shownOk = false;
+  var msg = document.createElement('div'), inst = document.createElement('div');
+  box.appendChild(msg); box.appendChild(inst);
 
-  function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
+  // the install invite: the card all Dunong apps share (assets/install-card.js)
+  var card = window.DunongInstall && !standalone ? DunongInstall({
+    box: inst, app: 'Commute Mo', icon: '/assets/commute-icon-192.png', key: 'commute', store: STORE,
+    lang: function () { return t('tl', 'en'); },
+    why: { tl: 'May sariling icon, at gumagana kahit walang signal.', en: 'Its own icon, and it works with no signal.' }
+  }) : null;
 
   function draw() {
     var parts = [];
@@ -24,36 +28,14 @@
         ? t('Offline ka. Puwede pa ring magplano ng biyahe; ang mapa ay lalabas lang sa mga lugar na natingnan mo na.', 'You are offline. You can still plan trips; the map only shows places you have viewed before.')
         : t('Offline ka. Kailangan munang mabuksan ang Commute Mo nang may internet para gumana offline.', 'You are offline. Commute Mo has to be opened once with internet before it works offline.')) + '</p>');
     }
-    if (!standalone && !hidden) {
-      var store = isAndroid && STORE.play ? STORE.play : isIOS && STORE.ios ? STORE.ios : '';
-      var btn = '';
-      if (store) btn = '<a class="btn sm" href="' + store + '" target="_blank" rel="noopener">' + (isIOS ? t('Kunin sa App Store', 'Get it on the App Store') : t('Kunin sa Google Play', 'Get it on Google Play')) + '</a>';
-      else if (prompt) btn = '<button type="button" class="btn sm" data-cm-install>' + t('I-install', 'Install') + '</button>';
-      var how = '';
-      if (!btn && isIOS) how = t('Sa Safari, pindutin ang <b>Share</b> (kahon na may pataas na arrow), tapos <b>Add to Home Screen</b>.', 'In Safari, tap <b>Share</b> (the box with an up arrow), then <b>Add to Home Screen</b>.');
-      if (btn || how) {
-        parts.push('<div class="cm-app-inst"><img src="/assets/commute-icon-192.png" alt="" width="44" height="44"><div><b>' + t('Gawing app sa phone mo', 'Get it as a phone app') + '</b><span>' +
-          (how || t('May sariling icon sa home screen, at gumagana kahit walang signal.', 'Its own home screen icon, and it works with no signal.')) + '</span></div>' + btn +
-          '<button type="button" class="cm-app-x" data-cm-hide aria-label="' + t('Isara', 'Close') + '">×</button></div>');
-      }
-    }
-    if (ready && navigator.onLine && standalone && !shownOk) parts.push('<p class="cm-app-ok">✅ ' + t('Handa nang gamitin offline.', 'Ready to use offline.') + '</p>');
-    box.innerHTML = parts.join('');
-    if (ready && navigator.onLine && standalone && !shownOk) { shownOk = true; setTimeout(draw, 5000); }
-    box.hidden = !parts.length;
+    var ok = ready && navigator.onLine && standalone && !shownOk;
+    if (ok) parts.push('<p class="cm-app-ok">✅ ' + t('Handa nang gamitin offline.', 'Ready to use offline.') + '</p>');
+    msg.innerHTML = parts.join('');
+    if (ok) { shownOk = true; setTimeout(draw, 5000); }
+    if (card) card.draw();
+    box.hidden = false;
   }
 
-  box.addEventListener('click', function (e) {
-    if (e.target.closest('[data-cm-install]') && prompt) {
-      prompt.prompt();
-      prompt.userChoice.then(function () { prompt = null; draw(); });
-    } else if (e.target.closest('[data-cm-hide]')) {
-      hidden = true; try { localStorage.setItem(hideKey, String(Date.now())); } catch (err) {}
-      draw();
-    }
-  });
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); prompt = e; draw(); });
-  window.addEventListener('appinstalled', function () { prompt = null; hidden = true; draw(); });
   window.addEventListener('online', draw);
   window.addEventListener('offline', draw);
   document.addEventListener('presyo:lang', draw);
