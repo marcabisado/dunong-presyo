@@ -1,0 +1,91 @@
+/* Commute Mo place search: a short, common name opens the place most people mean, and full names still open exactly that place.
+   Runs assets/commute.js in Node with the real data and a stand-in page (no browser, no packages), so it takes a few seconds.
+
+     node tests/commute_search_test.mjs
+*/
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+import { fileURLToPath } from 'url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const file = p => path.join(ROOT, p);
+
+// typed name -> the place it must open (also the first suggestion)
+const WANT = {
+  // the names that opened the wrong place in December 2026
+  'Ayala': 'Ayala (MRT-3 station)', 'MOA': 'SM Mall of Asia', 'UST': 'UST (España)', 'Ortigas': 'Ortigas (SM Megamall)', 'Divisoria': 'Divisoria (168 Mall)',
+  'Cubao': 'Cubao (Gateway Mall)', 'BGC': 'BGC High Street', 'Quiapo': 'Quiapo Church', 'Makati': 'Makati (Greenbelt)', 'Fairview': 'SM Fairview',
+  'Alabang': 'Alabang (bus terminal)', 'NAIA': 'NAIA Terminal 3', 'UP': 'UP Diliman', 'PUP': 'Polytechnic University of the Philippines, Manila',
+  'FEU': 'Far Eastern University, Manila', 'DLSU': 'De La Salle University Manila, Manila', 'PGH': 'Philippine General Hospital', 'Antipolo': 'Antipolo Cathedral',
+  'Monumento': 'Monumento (Caloocan)', 'Novaliches': 'Novaliches Bayan', 'Guadalupe': 'Guadalupe (MRT-3 station)', 'Magallanes': 'Magallanes (MRT-3 station)',
+  'Pasig': 'Pasig City Hall', 'Manila': 'Manila City Hall', 'Quezon City': 'Quezon City Hall', 'Pasay': 'Taft Avenue (MRT-3 station)', 'Marikina': 'Marikina Bayan',
+  'Tagaytay': 'Tagaytay City, Cavite', 'Baguio': 'Baguio City, Benguet', 'Bacoor': 'Bacoor City, Cavite', 'Dasma': 'Dasmariñas City, Cavite', 'Clark': 'SM City Clark, Pampanga',
+  'Bicutan': 'SM City Bicutan, Parañaque', 'Sucat': 'SM City Sucat, Parañaque', 'Crossing': 'Shaw Boulevard (MRT-3 station)', 'PITX': 'PITX (bus terminal)',
+  'Blumentritt': 'Blumentritt (LRT-1 station)', 'Valenzuela': 'Valenzuela City Hall', 'Zapote': 'Bacoor City/Zapote (bus terminal)', 'Naga': 'Naga City, Camarines Sur',
+  // these were right before and must stay right
+  'SM North': 'SM North EDSA', 'Trinoma': 'Trinoma', 'Intramuros': 'Intramuros', 'Boni': 'Boni (MRT-3 station)', 'Recto': 'Recto (LRT-2 station)',
+  // small letters, no accent, no space
+  'moa': 'SM Mall of Asia', 'ust': 'UST (España)', 'Las Pinas': 'Las Piñas City Hall', 'smnorth': 'SM North EDSA', ' ayala ': 'Ayala (MRT-3 station)',
+  // half-typed names
+  'cub': 'Cubao (Gateway Mall)', 'intra': 'Intramuros', 'monum': 'Monumento (Caloocan)',
+  // the suggestion as it is written in the list
+  'MOA (SM Mall of Asia)': 'SM Mall of Asia',
+  // a longer name wins over a short one, far places open when they are what was typed
+  'Moalboal': 'Moalboal, Cebu', 'Ayala - McKinley Stadium': 'Ayala - McKinley Stadium UV Station, Taguig', 'Ayala Alabang': 'Ayala Alabang, Muntinlupa',
+  'Antipolo Cathedral': 'Antipolo Cathedral', 'Makati City Hall': 'Makati City Hall, Makati', 'SM Megamall': 'Ortigas (SM Megamall)', 'SM Manila': 'SM City Manila, Manila',
+};
+// found when the person presses Enter; the browser hides the suggestion because the letters are not in it
+const NOT_SHOWN = ['smnorth', 'MOA (SM Mall of Asia)'];
+// what is typed -> words the first suggestions must include (stores and streets from the 300,000 extra places)
+const HAS = { 'Ministop Aurora': /ministop.*aurora/i, 'Jollibee Cubao': /jollibee.*cubao/i, 'Kalentong Market': /^Kalentong Market/ };
+
+// ---------- a stand-in page ----------
+const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : any(), set: () => true, apply: () => any(), construct: () => any() });
+const els = {};
+const el = id => els[id] || (els[id] = { id, value: '', innerHTML: '', textContent: '', hidden: false, checked: false, dataset: {}, style: {}, on: {}, classList: any(),
+  addEventListener(k, f) { this.on[k] = f; }, querySelectorAll: () => [], querySelector: () => null, setAttribute() {}, getAttribute: () => null, append() {}, closest: () => null });
+const document = { getElementById: id => id === 'c-map' ? null : el(id), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, dispatchEvent() {}, createElement: () => any(), documentElement: { lang: 'tl', dataset: {} }, body: any(), hidden: false };
+const store = { getItem: () => null, setItem() {}, removeItem() {} };
+const ctx = { document, console, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, AbortController, TextDecoder, Blob, performance, localStorage: store, sessionStorage: store,
+  navigator: { userAgent: 'node', onLine: true }, location: { search: '', pathname: '/commute/', origin: 'http://test', href: 'http://test/commute/' }, history: any(), CustomEvent: class {}, Event: class {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }), requestAnimationFrame: f => setTimeout(f, 0), COMMUTE_NOLOAD: true,
+  fetch: async u => { const f = file(String(u).split('?')[0]); if (!fs.existsSync(f)) throw new Error('no file ' + u); return { ok: true, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) }; } };
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(file('assets/commute.js'), 'utf8'), ctx, { filename: 'commute.js' });
+const C = ctx.CommuteMo, data = p => JSON.parse(fs.readFileSync(file('data/commute/' + p), 'utf8'));
+C.build(data('jeepney-routes.json'), data('osm-routes.json'), data('places.json'), data('extra-routes.json'));
+C.addTowns(data('towns.json'));
+
+const bad = [];
+const unesc = s => s.replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const options = () => [...el('c-places').innerHTML.matchAll(/<option value="([^"]*)"(?: label="([^"]*)")?>/g)].map(m => [unesc(m[1]), unesc(m[2] || '')]);
+const all = options().map(o => o[0]);
+async function type(q) {
+  el('c-from').value = q; el('c-places').dataset.all = ''; el('c-places').innerHTML = '';
+  await C.more.load(q); el('c-from').on.input();
+  for (let i = 0; i < 100 && el('c-places').dataset.all !== '0'; i++) await new Promise(r => setTimeout(r, 20));
+  return options();
+}
+if (all.length < 10000) bad.push(`only ${all.length} places in the main list`);
+
+// every short name points at a place that is in the main list
+for (const [n, to] of C.nicks.values()) if (!all.includes(to)) bad.push(`short name "${n}": there is no place called "${to}"`);
+// full names, exactly as listed, open that same place (short names that are also a listed name are the only exception)
+let same = 0;
+for (const n of all.filter((n, i) => i % 7 === 0)) {
+  const f = C.find(n); if (f && f[0].toLowerCase() === n.toLowerCase()) same++; else if (!C.nicks.has(C.fold(n))) bad.push(`full name "${n}" opens "${f && f[0]}"`);
+}
+for (const [q, want] of Object.entries(WANT)) {
+  const op = await type(q), f = C.find(q);
+  if (!f || f[0] !== want) bad.push(`"${q}" opens "${f && f[0]}", not "${want}"`);
+  const first = op[0] && C.find(op[0][0]);
+  if (!first || first[0] !== want) bad.push(`"${q}": the first suggestion is "${op[0] && op[0][0]}", not "${want}"`);
+  // browsers hide a suggestion that does not contain what was typed
+  else if (!NOT_SHOWN.includes(q) && !op[0].some(x => x.toLowerCase().includes(q.trim().toLowerCase()))) bad.push(`"${q}": the browser would hide "${op[0][0]}"`);
+}
+for (const [q, re] of Object.entries(HAS)) { const op = await type(q); if (!op.slice(0, 5).some(o => re.test(o[0]))) bad.push(`"${q}": first suggestions are ${op.slice(0, 5).map(o => o[0]).join(' | ')}`); }
+
+console.log(bad.length ? bad.join('\n') : `OK: ${Object.keys(WANT).length} typed names open the right place, ${same} full names open themselves, ${C.nicks.size} short names checked`);
+process.exit(bad.length ? 1 : 0);

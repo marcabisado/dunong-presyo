@@ -11,6 +11,7 @@ on:
       - 'commute/**'
       - 'data/commute/**'
       - 'tools/commute/**'
+      - 'tests/commute_search_test.mjs'
       - '.github/workflows/commute-check.yml'
   push:
     branches: [main]
@@ -40,6 +41,8 @@ jobs:
         run: pip install playwright==1.*
       - name: The rules catch trips people reported
         run: python3 tools/commute/check.py --selftest
+      - name: Short names open the place people mean
+        run: node tests/commute_search_test.mjs
       - name: Serve the site
         run: |
           python3 -m http.server 8777 --bind 127.0.0.1 >/tmp/site.log 2>&1 &

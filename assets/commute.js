@@ -174,14 +174,15 @@ function build(data,osm,lm,ex){
  stops.forEach((s,i)=>{foot[i]=near(s,0.6).filter(([t,d])=>t!==i&&(d<=0.4||((s.line||stops[t].line)&&s.line!==stops[t].line))).map(([t,d])=>[t,d*1.3])});
  // searchable names
  const seen=new Set(),opts=[];
- const push=(label,p)=>{if(!seen.has(label)){seen.add(label);opts.push([label,p])}};
- [...PLACES,...PROV_PLACES].forEach(p=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]}));
+ const push=(label,p,name,tier)=>{if(!seen.has(label)){seen.add(label);opts.push(sInfo([label,p],name,tier))}};
+ PLACES.forEach((p,i)=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]},p[0],i/50));
+ PROV_PLACES.forEach(p=>push(p[0],{name:p[0],lat:p[1],lng:p[2],tri:!!p[3]},p[0].split(',')[0],4));
  // landmarks and barangays from OpenStreetMap, labeled with their city or town
- if(lm)for(const [n,c,lat,lng,tri] of lm.places){const l=n+', '+c;push(l,{name:l,lat,lng,tri:!!tri})}
- for(const [k,L] of Object.entries(LINES))if(k!=='CR')L.ids.forEach(i=>push(`${stops[i].name} (${L.name} station)`,{name:stops[i].name+' station',lat:stops[i].lat,lng:stops[i].lng}));
+ if(lm)for(const [n,c,lat,lng,tri] of lm.places){const l=n+', '+c;push(l,{name:l,lat,lng,tri:!!tri},n,kindTier(n))}
+ for(const [k,L] of Object.entries(LINES))if(k!=='CR')L.ids.forEach(i=>push(`${stops[i].name} (${L.name} station)`,{name:stops[i].name+' station',lat:stops[i].lat,lng:stops[i].lng},stops[i].name,k==='PRF'?10:4));
  const cnt={};stops.forEach(s=>{if(!s.line)cnt[s.name]=(cnt[s.name]||0)+1});
- stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng})});
- stops.forEach(s=>{if(!s.line&&s.name&&!s.term&&cnt[s.name]<=2)push(s.name,{name:s.name,lat:s.lat,lng:s.lng,tri:/Antipolo|Bacoor|Dasmari|Montalban|San Mateo|Cainta|Taytay|Binangonan|Imus|Molino/.test(s.name)})});
+ stops.forEach(s=>{if(s.term)push(s.name+' (bus terminal)',{name:s.name,lat:s.lat,lng:s.lng},s.name,10)});
+ stops.forEach(s=>{if(!s.line&&s.name&&!s.term&&cnt[s.name]<=2)push(s.name,{name:s.name,lat:s.lat,lng:s.lng,tri:/Antipolo|Bacoor|Dasmari|Montalban|San Mateo|Cainta|Taytay|Binangonan|Imus|Molino/.test(s.name)},s.name,20)});
  places=opts.sort((a,b)=>a[0].localeCompare(b[0]));
  allOpts=places.map(o=>`<option value="${esc(o[0])}">`).join('');$('places').innerHTML=allOpts;$('places').dataset.all='1';
 }
@@ -207,7 +208,7 @@ function loadPacks(A,B){
 }
 function addTowns(T){
  TOWNS=T.towns;const have=new Set(places.map(o=>o[0]));
- for(const [n,lat,lng] of TOWNS)if(!have.has(n))places.push([n,{name:n,lat,lng,tri:true}]);
+ for(const [n,lat,lng] of TOWNS)if(!have.has(n))places.push(sInfo([n,{name:n,lat,lng,tri:true}],n.split(',')[0],4));
  places.sort((a,b)=>a[0].localeCompare(b[0]));
  allOpts=places.map(o=>`<option value="${esc(o[0])}">`).join('');$('places').innerHTML=allOpts;$('places').dataset.all='1';
 }
@@ -216,7 +217,6 @@ function addTowns(T){
 const nk=s=>s.toLowerCase().replace(/[^a-z0-9ñ]+/g,'');
 const sk=(k,n)=>[...(k+'__').slice(0,n)].map(c=>c>='a'&&c<='z'?c:'0').join('');
 const XP={idx:null,got:new Map(),rows:[],by:new Map()};
-const RANK='mtegwhkslfpvobnr';  // malls and terminals first, streets last
 XP.index=()=>XP.idx||(XP.idx=fetch('/data/commute/search/index.json').then(r=>r.json()).catch(()=>{XP.idx=null;return null}));
 // loads the files a query needs; one letter is enough unless that letter is split into two-letter files
 XP.load=async q=>{
@@ -225,27 +225,79 @@ XP.load=async q=>{
  for(const [rg,files] of Object.entries(ix.regions)){const f=files.includes(sk(k,1))?sk(k,1):k.length>1&&files.includes(sk(k,2))?sk(k,2):null;if(f)want.push(rg+'/'+f)}
  await Promise.all(want.map(f=>{
   if(!XP.got.has(f))XP.got.set(f,fetch('/data/commute/search/'+f+'.json').then(r=>r.json()).then(rs=>{const tri=!f.startsWith('ncr/');
-   for(const [n,ctx,ci,lat,lng,ty] of rs){const label=n+(ctx?', '+ctx:'')+', '+ix.cities[ci];if(XP.by.has(label))continue;const o=[label,{name:label,lat,lng,tri},nk(n),ty];XP.by.set(label,o);XP.rows.push(o)}}).catch(()=>XP.got.delete(f)));
+   for(const [n,ctx,ci,lat,lng,ty] of rs){const label=n+(ctx?', '+ctx:'')+', '+ix.cities[ci];if(XP.by.has(label))continue;const o=sInfo([label,{name:label,lat,lng,tri}],n,'mt'.includes(ty)?14:'eghlwk'.includes(ty)?18:ty==='r'?22:20);XP.by.set(label,o);XP.rows.push(o)}}).catch(()=>XP.got.delete(f)));
   return XP.got.get(f)}));
 };
-// every word typed must appear; the place's name starts with the first word
-const xmatch=(q,lim)=>{
- const w=q.toLowerCase().split(/[\s,]+/).filter(Boolean);if(!w.length)return[];const k0=nk(w[0]),kq=nk(q);if(!k0)return[];
- const out=[];for(const o of XP.rows){if(!o[2].startsWith(k0))continue;const l=o[0].toLowerCase();if(w.slice(1).every(x=>l.includes(x)))out.push(o)}
- const sc=o=>(o[2]===kq?0:o[2].startsWith(kq)?1:2)*40+(o[1].tri?20:0)+RANK.indexOf(o[3]);  // Metro Manila before the provinces
- return out.sort((a,b)=>sc(a)-sc(b)||a[0].length-b[0].length).slice(0,lim);
+// ---------- Which place a typed name means ----------
+// Short names people use (MOA, UST, BGC) and the place in the main list they mean, plus common names that are also something
+// else (Antipolo is a street in Manila too). Add new ones here; tests/commute_search_test.py checks that every target exists.
+const NICK={
+ 'SM Mall of Asia':'MOA,SM MOA','UST (España)':'UST,Santo Tomas','Philippine General Hospital':'PGH','UP Diliman':'UP,UPD',
+ 'Polytechnic University of the Philippines, Manila':'PUP','Far Eastern University, Manila':'FEU','De La Salle University Manila, Manila':'DLSU,La Salle,La Salle Taft',
+ 'Mapúa University, Manila':'Mapua','National University, Manila':'NU','Ateneo (Katipunan)':'ADMU','NAIA Terminal 3':'NAIA,airport,T3','NAIA Terminal 1':'T1',
+ 'Alabang Town Center':'ATC','Alabang (bus terminal)':'Alabang','SM Fairview':'Fairview','SM City Bicutan, Parañaque':'Bicutan','SM City Sucat, Parañaque':'Sucat',
+ 'Shaw Boulevard (MRT-3 station)':'Crossing,EDSA Crossing,EDSA Shaw,Shaw','Taft Avenue (MRT-3 station)':'EDSA Taft,Pasay Rotonda,Taft,Pasay','Ayala (MRT-3 station)':'Ayala,Ayala Avenue',
+ 'Ortigas (SM Megamall)':'Megamall,SM Megamall,Ortigas','SM North EDSA':'SM North,North EDSA','Quezon City Hall':'QC,QC Hall,Quezon City','Park & Ride Lawton, Manila':'Lawton','PITX (bus terminal)':'PITX','Rizal Park (Luneta)':'Luneta',
+ 'Antipolo Cathedral':'Antipolo','Pasig City Hall':'Pasig','Monumento (Caloocan)':'Caloocan','Marikina Bayan':'Marikina','Muntinlupa City Hall, Muntinlupa':'Muntinlupa',
+ 'Dasmariñas City, Cavite':'Dasma','San Jose del Monte City, Bulacan':'SJDM,San Jose del Monte','General Trias City, Cavite':'Gen Trias','SM City Clark, Pampanga':'Clark',
+ 'Robinsons Galleria, Quezon City':'Galleria,Rob Galleria','Market! Market!, Taguig':'Market Market','St. Luke\'s Medical Center Global City, Taguig':'St Lukes BGC','Santa Mesa, Manila':'Sta Mesa',
+ 'Bacoor City/Zapote (bus terminal)':'Zapote','Power Plant Mall, Makati':'Rockwell,Power Plant,Powerplant','Naga City, Camarines Sur':'Naga','Blumentritt (LRT-1 station)':'Blumentritt','Valenzuela City Hall':'Valenzuela',
+ 'Malolos City, Bulacan':'Bulacan','San Fernando City, Pampanga':'Pampanga','Calamba City, Laguna':'Laguna'};
+// plain small letters: no accents or signs, and "SM City Marikina" is the same as "SM Marikina"
+const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/^ ?sm city( |$)/,'sm ').trim(),sq=x=>x.replace(/ /g,'');
+const NICKS=new Map();for(const [to,ns] of Object.entries(NICK))for(const n of ns.split(','))NICKS.set(fold(n),[n,to]);
+// the place a short name stands for: "moa", or the suggestion "MOA (SM Mall of Asia)"
+const nick=x=>{let n=NICKS.get(fold(x));if(!n){const m=x.match(/^([^(]+) \((.+)\)$/);n=m&&NICKS.get(fold(m[1]));if(!n||n[1].toLowerCase()!==m[2].toLowerCase())return null}
+ return places.find(o=>o[0]===n[1])||null};
+// How well known a landmark is by its kind (lower comes first): terminals, malls, hospitals, universities and city halls,
+// then other landmarks and barangays, then barangay halls. "A - B Terminal" names a route between two places, not the place.
+function kindTier(n){
+ if(/barangay hall|bulwagang pambarangay|brgy/i.test(n))return 20;
+ const c=LMC.find(c=>c[2].test(n)),big=c&&c[0]<4&&!/supermarket|puregold|savemore|hypermarket|college/i.test(n)||/^[^,]*(city|municipal) hall$/i.test(n);
+ return(big?10:14)+(/ [-–] |\bto\b|bound for/i.test(n)?6:0);
+}
+// what the ranking needs: [name without its note in brackets, whole name, whole label, how well known + how far from Metro Manila]
+const MNL={lat:14.6,lng:121.0};
+function sInfo(o,name,tier){o.s=null;o.n=name;o.w=tier+(inMM(o[1])?0:hav(o[1],MNL)<130?6:12);return o}
+const sText=o=>o.s||(o.s=[fold(o.n.replace(/\s*\(.*$/,''))||fold(o.n),fold(o.n),fold(o[0])]);
+// how closely a place's name fits what was typed (lower is closer), or -1
+function fit(o,q,qs,ws){
+ const [b,n,l]=sText(o),bs=sq(b);
+ if(bs===qs||b===q+' city')return 0;
+ if(b.startsWith(q+' '))return 6;
+ if(bs.startsWith(qs))return 10;
+ if((' '+n+' ').includes(' '+q+' '))return 14;
+ if((' '+n).includes(' '+q))return 18;
+ if(ws.every(w=>(' '+l).includes(' '+w)))return(' '+n).includes(' '+ws[0])?22:30;
+ return qs.length>2&&sq(l).includes(qs)?34:-1;
+}
+// the best matches from both lists: a close, well-known place in Metro Manila first
+const ranked=(x,lim)=>{
+ const q=fold(x);if(!q)return[];const qs=sq(q),ws=q.split(' '),out=[],have=new Set(),to=nick(x);
+ for(const L of[places,XP.rows])for(const o of L){
+  if(o===to||L===XP.rows&&!sq(sText(o)[1]).startsWith(ws[0]))continue;
+  const f=fit(o,q,qs,ws);if(f>=0)out.push([f+o.w,o])}
+ out.sort((a,b)=>a[0]-b[0]||a[1][0].length-b[1][0].length||a[1][0].localeCompare(b[1][0]));
+ const r=to?[to]:[];if(to)have.add(to[0]);
+ for(const [,o] of out){if(r.length>=lim)break;if(have.has(o[0])||NICKS.has(fold(o[0])))continue;have.add(o[0]);r.push(o)}
+ return r;
 };
+// a short name, then a full name exactly as listed, then the best match
 const find=t=>{t=t.trim().toLowerCase();if(!t)return null;
- const o=places.find(o=>o[0].toLowerCase()===t);if(o)return o;const x=XP.by.get([...XP.by.keys()].find(k=>k.toLowerCase()===t));if(x)return x;
- return places.find(o=>o[0].toLowerCase().startsWith(t))||xmatch(t,1)[0]||places.find(o=>o[0].toLowerCase().includes(t))||null};
-// suggestions: the usual list until two letters are typed, then the best matches from both lists
+ const o=nick(t)||places.find(o=>o[0].toLowerCase()===t);if(o)return o;const x=XP.by.get([...XP.by.keys()].find(k=>k.toLowerCase()===t));
+ return x||ranked(t,1)[0]||null};
+// suggestions: the usual list until two letters are typed, then the best matches from both lists.
+// The browser only shows options that contain what was typed, so a short name is written out ("MOA (SM Mall of Asia)") and
+// a name spelled another way (ñ, SM City) gets a label with what was typed.
 let allOpts='',sugT=0;
 const suggest=async id=>{
  const q=$(id).value.trim();if(q.length<2||q.startsWith('📍')){if($('places').dataset.all!=='1'){$('places').innerHTML=allOpts;$('places').dataset.all='1'}return}
  await XP.load(q);if($(id).value.trim()!==q)return;
- const ql=q.toLowerCase(),core=places.filter(o=>{const l=o[0].toLowerCase(),i=l.indexOf(ql);return i===0||i>0&&/[\s(,.\-]/.test(l[i-1])}).slice(0,30);
- const seen=new Set(core.map(o=>o[0])),more=xmatch(q,60).filter(o=>!seen.has(o[0]));
- $('places').dataset.all='0';$('places').innerHTML=[...core,...more].map(o=>`<option value="${esc(o[0])}">`).join('');
+ const ql=q.toLowerCase(),to=nick(q),opt=o=>{if(o[0].toLowerCase().includes(ql))return`<option value="${esc(o[0])}">`;
+  if(o===to&&NICKS.has(fold(q)))return`<option value="${esc(NICKS.get(fold(q))[0]+' ('+o[0]+')')}">`;
+  const p=o[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return`<option value="${esc(o[0])}" label="${esc(p.toLowerCase().includes(ql)?p:q+' · '+p)}">`};
+ $('places').dataset.all='0';$('places').innerHTML=ranked(q,60).map(opt).join('');
 };
 for(const id of['from','to'])$(id).addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>suggest(id),120)});
 
@@ -1079,7 +1131,7 @@ $('loc')&&$('loc').addEventListener('click',()=>locate(false));
 async function go(auto){
  if(!stops.length)return;
  // names not in the main list may be in the extra places files
- const need=['from','to'].map(id=>$(id).value.trim()).filter(v=>v&&!v.startsWith('📍')&&!v.startsWith('@')&&!places.some(o=>o[0]===v));
+ const need=['from','to'].map(id=>$(id).value.trim()).filter(v=>v&&!v.startsWith('📍')&&!v.startsWith('@')&&!nick(v)&&!places.some(o=>o[0]===v));
  if(need.length)await Promise.race([Promise.all(need.map(XP.load)),new Promise(r=>setTimeout(r,8000))]);
  const a=pick('from'),b=pick('to');
  if(!a||!b||a[0]===b[0]){$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
@@ -1108,7 +1160,7 @@ $('when').addEventListener('change',()=>{showAt();RES.length&&go()});$('at').add
 $('pref').addEventListener('change',()=>RES.length&&go());
 document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('change',()=>RES.length&&go()));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
+window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
