@@ -161,6 +161,13 @@ function traceTrip(trip) {
     }
   })();
 }
+/* "Mga biyahe ko" (assets/commute-log.js) writes a trip down when it starts and marks it finished when it reaches the end */
+function tell(kind, trip) {
+  try {
+    document.dispatchEvent(new CustomEvent('commute:tripmode', { detail: { kind, id: trip.made, a: trip.a, b: trip.b, min: trip.min, fare: trip.fare, link: trip.link,
+      rides: trip.steps.filter((s) => s.mode !== 'walk').map((s) => ({ tl: s.w.tl.mode, en: s.w.en.mode })) } }));
+  } catch (e) {}
+}
 function start(trip) {
   T = trip; save(); buildUI(); traceTrip(trip);
   unlockSound();
@@ -275,7 +282,7 @@ function track(p, acc, speed) {
 function advance(auto) {
   if (!T) return;
   if (T.cur < T.steps.length - 1) { T.cur++; }
-  else { T.done = true; if (auto) { beep(1); if (navigator.vibrate) try { navigator.vibrate(200); } catch (e) {} } }
+  else { T.done = true; tell('done', T); if (auto) { beep(1); if (navigator.vibrate) try { navigator.vibrate(200); } catch (e) {} } }
   if (ui) ui.querySelector('#ct-alert').hidden = true;
   save(); paint();
 }
@@ -353,7 +360,7 @@ function decorate() {
     if (!go) {
       go = el('<div class="ct-go"><button type="button" class="btn" data-ct-start></button><button type="button" class="ct-replink" data-ct-rep></button></div>');
       g.parentNode.insertBefore(go, g);
-      go.querySelector('[data-ct-start]').addEventListener('click', () => { const tr = makeTrip(i); if (tr) start(tr); });
+      go.querySelector('[data-ct-start]').addEventListener('click', () => { const tr = makeTrip(i); if (tr) { start(tr); tell('start', tr); } });
       go.querySelector('[data-ct-rep]').addEventListener('click', () => { const C = CM(), r = C.at && C.at(i); openReport({ kind: 'wrong-route', j: r && r.j, link: C.shareURL && C.shareURL() }); });
     }
     go.querySelector('[data-ct-start]').textContent = '▶ ' + t('Simulan ang biyahe', 'Start trip');

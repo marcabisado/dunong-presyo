@@ -278,6 +278,13 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-legs .cm-leg{cursor:pointer;border-radius:10px}.cm-legs .cm-leg.on{background:rgba(127,127,127,.13);box-shadow:0 0 0 6px rgba(127,127,127,.13)}
 .cm-see{display:block;margin:6px 0 0 auto;min-height:32px;padding:2px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .cm-leg.on .cm-see{border-color:var(--acd);box-shadow:0 0 0 2px var(--acd) inset}
+.cm-logd[hidden]{display:none}.cm-log{padding:4px 12px 12px}
+.cm-log-tot,.cm-log-list{list-style:none;margin:0;padding:0}
+.cm-log-tot li{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,auto);gap:4px 12px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.cm-log-tot b{text-align:right;white-space:nowrap}
+.cm-log-list li{display:flex;align-items:center;gap:4px;margin:6px 0}
+.cm-log-e{flex:1;min-width:0;display:grid;gap:1px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+.cm-log-w{font-size:13px;color:var(--soft)}.cm-log-ab{font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.cm-log-r{font-size:14px}
+.cm-log-act{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.cm-log-note{margin:10px 0 0;font-size:13.5px;color:var(--soft)}
 .cm-chk{margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1.5px dashed var(--line);font-size:14px;font-weight:700}
 .cm-checking [data-ct-start],.cm-checking [data-share]{opacity:.45;cursor:progress}
 .cm-zoomctl{display:flex;flex-direction:column;gap:6px;align-items:flex-end}.cm-zoomctl[hidden]{display:none}
@@ -349,6 +356,9 @@ APPS.append(dict(
   </div>
   <details class="cm-optd cm-svd" id="c-svd" hidden><summary id="c-svsum">''' + T('Naka-save · Kamakailan', 'Saved · Recent') + '''</summary>
   <div id="c-saved" class="cm-saved" hidden></div>
+  </details>
+  <details class="cm-optd cm-logd" id="c-logd" hidden><summary id="c-logsum">''' + T('Mga biyahe ko', 'My trips') + '''</summary>
+  <div id="c-log" class="cm-log"></div>
   </details>
   <details class="cm-optd"><summary id="c-optsum">''' + T('Mga opsyon (pasahero, oras, iwasan)', 'Options (passenger, time, avoid)') + '''</summary>
   <div class="cm-opts">
@@ -422,7 +432,7 @@ APPS.append(dict(
   ('ph-geo, city and town points from GeoNames (CC BY 4.0)', 'https://github.com/kon2raya24/ph-geo'),
   ('Overture Maps Foundation, Places (CDLA-Permissive-2.0)', 'https://docs.overturemaps.org/attribution/'),
  ],
- script='/assets/commute.js', after=['/assets/commute-saved.js']))
+ script='/assets/commute.js', after=['/assets/commute-saved.js', '/assets/commute-log.js']))
 
 APP_CSS = """
 .tool{margin:22px 0}.tool h2.sh{margin-top:0}
