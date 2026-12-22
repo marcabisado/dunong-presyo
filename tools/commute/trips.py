@@ -76,7 +76,7 @@ async def main(base, out):
         await pg.route('https://**', lambda r: r.abort())
         await pg.goto(base + '/commute/')
         await pg.wait_for_function("window.CommuteMo && window.CommuteMo.stops.length > 1000 && window.CommuteMo.PACKS.length > 0", timeout=90000)
-        data = {'checked': '2026-12-20', 'trips': [], 'fares': await pg.evaluate(FARES)}
+        data = {'checked': '2026-12-22', 'trips': [], 'fares': await pg.evaluate(FARES)}
         for slug, a, c in TRIPS:
             r = await pg.evaluate(JS, [a, c])
             if 'error' in r or not r['trips']: print('skip', slug, r.get('error', 'no route')); continue
