@@ -361,11 +361,19 @@ function endLegs(p,o,isEnd,q){
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
  // train and ferry stations up to 1.25 km away are walkable too (people walk to a station rather than take a short jeep)
  near(p,1.25).filter(([s,d])=>d>(noTri?1.5:1.0)&&stops[s].line&&stops[s].line!=='CR').filter(away).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- // a tricycle goes to the 16 nearest stops, and to every stop of a boarding point named by hand (HUBS) in range: the search
- // never walks right after a tricycle, so without this a rider dropped at Bicutan's service road was never offered the
- // buses on the SLEX side of the same stop (Born in Zion, Parañaque to Mandaluyong went by two jeeps to Magallanes)
- if(!noTri&&(w.length<3||p.tri)){const c=near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away);
-  c.filter(([s],i)=>i<16||stops[s].hub).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]))}
+ // A tricycle goes to the 16 nearest stops (out to the nearest road with rides, as tricycles do). From where it drops you,
+ // you can also walk (foot: up to 400 m, the same link used between two rides) to a big boarding point beside it: a bus stop
+ // on an expressway or one named by hand (xs, hub), a train or Carousel station, or a terminal. The leg then carries the walk
+ // in `then`, and the trip shows tricycle, then walk (at the far end: walk, then tricycle). Before this the search never walked
+ // right after a tricycle, so a rider dropped beside SM City Bicutan was never offered the buses at the SLEX side of the same
+ // stop (Born in Zion, Parañaque to Mandaluyong went by two jeeps to Magallanes; the bus is 12 minutes faster).
+ // Only big boarding points, not every stop, and only in a search of its own (o.then, see plan): the search keeps one best
+ // way to each stop, and tricycle-and-walk trips pushed out better trips that the rules after the search (roundabout) then
+ // removed. Run beside the usual searches, it can only add trips.
+ const big=s=>{const S=stops[s];return S.xs||S.hub||S.line||S.term};
+ if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>{
+  const tl=leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN});out.push([s,tl]);
+  if(o.then)for(const [t,km] of foot[s]||[])if(km<=0.52&&big(t))out.push([t,{...tl,then:{s,l:leg('walk',km,o)}}])});
  return out;
 }
 // Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
@@ -428,8 +436,10 @@ function raptor(A,B,o,crit,ban){
  const D=hav(A,B),slack=Math.max(1.5,0.25*D),dB=new Float64Array(N);for(let s=0;s<N;s++)dB[s]=hav(stops[s],B);
  cost[0]=new Float64Array(N).fill(Infinity);from[0]=new Array(N).fill(null);
  let marked=new Set();
- for(const [s,l] of endLegs(A,o,0,B)){const c=w(l);if(c<cost[0][s]){cost[0][s]=c;from[0][s]={t:'acc',l};marked.add(s)}}
- const egress=new Map();for(const [s,l] of endLegs(B,o,1,A)){const c=w(l);if(!egress.has(s)||c<w(egress.get(s)))egress.set(s,l)}
+ // an end leg may be a tricycle with a walk after it (endLegs): both count
+ const wE=l=>w(l)+(l.then?w(l.then.l):0);
+ for(const [s,l] of endLegs(A,o,0,B)){const c=wE(l);if(c<cost[0][s]){cost[0][s]=c;from[0][s]={t:'acc',l};marked.add(s)}}
+ const egress=new Map();for(const [s,l] of endLegs(B,o,1,A)){const c=wE(l);if(!egress.has(s)||c<wE(egress.get(s)))egress.set(s,l)}
  const found=[];
  // direct walk or tricycle with no rides
  const dd=hav(A,B);
@@ -462,16 +472,17 @@ function raptor(A,B,o,crit,ban){
   cost[k]=cur;from[k]=fr;
   // best arrival at destination this round
   let best=Infinity,bs=-1;
-  for(const [s,l] of egress){if(fr[s]&&fr[s].t!=='acc'){const c=cur[s]+w(l);if(c<best){best=c;bs=s}}}
+  for(const [s,l] of egress){if(fr[s]&&fr[s].t!=='acc'){const c=cur[s]+wE(l);if(c<best){best=c;bs=s}}}
   if(bs>=0){
-   const legs=[{...egress.get(bs),from:bs,to:-2}];
+   const eg=egress.get(bs),{then:eT,...eL}=eg;
+   const legs=eT?[{...eT.l,from:bs,to:eT.s},{...eL,from:eT.s,to:-2}]:[{...eL,from:bs,to:-2}];
    let s=bs,p=fr[s];
    while(p&&p.t!=='acc'){
     if(p.t==='walk'){legs.unshift({...p.l,from:p.s,to:s});s=p.s;p=p.ride}
     const R=routes[p.r];legs.unshift({...p.l,from:R.s[p.b],to:R.s[p.i],route:p.r,n:p.i-p.b,b:p.b,i:p.i});
     s=R.s[p.b];p=from[p.k-1][s];
    }
-   if(p)legs.unshift({...p.l,from:-1,to:s});
+   if(p){const {then:aT,...aL}=p.l;if(aT){legs.unshift({...aT.l,from:aT.s,to:s});legs.unshift({...aL,from:-1,to:aT.s})}else legs.unshift({...aL,from:-1,to:s})}
    const m=[];for(const l of legs){const p=m.at(-1);if(l.mode==='walk'&&p&&p.mode==='walk'){p.km+=l.km;p.min+=l.min;p.to=l.to}else m.push({...l})}
    found.push({k,legs:m.filter(l=>l.mode!=='walk'||l.km>0.03)});
   }
@@ -518,7 +529,9 @@ function plan(A,B,o){
  const sum=j=>{for(const l of j.legs)if(l.route!=null&&l.rp===undefined)[l.rp,l.nfq]=rankOf(l.route,l.b,l.i);return sum0(j)},sum0=j=>({...j,fare:j.legs.reduce((s,l)=>s+l.fare,0),min:j.legs.reduce((s,l)=>s+l.min,0),rides:j.legs.filter(l=>l.mode!=='walk').length,
   sig:j.legs.filter(l=>l.mode!=='walk').map(l=>l.route!=null?rkey(routes[l.route]):l.mode).join('>')||'walk'});
  // the third search (rides that come often) only matters in Metro Manila, where rides are counted
- let cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap'),...(inMM(A)||inMM(B)?raptor(A,B,o,'freq'):[])].map(sum);
+ // one more search where a tricycle may be followed by a short walk to a big boarding point (endLegs); only when a tricycle is in play
+ const oT={...o,then:1},triOK=!(o.avoid&&o.avoid.has('tri'))&&(endLegs(A,oT,0,B).some(([,l])=>l.then)||endLegs(B,oT,1,A).some(([,l])=>l.then));
+ let cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap'),...(inMM(A)||inMM(B)?raptor(A,B,o,'freq'):[]),...(triOK?raptor(A,B,oT,'fast'):[])].map(sum);
  // where the data has no jeep, a short provincial bus ride beats no answer (buses on the MacArthur Highway do drop people off)
  if(!cands.length&&!o.shortProv){o={...o,shortProv:1};cands=[...raptor(A,B,o,'fast'),...raptor(A,B,o,'cheap')].map(sum)}
  if(!cands.length)return[];
@@ -935,7 +948,8 @@ function legHTML(l){
  const [mn,c]=MODE[l.mode];
  // jeep, bus and tricycle legs outside Metro Manila: fare and time are rougher there
  const est=l.mode!=='walk'&&!(l.route!=null&&routes[l.route].line)&&[l.from,l.to].some(i=>i>=0&&!inMM(stops[i]));let what,detail,tag='';
- if(l.mode==='walk'){what=t('Maglakad papunta sa ','Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min);
+ // a walk between two stops that go by one name (the two sides of the Bicutan stop, after a tricycle): say it is to where you board
+ if(l.mode==='walk'){const same=l.from>=0&&l.to>=0&&where(l.from)===where(l.to);what=t(same?'Maglakad papunta sa sakayan sa ':'Maglakad papunta sa ',same?'Walk to the boarding point at ':'Walk to ')+esc(where(l.to));detail=t('mga ','about ')+Math.max(50,Math.round(l.km*1000/50)*50)+' m · '+fmtMin(l.min);
   if(l.steps&&l.steps.length>1)tag=`<details class="cm-steps"><summary>${t('Paano maglakad','Walking directions')} (${l.steps.length})</summary><ol>${l.steps.map(x=>`<li>${esc(t(x.tl,x.en))} <span>${x.m>=1000?(x.m/1000).toFixed(1)+' km':x.m+' m'}</span></li>`).join('')}<li>${t('Dumating sa ','Arrive at ')+esc(where(l.to))}</li></ol></details>`}
  else if(l.mode==='tri'){what=t(`Tricycle mula ${esc(where(l.from))} papunta sa ${esc(where(l.to))}`,`Tricycle from ${esc(where(l.from))} to ${esc(where(l.to))}`);detail=`${t('mga','about')} ${l.km.toFixed(1)} km${l.via&&l.via.length?' · '+t('dadaan sa ','via ')+l.via.map(esc).join(', '):''} · ${fmtMin(l.min)}`;tag='<div><span class="cm-tag">'+t('Bawat lungsod ang nagtatakda ng pamasahe sa tricycle. Tantiya lang ito.','Tricycle fares are set by each city. This is a guess.')+'</span></div>'}
  else if(!routes[l.route].line){const R=routes[l.route],kind=l.mode==='jeep'?(R.jt==='mod'?'Modern jeep':R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):'Jeep'):l.mode==='uv'?'UV Express':l.mode==='p2p'?'P2P bus':l.mode==='prov'?'Provincial bus':R.free?t('Libreng city bus','Free city bus'):'Bus';
