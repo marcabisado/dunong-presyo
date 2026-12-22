@@ -151,7 +151,9 @@ const HUBS=[
 //    When a landmark is beside the stop too, both are shown, the bus stop first: "Presidents Avenue (malapit sa SM BF
 //    Parañaque)". See whereP.
 // 2. A mapped bus stop on a stretch we treat as an expressway proves that buses do stop there, so the route points beside it
-//    can be boarded by city buses, jeeps and UV Express, the way the Bicutan stop is (xs). This covers real expressway stops
+//    can be boarded by city buses and jeeps, the way the Bicutan stop is (xs; 2 here, 1 for a stop named by hand). Not by
+//    UV Express: its franchise is terminal to terminal (LTFRB MC 2005-023; MC 2009-019 allows pick-ups only within 2 km of
+//    a route's ends), and nobody has checked these stops the way Bicutan was. This covers real expressway stops
 //    (Sucat, Alabang) and also service roads and Osmeña Highway, whose points carry the 2015 name "South Luzon Expressway".
 //    Only points of a route that passes within BS_SIDE km of the bus stop count, and only those within BS_ALONG km, since
 //    route points are 350 m apart. Routes on the stop's own road pass within 9 m of it and routes on the carriageway
@@ -170,7 +172,7 @@ function busStops(bs){
   const m=addMark(name,lat,lng,1,BS_REACH);m.bs=1;
   for(const [i,d] of near(m,BS_ALONG)){const S=stops[i];if(!(S.xn||S.xw||S.xs)||S.term||S.line||S.hub)continue;
    const by=byStop[i].some(([r,k])=>{const R=routes[r];return !R.line&&(k>0&&segD(m,stops[R.s[k-1]],S)<=BS_SIDE||k<R.s.length-1&&segD(m,S,stops[R.s[k+1]])<=BS_SIDE)});
-   if(!by)continue;S.xn=false;S.xs=1;if(!S.lm||d<S.lm[1])S.lm=[m,d]}
+   if(!by)continue;S.xn=false;S.xs=2;if(!S.lm||d<S.lm[1])S.lm=[m,d]}
  }
 }
 function build(data,osm,lm,ex,bs){
@@ -369,7 +371,7 @@ const inMM=p=>p.lat>=14.35&&p.lat<=14.80&&p.lng>=120.90&&p.lng<=121.15;
 // Outside Metro Manila that goes for jeeps and city buses on an expressway too (e.g. the Clark–San Fernando jeep on NLEX).
 function canStop(s,R){
  const S=stops[s];if(S.term)return true;
- if(S.xn&&!R.line||S.xs&&R.lh)return false;
+ if(S.xn&&!R.line||S.xs&&R.lh||S.xs===2&&R.mode==='uv')return false;
  if(!R.lh)return !!S.xs||!(S.xw&&!R.line&&!inMM(S));
  if(R.mode==='p2p'||inMM(S))return !!S.name&&!S.xw;
  return !S.xw;
@@ -785,6 +787,12 @@ const street=n=>{const p=n.replace(/ Intersection\b/i,'').split(', ');if(p.lengt
 // two names for one place ("SM Fairview" and "SM City Fairview"): every word of the shorter one is in the longer one
 const nameWords=n=>n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,' ').split(/[^a-z0-9]+/).filter(w=>w&&!/^(the|of|ng|sa|city|station|terminal|bus|stop)$/.test(w));
 const sameName=(a,b)=>{let x=nameWords(a),y=nameWords(b);if(x.length>y.length)[x,y]=[y,x];return !x.length||x.every(w=>y.includes(w))};
+const LBL_MAX=60;
+// a shorter name for the same landmark: another entry within 150 m whose words are all in this one's name ("SM Marikina" for "SM City Marikina")
+const shortOf=m=>{if(m.sh!==undefined)return m.sh;let best=null;const a=Math.floor(m.lat/0.005),b=Math.floor(m.lng/0.005);
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of marks.get((a+i)+':'+(b+j))||[]){
+  if(q===m||q.name.length>=(best||m.name).length||nameWords(q.name).length<2||hav(m,q)>0.15||!sameName(q.name,m.name))continue;best=q.name}
+ return m.sh=best};
 const whereP=i=>{const S=stops[i];
  if(S.term&&S.name&&!/\s/.test(S.name))return[termName(S),''];
  if(S.line)return[S.name+(S.line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')),''];
@@ -795,13 +803,17 @@ const whereP=i=>{const S=stops[i];
  // old stop names that begin with a shop or building ("Mercury Drug Store, MacArthur Highway") keep only the street part
  const st=street(S.name).split(', ').at(-1);
  // kind 0 is a train station or Carousel stop: this stop is the street beside it, not the platform
- const say=([m,d])=>(m.kind===0?t('tapat ng ','by '):d>0.12?t('malapit sa ','near '):'')+m.name;
+ const say=([m,d],n)=>(m.kind===0?t('tapat ng ','by '):d>0.12?t('malapit sa ','near '):'')+(n||m.name);
  // a mapped bus stop and a landmark both beside the stop: the bus stop's name, then the landmark in parentheses
  if(S.lm2===undefined)S.lm2=(S.lm[0].bs?markNear(S,m=>!m.bs):markNear(S,m=>m.bs))||null;
  const bus=S.lm[0].bs?S.lm:S.lm2,land=S.lm[0].bs?S.lm2:S.lm;
  // the same place under two names: keep the one that was nearer or better known
  const both=bus&&land&&!sameName(bus[0].name,land[0].name),one=both?bus:S.lm;
- return[say(one)+(both?' ('+say(land).replace(/\s*\([^)]*\)/g,'')+')':''),st.toLowerCase().includes(one[0].name.toLowerCase())?'':st]};
+ // both names together must stay short on a phone (LBL_MAX letters): else a shorter name of the same landmark, else the bus stop alone
+ let par='';
+ if(both){const fit=n=>{const p=' ('+say(land,n).replace(/\s*\([^)]*\)/g,'')+')';return (say(bus)+p).length<=LBL_MAX?p:''};
+  par=fit()||(shortOf(land[0])?fit(shortOf(land[0])):'')}
+ return[say(one)+par,st.toLowerCase().includes(one[0].name.toLowerCase())?'':st]};
 const where=i=>i===-1?A.name:i===-2?B.name:whereP(i).filter(Boolean).join(', ');
 // Route names as shown: OSM's "(inbound)" and "Jeepney:" prefixes only confuse people
 const rname=R=>R.name.replace(/^(Jeepney|Jeep|Bus Route|Bus):\s*/i,'').replace(/\s*\((inbound|outbound|northbound|southbound|eastbound|westbound|[a-z]+-bound)\)$/i,'');
