@@ -94,7 +94,7 @@ JS = r'''async ([a, b]) => {
  const o = {disc: false, tr: 'mod'};
  const res = await C.refine(C.plan(A[1], B[1], o), o, A[1], B[1]);
  const S = C.stops, R_ = C.routes, P = i => i === -1 ? A[1] : i === -2 ? B[1] : S[i];
- const pt = i => {const s = P(i); return {lat: s.lat, lng: s.lng, stop: i, xw: !!s.xw, term: !!s.term, mm: C.inMM(s), name: i < 0 ? (i === -1 ? A[0] : B[0]) : (s.name || '')}};
+ const pt = i => {const s = P(i); return {lat: s.lat, lng: s.lng, stop: i, xw: !!s.xw, xs: !!s.xs, term: !!s.term, mm: C.inMM(s), name: i < 0 ? (i === -1 ? A[0] : B[0]) : (s.name || '')}};
  const opts = res.map(r => {
   const legs = r.j.legs.map(l => {
    const x = {mode: l.mode, km: +l.km.toFixed(2), min: Math.round(l.min), fare: l.fare, from: pt(l.from), to: pt(l.to)};
@@ -249,7 +249,8 @@ def problems(r, roads):
         for k, l in enumerate(legs):
             if l['mode'] not in RIDE or l.get('line') or l['mode'] == 'tri': continue
             for end, p in (('boards', l['from']), ('gets off', l['to'])):
-                if p['term'] or p['stop'] < 0: continue
+                # xs: a city bus stop on an expressway that we listed by hand (HUBS in assets/commute.js, e.g. Bicutan on SLEX)
+                if p['term'] or p['stop'] < 0 or p.get('xs'): continue
                 why = None
                 if p['xw'] and not p['mm']: why = 'marked as an expressway stop'
                 elif roads.covered(ll(p)):
