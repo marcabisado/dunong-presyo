@@ -468,7 +468,7 @@ function raptor(A,B,o,crit,ban){
   }
   marked=new Set();
   for(let s=0;s<N;s++)if(rideC[s]<cur[s]){cur[s]=rideC[s];fr[s]=rideF[s];marked.add(s);improved.push(s)}
-  for(const s of improved)for(const [t,km] of foot[s]){const l=leg('walk',km,o);const c=rideC[s]+w(l);if(c<cur[t]){cur[t]=c;fr[t]={t:'walk',s,l,ride:rideF[s]};marked.add(t)}}
+  for(const s of improved)for(const [t,k0] of foot[s]){const km=o.footReal?o.footReal.get(s+':'+t)||k0*Math.max(o.footScale.get(s)||1,o.footScale.get(t)||1):k0,l=leg('walk',km,o);const c=rideC[s]+w(l);if(c<cur[t]){cur[t]=c;fr[t]={t:'walk',s,l,ride:rideF[s]};marked.add(t)}}
   cost[k]=cur;from[k]=fr;
   // best arrival at destination this round
   let best=Infinity,bs=-1;
@@ -725,25 +725,30 @@ const ROADS=(()=>{
 // Swap the straight-line guesses for real street paths in the trips found, then update their times, fares and tags.
 // Streets that fail to load leave the guess in place.
 async function refine(res,o,A0,B0){
- const jobs=new Map();
- for(const r of res)for(const l of r.j.legs){
-  if((l.mode!=='walk'&&l.mode!=='tri')||l.path)continue;
-  const a=l.from===-1?A0:l.from===-2?B0:stops[l.from],b=l.to===-1?A0:l.to===-2?B0:stops[l.to];if(!a||!b)continue;
-  const k=l.mode+':'+a.lat+','+a.lng+'>'+b.lat+','+b.lng;if(!jobs.has(k))jobs.set(k,{a,b,mode:l.mode,legs:[]});jobs.get(k).legs.push(l);
- }
- await Promise.all([...jobs.values()].map(async J=>{
-  let R=null;try{R=await ROADS.route(J.a,J.b,J.mode)}catch(e){}
-  if(!R)return;
-  const km=R.m/1000;
-  for(const l of J.legs){
-   l.path=R.pts;l.km=km;
-   if(l.mode==='walk'){l.min=mins('walk',km,o.tr);l.steps=R.steps}
-   else{l.min=mins('tri',km,o.tr);l.fare=FARE.tri(km,o);
-    // the main roads, longest first, so riders can check the driver's way
-    const by=new Map();for(const p of R.roads)if(p.e.nm)by.set(p.e.nm,(by.get(p.e.nm)||0)+p.len);
-    l.via=[...by].filter(x=>x[1]>150).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}
+ await streets(res,o,A0,B0);
+ // Second look. The search guesses a walk between two stops as 1.3 times the straight line. When the streets show such a
+ // walk to be at least 250 m longer (Quirino Ave to Dr. Santos station: 630 m guessed, 1.1 km on foot), the trip built on
+ // it may no longer be the best, and the better one was dropped inside the search. So plan again with the real
+ // lengths of those walks (o.footReal) and add what turns up. Starmall Las Piñas to Metro Point Mall at rush hour: the
+ // bus to PITX then LRT-1 now shows beside the jeep and the 15-minute walk to Dr. Santos station.
+ // A walk to a train station that proves long tells us the other stops beside that station are farther than guessed
+ // too (the same river, fence or highway is in the way), so their walks are stretched by the same ratio (footScale).
+ // Up to two more looks, each only when new long walks show up.
+ if(!o.again&&!(o.pref&&o.pref!=='fast')){
+  const real=new Map(),scale=new Map(),key=j=>j.legs.map(l=>l.mode+':'+(l.route??'')+':'+l.from+'>'+l.to).join('|'),have=new Set(res.map(r=>key(r.j)));
+  let look=res;
+  for(let n=0;n<2;n++){
+   let grew=0;
+   for(const r of look)for(const l of r.j.legs)if(l.mode==='walk'&&l.from>=0&&l.to>=0&&l.km0!=null&&l.km>=l.km0+0.25&&!real.has(l.from+':'+l.to)){
+    real.set(l.from+':'+l.to,l.km);real.set(l.to+':'+l.from,l.km);grew++;
+    for(const st of [l.from,l.to])if(stops[st].line)scale.set(st,Math.max(scale.get(st)||1,l.km/l.km0))}
+   if(!grew)break;
+   const o2={...o,footReal:real,footScale:scale,again:1};
+   let more=[];try{more=plan(A0,B0,o2).filter(r=>!have.has(key(r.j)))}catch(e){}
+   if(!more.length)break;
+   await streets(more,o2,A0,B0);for(const r of more)have.add(key(r.j));res=[...res,...more];look=more;
   }
- }));
+ }
  for(const r of res){const j=r.j;j.fare=j.legs.reduce((s,l)=>s+l.fare,0);j.min=j.legs.reduce((s,l)=>s+l.min,0)}
  // a stop 400 m away as the crow flies can be 2 km or more on foot (around an expressway, a river or a gated village):
  // such trips are dropped when another one is left
@@ -756,6 +761,28 @@ async function refine(res,o,A0,B0){
  // street paths can turn a short transfer into a long walk (e.g. across SLEX): drop trips that became roundabout
  {const ok=res.filter(r=>!roundabout(r.j,A0,B0));if(ok.length)res=ok}
  return o.pref&&o.pref!=='fast'?res:retag(res.map(r=>r.j));
+}
+// the street paths of the walks and tricycle rides in these trips (km0 keeps the straight-line guess of a walk)
+async function streets(res,o,A0,B0){
+ const jobs=new Map();
+ for(const r of res)for(const l of r.j.legs){
+  if((l.mode!=='walk'&&l.mode!=='tri')||l.path)continue;
+  const a=l.from===-1?A0:l.from===-2?B0:stops[l.from],b=l.to===-1?A0:l.to===-2?B0:stops[l.to];if(!a||!b)continue;
+  const k=l.mode+':'+a.lat+','+a.lng+'>'+b.lat+','+b.lng;if(!jobs.has(k))jobs.set(k,{a,b,mode:l.mode,legs:[]});jobs.get(k).legs.push(l);
+ }
+ await Promise.all([...jobs.values()].map(async J=>{
+  let R=null;try{R=await ROADS.route(J.a,J.b,J.mode)}catch(e){}
+  if(!R)return;
+  const km=R.m/1000;
+  for(const l of J.legs){
+   l.path=R.pts;l.km0=l.km;l.km=km;
+   if(l.mode==='walk'){l.min=mins('walk',km,o.tr);l.steps=R.steps}
+   else{l.min=mins('tri',km,o.tr);l.fare=FARE.tri(km,o);
+    // the main roads, longest first, so riders can check the driver's way
+    const by=new Map();for(const p of R.roads)if(p.e.nm)by.set(p.e.nm,(by.get(p.e.nm)||0)+p.len);
+    l.via=[...by].filter(x=>x[1]>150).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}
+  }
+ }));
 }
 // the same tags as plan(), worked out again after the times change; the fastest goes first
 function retag(L){
