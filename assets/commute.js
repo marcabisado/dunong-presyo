@@ -1299,7 +1299,9 @@ async function go(auto){
  const a0=A,b0=B;
  loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;render();
   // then draw walks and tricycle rides along the streets, and update the numbers
-  const tok=++REF;if(RES.length)refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;const keep=RES[cur]&&RES[cur].j;RES=r;show(keep)}).catch(()=>{});
+  const tok=++REF;if(RES.length)refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;
+   // the trip the person opened stays open; if they are still on the first one, the fastest after the streets are known opens
+   const keep=cur>0&&RES[cur]?RES[cur].j:null;RES=r;if(!keep)cur=0;show(keep||RES[0].j)}).catch(()=>{});
   liveRefresh(o,tok)},30));
 }
 function render(){
