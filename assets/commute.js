@@ -1329,6 +1329,8 @@ const showAt=()=>{const now=$('when').value==='now';$('atw').hidden=now;if(!now&
 $('when').addEventListener('change',()=>{showAt();RES.length&&go()});$('at').addEventListener('change',()=>RES.length&&go());
 $('pref').addEventListener('change',()=>RES.length&&go());
 document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('change',()=>RES.length&&go()));
+// the × in the From and To fields: empties the field and puts the cursor there, ready to type (CSS hides it while the field is empty)
+document.querySelectorAll('.cm-clr').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.clr,el=$(k);el.value='';pins[k]=null;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus()}));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
 window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now

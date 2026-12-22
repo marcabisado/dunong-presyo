@@ -220,6 +220,10 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 .cm-pin-w{background:none;border:0}.cm-pin-w .cm-pin{width:32px;height:32px;margin:0 0 0 1px;font-size:15px}
 .cm-pin-w .cm-pin i{font-style:normal;transform:rotate(45deg)}
 .cm .cm-ft{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.cm label.f>span.cm-inw{position:relative;margin:0;font-weight:inherit;font-size:inherit}.cm-inw>.in{padding-right:50px}
+.cm-inw>.in::-webkit-calendar-picker-indicator{display:none!important}
+.cm-clr{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--soft);font-size:26px;line-height:1;cursor:pointer}
+.cm-clr:hover,.cm-clr:focus-visible{background:var(--band);color:var(--ink)}.cm-inw>.in:placeholder-shown+.cm-clr{display:none}
 .cm-swap{min-height:48px;width:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
 .cm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px}
 .cm [hidden]{display:none!important}
@@ -338,9 +342,9 @@ APPS.append(dict(
  <h2 class="sh" id="h-cm">''' + T('Saan ka pupunta?', 'Where are you going?') + '''</h2>
  <form id="c-form" autocomplete="off">
   <div class="cm-ft">
-   <label class="f"><span>''' + T('Mula sa', 'From') + '''</span><input class="in" id="c-from" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
+   <label class="f"><span>''' + T('Mula sa', 'From') + '''</span><span class="cm-inw"><input class="in" id="c-from" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"><button type="button" class="cm-clr" data-clr="from" aria-label="Burahin ang Mula sa" data-en-al="Clear From">×</button></span></label>
    <button type="button" class="cm-swap" id="c-swap" aria-label="Pagpalitin ang mula at papunta" data-en-al="Swap from and to">⇄</button>
-   <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"></label>
+   <label class="f"><span>''' + T('Papunta sa', 'To') + '''</span><span class="cm-inw"><input class="in" id="c-to" list="c-places" placeholder="Landmark, istasyon o kalye" data-en-ph="Landmark, station or street"><button type="button" class="cm-clr" data-clr="to" aria-label="Burahin ang Papunta sa" data-en-al="Clear To">×</button></span></label>
    <div class="cm-loc-row"><button type="button" class="cm-loc" id="c-loc"><span class="cm-loc-i" aria-hidden="true"></span>''' + T('Simulan sa lokasyon ko', 'Start from my location') + '''</button><span class="cm-loc-msg" id="c-locmsg" role="status" aria-live="polite"></span></div>
   </div>
   <details class="cm-optd cm-svd" id="c-svd" hidden><summary id="c-svsum">''' + T('Naka-save · Kamakailan', 'Saved · Recent') + '''</summary>
