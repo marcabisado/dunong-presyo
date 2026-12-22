@@ -70,8 +70,11 @@ function makeTrip(i) {
     const pts = ride ? ids.map((s) => [stops[s].lat, stops[s].lng]) : (l.path || [pt(l.from), pt(l.to)]);
     const w = both(() => words(l));
     const names = ride ? ids.map((s) => stops[s].name || '') : null;
+    /* points on an expressway: their gaps are not traced on streets (see traceTrip) */
+    const xp = ride && ids.some((s) => stops[s].xn || stops[s].xw) ? ids.map((s) => stops[s].xn || stops[s].xw ? 1 : 0) : null;
     const step = { mode: l.mode, sm: l.sm, km: l.km, min: l.min, fare: l.fare, pts, cum: cumOf(pts), w,
       on: both(() => name(l.from)), off: both(() => name(l.to)), names, rail: !!(Rt && Rt.line) };
+    if (xp) step.xp = xp;
     step.at = l.mode === 'walk' ? null : alertAt(step);
     return step;
   });
@@ -138,8 +141,28 @@ function watchNative() {
   }).then((id) => { if (watch && watch.pending) watch = { native: id }; else NATIVE.geo.removeWatcher({ id }).catch(() => {}); });
 }
 
+/* Rides follow the real streets (CommuteMo.ROADS.trace): the straight lines between route points are swapped for street
+   paths once the street tiles arrive, so the line on the map and the distance left match the road. scum keeps where each
+   stop of the ride sits along the new line (for "stops left" and the next stop's name). Trains, the Carousel and walks
+   stay as they are; a ride whose streets we lack keeps its straight lines. */
+function traceTrip(trip) {
+  const R = CM().ROADS;
+  if (!R || !R.trace) return;
+  (async () => {
+    for (const s of trip.steps) {
+      if (!s.names || s.rail || s.sm === 'cr' || s.traced) continue;
+      let r = null;
+      try { r = await R.trace(s.pts, s.xp); } catch (e) {}
+      if (T !== trip) return;
+      if (!r || !r.n) continue;
+      s.pts = r.pts; s.cum = cumOf(r.pts); s.scum = r.at.map((i) => s.cum[i]); s.traced = 1;
+      save();
+      if (map && ui && ui.open) drawMap(true);
+    }
+  })();
+}
 function start(trip) {
-  T = trip; save(); buildUI();
+  T = trip; save(); buildUI(); traceTrip(trip);
   unlockSound();
   if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission().catch(() => {}); } catch (e) {}
   if (!ui.open) { try { ui.showModal(); } catch (e) { ui.setAttribute('open', ''); } }
@@ -258,7 +281,7 @@ function advance(auto) {
 }
 
 /* ---------------- drawing ---------------- */
-function drawMap() {
+function drawMap(keepView) {
   const box = ui.querySelector('#ct-map');
   if (!window.L || !box) { if (box) box.hidden = true; return; }
   const L = window.L;
@@ -275,6 +298,7 @@ function drawMap() {
     L.polyline(s.pts, { interactive: false, color: T.hex[s.mode] || '#1d5aa6', weight: s.mode === 'walk' ? 4 : 6, opacity: k < T.cur ? .35 : .9, dashArray: s.mode === 'walk' ? '4 8' : null }).addTo(layer);
     if (s.mode !== 'walk') L.circleMarker(s.pts[s.pts.length - 1], { radius: 7, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1, interactive: false }).addTo(layer);
   });
+  if (keepView) { paintMe(); return; }
   setTimeout(() => { map.invalidateSize(); if (all.length) map.fitBounds(L.latLngBounds(all).pad(.12), { maxZoom: 16 }); }, 60);
 }
 function paintMe() {
@@ -304,8 +328,8 @@ function paint() {
     if (s.mode === 'walk') live = '<p class="ct-big">' + esc(fmtM(dist(s.pts[s.pts.length - 1], last.p))) + ' <small>' + esc(t('pa', 'to go')) + '</small></p>';
     else if (w.d > 400) live = '<p class="ct-big"><small>' + esc(t('Hintayin ang sasakyan sa ', 'Wait for it at ') + L2(s.on)) + '</small></p>' + (w.d > 1500 ? '<p class="tiny">' + esc(t('Malayo ka pa sa rutang ito (' + fmtM(w.d) + ').', 'You are still away from this route (' + fmtM(w.d) + ').')) + '</p>' : '');
     else {
-      const left = s.names ? s.cum.filter((c) => c > w.s + 30).length : 0, km = w.left / 1000, sp = last.speed > 2 ? last.speed * 3.6 : SPEED[s.sm] || 15;
-      const nextName = s.names ? (s.names.find((nm, i) => nm && s.cum[i] > w.s + 30) || '') : '';
+      const sc = s.scum || s.cum, left = s.names ? sc.filter((c) => c > w.s + 30).length : 0, km = w.left / 1000, sp = last.speed > 2 ? last.speed * 3.6 : SPEED[s.sm] || 15;
+      const nextName = s.names ? (s.names.find((nm, i) => nm && sc[i] > w.s + 30) || '') : '';
       live = '<p class="ct-big">' + esc(fmtM(w.left)) + ' <small>' + esc(t('bago bumaba', 'to your stop')) + '</small></p><p class="ct-meta">' +
         esc((s.rail && left ? left + ' ' + t('istasyon pa', left === 1 ? 'more station' : 'more stations') + ' · ' : '') + t('mga ', 'about ') + fmtMin(km / sp * 60)) +
         (nextName && s.rail ? ' · ' + esc(t('Susunod: ', 'Next: ') + nextName) : '') + '</p>';

@@ -580,8 +580,10 @@ const ROADS=(()=>{
  // who may use an edge, and how much each meter costs (walkers avoid big roads a little; tricycles stay off highways when they can)
  const cls=f=>f&31; // 0 motorway 1 trunk 2 primary 3 secondary 4 tertiary 5 unclassified 6 residential 7 living 8 service 9 pedestrian 10 footway 11 steps 12 path 13 track 14 cycleway 15 bridleway 16 unknown
  const WK=[9,1.25,1.12,1.05,1,1,1,1,1.02,.97,.97,1.3,1.02,1.1,1,1.1,1.05],TK=[9,2.2,1.35,1.12,1,1,1,1,1.05,9,9,9,9,1.2,9,9,1.1];
+ // 'ride' is a jeep or bus between two points of its route: any street a vehicle may use, big roads first
+ const RK=[9,.8,.85,.9,1,1.15,1.3,1.4,1.7,9,9,9,9,2,9,9,1.3];
  const ok=(e,mode)=>mode==='walk'?(e.f&32):(e.f&64);
- const cost=(e,mode)=>mode==='walk'?WK[cls(e.f)]:TK[cls(e.f)]*(e.f&512?1.6:1);
+ const cost=(e,mode)=>mode==='walk'?WK[cls(e.f)]:mode==='ride'?RK[cls(e.f)]:TK[cls(e.f)]*(e.f&512?1.6:1);
  // may we travel the edge forward (a to b) or backward?
  const fw=(e,mode)=>mode==='walk'||!(e.f&256),bw=(e,mode)=>mode==='walk'||!(e.f&128);
  // nearest points on allowed streets within 350 m, one per street, nearest first (a few, in case the nearest is a dead end or an island)
@@ -610,8 +612,8 @@ const ROADS=(()=>{
  // a small binary heap for the path search
  function heap(){const h=[];return{get size(){return h.length},push(x){h.push(x);let i=h.length-1;while(i){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}},
   pop(){const top=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let s=i;if(a<h.length&&h[a][0]<h[s][0])s=a;if(b<h.length&&h[b][0]<h[s][0])s=b;if(s===i)break;[h[s],h[i]]=[h[i],h[s]];i=s}}return top}}}
- async function route(A,B,mode){
-  const pad=mode==='walk'?0.006:0.012;
+ async function route(A,B,mode,lim=Infinity){
+  const pad=mode==='walk'?0.006:mode==='ride'?0.004:0.012;
   await ensure(Math.min(A.lat,B.lat)-pad,Math.min(A.lng,B.lng)-pad,Math.max(A.lat,B.lat)+pad,Math.max(A.lng,B.lng)+pad);
   const SA=snap(A,mode),SB=snap(B,mode);if(!SA.length||!SB.length)return null;
   const OFF=1.5; // stepping off a street to reach the pin costs a little more than walking along one
@@ -632,7 +634,7 @@ const ROADS=(()=>{
    const c=(sa.d+sb.d)*OFF+Math.abs(sb.s-sa.s)*cost(E[sa.id],mode);if(c<best){best=c;end={direct:1,sa,sb}}}
   const done=new Set();let n=0;
   while(H.size&&n++<150000){
-   const [f,u]=H.pop();if(f>=best)break;if(done.has(u))continue;done.add(u);const gu=g.get(u);
+   const [f,u]=H.pop();if(f>=best||f>lim)break;if(done.has(u))continue;done.add(u);const gu=g.get(u);
    const F=fin.get(u);if(F&&gu+F.c<best){best=gu+F.c;end={u,s0:F.s0,sb:F.sb}}
    for(const id of adj.get(u)||[]){const e=E[id];if(!ok(e,mode))continue;const L=e.m.at(-1)*cost(e,mode);
     if(e.a===u&&fw(e,mode))relax(e.b,gu+L,{u,e:id,s0:0,s1:e.m.at(-1)});
@@ -681,7 +683,27 @@ const ROADS=(()=>{
    return{tl:`${tl} ${on.tl}`,en:`${en} ${on.en}`,m};
   });
  }
- return{route};
+ // A ride drawn along real streets. Routes are kept as points about 350 m apart, so a straight line between them cuts
+ // corners; here each gap is replaced by the street path between its two points. A gap keeps its straight line when it is
+ // too long (provincial buses: points 2 km apart), when a point is not on a street we have (the tiles leave out
+ // expressways), or when the street path is much longer than the gap (a one-way street we would have to go around).
+ // Returns {pts, at, n}: the new line, where each of the old points sits in it, and how many gaps were traced.
+ // Used only when a step is shown close up (M.zoom) and in trip mode, so nobody downloads street tiles just to read a trip.
+ // skip[k] marks a point on an expressway: a gap between two of them is left alone, or it would be drawn on the service road beside it.
+ // Points may sit up to TR_OFF m from the street (the 2015 stops are at the curb of wide avenues).
+ const TR_MAX=1.5,TR_OFF=45;
+ async function trace(pts,skip){
+  const out=[pts[0]],at=[0],dm=(a,b)=>hav({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]})*1000;let n=0;
+  for(let k=1;k<pts.length;k++){
+   const a=pts[k-1],b=pts[k],d=dm(a,b);let seg=null;
+   if(d>30&&d<=TR_MAX*1000&&!(skip&&skip[k-1]&&skip[k])){let r=null;try{r=await route({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]},'ride',d*2+400)}catch(e){}
+    if(r&&r.pts.length>3){const q=r.pts;if(dm(q[0],q[1])<=TR_OFF&&dm(q.at(-2),q.at(-1))<=TR_OFF&&r.m<=d*1.6+60)seg=q.slice(1,-1).map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)])}}
+   if(seg){out.push(...seg);n++}else out.push(b);
+   at.push(out.length-1);
+  }
+  return{pts:out,at,n};
+ }
+ return{route,trace};
 })();
 // Swap the straight-line guesses for real street paths in the trips found, then update their times, fares and tags.
 // Streets that fail to load leave the guess in place.
@@ -1083,7 +1105,7 @@ const M=(()=>{
  const icon=k=>L.divIcon({className:'cm-pin-w',html:`<span class="cm-pin ${k}"><i>${k==='from'?'A':'B'}</i></span>`,iconSize:[34,34],iconAnchor:[17,34]});
  const mk={},layer=L.layerGroup().addTo(map);
  // the trip's lines, one per step, so a step can be shown alone (zoom); ends marks where the chosen step starts and stops
- let lines=[],all=[],back=null;const ends=L.layerGroup().addTo(map);
+ let lines=[],all=[],back=null,shown=null;const ends=L.layerGroup().addTo(map),traced=new Map();
  // buttons on the map while one step is shown: the whole trip again, and back down to the step that was tapped
  const ctl=L.control({position:'topright'});
  ctl.onAdd=()=>{const d=L.DomUtil.create('div','cm-zoomctl');d.hidden=true;d.innerHTML='<button type="button" data-z="all"></button><button type="button" data-z="back"></button>';
@@ -1100,6 +1122,11 @@ const M=(()=>{
   for(const q of [ll[0],ll.at(-1)])L.circleMarker(q,{radius:7,color:p.options.color,weight:4,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(ends);
   box.querySelector('[data-z=all]').textContent=t('Buong biyahe','Whole trip');const bk=box.querySelector('[data-z=back]');bk.textContent=t('↓ Balik sa hakbang','↓ Back to the step');bk.hidden=!li;
   map.fitBounds(L.latLngBounds(ll).pad(.05),{maxZoom:17,paddingTopLeft:[16,104],paddingBottomRight:[16,28]});   // room for the two buttons at the top
+  // seen close up, a ride follows the real streets (ROADS.trace): the line is redrawn when the street tiles arrive
+  const l=shown&&shown.legs[k],R=l&&l.route!=null?routes[l.route]:null,key=R&&!R.line?l.route+':'+l.b+':'+l.i:null;
+  if(key&&!traced.has(key)){const j0=shown;
+   const ids=R.s.slice(l.b,l.i+1);
+   ROADS.trace(ids.map(s=>[stops[s].lat,stops[s].lng]),ids.map(s=>!!(stops[s].xn||stops[s].xw))).then(r=>{if(!r.n)return;traced.set(key,r.pts);if(shown===j0&&lines[k])lines[k].setLatLngs(r.pts)}).catch(()=>{})}
   const r=el.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)el.scrollIntoView({behavior:'smooth',block:'center'});
  }
  const btns=[...document.querySelectorAll('[data-cm-pin]')];
@@ -1134,11 +1161,11 @@ const M=(()=>{
   fit(){const ms=Object.values(mk);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())).pad(.25),{maxZoom:15})},
   route(j){
    layer.clearLayers();ends.clearLayers();lines=[];all=[];back=null;ctl.getContainer().hidden=true;
-   document.querySelectorAll('.cm-leg.on').forEach(x=>x.classList.remove('on'));if(!j)return;
+   document.querySelectorAll('.cm-leg.on').forEach(x=>x.classList.remove('on'));shown=j||null;if(!j)return;
    const pt=i=>i===-1?[A.lat,A.lng]:i===-2?[B.lat,B.lng]:[stops[i].lat,stops[i].lng];
    for(const l of j.legs){
     let ll;
-    if(l.route!=null){const R=routes[l.route];ll=R.s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng])}
+    if(l.route!=null){const R=routes[l.route];ll=traced.get(l.route+':'+l.b+':'+l.i)||R.s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng])}
     else ll=l.path||[pt(l.from),pt(l.to)];
     all.push(...ll);
     const w0=l.mode==='walk'?4:6;
