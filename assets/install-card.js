@@ -7,6 +7,7 @@
      lang: function () { return 'tl' or 'en' },
      why: { tl: '...', en: '...' },         // the reason that fits this app
      iosNote: { tl: '...', en: '...' },     // optional extra line under the iPhone steps
+     inAppNote: { tl: '...', en: '...' },   // optional extra line inside Facebook/Messenger (records made there do not move by themselves)
      when: function () { return true },     // optional: only invite once the app has helped
      inApp: true,                           // false = the page has its own Facebook/Messenger notice
      link: function () { return location.href },   // the address to open in the real browser
@@ -45,7 +46,7 @@
     function html() {
       if (!o.box || hidden || installed() || (o.when && !o.when())) return '';
       var tl = (o.lang ? o.lang() : 'tl') !== 'en', t = function (a, b) { return tl ? a : b; }, say = function (x) { return x ? (tl ? x.tl : x.en) || '' : ''; };
-      var title = t('Ilagay ang ' + esc(o.app) + ' sa home screen', 'Put ' + esc(o.app) + ' on your home screen'), body = '', btn = '';
+      var title = IOS || ANDROID ? t('Ilagay ang ' + esc(o.app) + ' sa home screen', 'Put ' + esc(o.app) + ' on your home screen') : t('I-install ang ' + esc(o.app) + ' sa computer', 'Install ' + esc(o.app) + ' on this computer'), body = '', btn = '';
       var store = o.store && (ANDROID ? o.store.play : IOS ? o.store.ios : '');
       if (store) {
         body = say(o.why);
@@ -54,7 +55,7 @@
         if (o.inApp === false) return '';
         title = t('Buksan sa browser para <span style="white-space:nowrap">ma-install</span>', 'Open in your browser to install');
         body = t('Nasa loob ka ng Facebook o ibang app, kaya hindi ito <span style="white-space:nowrap">ma-install</span> dito. I-tap ang <b>⋮</b> o <b>⋯</b> sa itaas, tapos <b>Open in browser</b>.',
-          'You are inside Facebook or another app, so it cannot be installed here. Tap <b>⋮</b> or <b>⋯</b> at the top, then <b>Open in browser</b>.');
+          'You are inside Facebook or another app, so it cannot be installed here. Tap <b>⋮</b> or <b>⋯</b> at the top, then <b>Open in browser</b>.') + (o.inAppNote ? '<small>' + say(o.inAppNote) + '</small>' : '');
         if (ANDROID) btn = '<a class="dinst-go" href="' + esc('intent://' + link().replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end') + '">' + t('Buksan sa Chrome', 'Open in Chrome') + '</a>';
         btn += '<button type="button" class="dinst-cp" data-di="copy">' + t('Kopyahin ang link', 'Copy link') + '</button>';
       } else if (ev) {
