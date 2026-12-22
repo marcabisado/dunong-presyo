@@ -361,7 +361,11 @@ function endLegs(p,o,isEnd,q){
  w.filter(([s],i)=>i<40||stops[s].term).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
  // train and ferry stations up to 1.25 km away are walkable too (people walk to a station rather than take a short jeep)
  near(p,1.25).filter(([s,d])=>d>(noTri?1.5:1.0)&&stops[s].line&&stops[s].line!=='CR').filter(away).forEach(([s,d])=>out.push([s,leg('walk',d*1.3,o)]));
- if(!noTri&&(w.length<3||p.tri))near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away).slice(0,16).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]));
+ // a tricycle goes to the 16 nearest stops, and to every stop of a boarding point named by hand (HUBS) in range: the search
+ // never walks right after a tricycle, so without this a rider dropped at Bicutan's service road was never offered the
+ // buses on the SLEX side of the same stop (Born in Zion, Parañaque to Mandaluyong went by two jeeps to Magallanes)
+ if(!noTri&&(w.length<3||p.tri)){const c=near(p,p.tri&&!inMM(p)?7:3).filter(([,d])=>d>0.6).filter(away);
+  c.filter(([s],i)=>i<16||stops[s].hub).forEach(([s,d])=>out.push([s,leg('tri',d*1.35,o,{guess:1,pen:TRI_PEN})]))}
  return out;
 }
 // Outside Metro Manila, provincial buses also pick up along the highway, not only at terminals
