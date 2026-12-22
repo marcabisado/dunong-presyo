@@ -1056,6 +1056,14 @@ function show(keep){
  $('out').innerHTML=notes()+RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
 $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointerdown',()=>shortLink(+b.dataset.i),{passive:true});b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b))});
  $('out').querySelectorAll('details.cm-trip').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
+ // Every step can be tapped to see that part of the trip on the map (M.zoom); tapping it again, or "Buong biyahe" on the map,
+ // shows the whole trip. The small "Mapa" button is added here, not in legHTML, so shared text and trip mode stay as they are.
+ $('out').querySelectorAll('details.cm-trip').forEach(d=>d.querySelectorAll('ol.cm-legs>li.cm-leg').forEach((li,k)=>{
+  const f=li.querySelector('.cm-fare');if(f)f.insertAdjacentHTML('beforeend',`<button type="button" class="cm-see" aria-label="${t('Ipakita ang hakbang na ito sa mapa','Show this step on the map')}">${t('Mapa','Map')}</button>`);
+  li.addEventListener('click',e=>{const b=e.target.closest('button');
+   if(b&&!b.classList.contains('cm-see')||e.target.closest('a,input,select')||e.target.closest('details')!==d||(!b&&String(getSelection())))return;
+   const i=+d.dataset.i;if(cur!==i){cur=i;M.route(RES[i].j)}
+   M.zoom(li.classList.contains('on')?null:k,li)})}));
  cur=OPEN;M.route(RES[cur]&&RES[cur].j);
 }
 
@@ -1065,7 +1073,7 @@ const pins={from:null,to:null};
 const pick=id=>{const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
 const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00',ferry:'#0a6fa8'};
 const M=(()=>{
- const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},me(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
+ const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},zoom(){},me(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
  if(!el||!window.L)return noop;
  const L=window.L;let next='from';
  const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
@@ -1074,6 +1082,26 @@ const M=(()=>{
  window.CmBasemap(map);
  const icon=k=>L.divIcon({className:'cm-pin-w',html:`<span class="cm-pin ${k}"><i>${k==='from'?'A':'B'}</i></span>`,iconSize:[34,34],iconAnchor:[17,34]});
  const mk={},layer=L.layerGroup().addTo(map);
+ // the trip's lines, one per step, so a step can be shown alone (zoom); ends marks where the chosen step starts and stops
+ let lines=[],all=[],back=null;const ends=L.layerGroup().addTo(map);
+ // buttons on the map while one step is shown: the whole trip again, and back down to the step that was tapped
+ const ctl=L.control({position:'topright'});
+ ctl.onAdd=()=>{const d=L.DomUtil.create('div','cm-zoomctl');d.hidden=true;d.innerHTML='<button type="button" data-z="all"></button><button type="button" data-z="back"></button>';
+  L.DomEvent.disableClickPropagation(d);   // a tap here must not drop a pin
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const li=back;if(b.dataset.z==='all')zoom(null);if(b.dataset.z==='back'&&li)li.scrollIntoView({behavior:'smooth',block:'center'})});return d};
+ ctl.addTo(map);
+ function zoom(k,li){
+  if(!lines.length)return;if(k!=null&&!lines[k])k=null;
+  document.querySelectorAll('.cm-leg.on').forEach(x=>x.classList.remove('on'));ends.clearLayers();
+  lines.forEach((p,i)=>p.setStyle({opacity:k==null||i===k?.9:.25,weight:p.options.w0+(i===k?3:0)}));
+  const box=ctl.getContainer();box.hidden=k==null;back=k==null?null:li||null;
+  if(k==null){if(all.length)map.fitBounds(L.latLngBounds(all).pad(.15),{maxZoom:16});return}
+  const p=lines[k],ll=p.getLatLngs();p.bringToFront();if(li)li.classList.add('on');
+  for(const q of [ll[0],ll.at(-1)])L.circleMarker(q,{radius:7,color:p.options.color,weight:4,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(ends);
+  box.querySelector('[data-z=all]').textContent=t('Buong biyahe','Whole trip');const bk=box.querySelector('[data-z=back]');bk.textContent=t('↓ Balik sa hakbang','↓ Back to the step');bk.hidden=!li;
+  map.fitBounds(L.latLngBounds(ll).pad(.05),{maxZoom:17,paddingTopLeft:[16,104],paddingBottomRight:[16,28]});   // room for the two buttons at the top
+  const r=el.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)el.scrollIntoView({behavior:'smooth',block:'center'});
+ }
  const btns=[...document.querySelectorAll('[data-cm-pin]')];
  const mode=k=>{next=k;btns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmPin===k)))};
  btns.forEach(b=>b.addEventListener('click',()=>mode(b.dataset.cmPin)));
@@ -1105,18 +1133,20 @@ const M=(()=>{
   me,
   fit(){const ms=Object.values(mk);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())).pad(.25),{maxZoom:15})},
   route(j){
-   layer.clearLayers();if(!j)return;
+   layer.clearLayers();ends.clearLayers();lines=[];all=[];back=null;ctl.getContainer().hidden=true;
+   document.querySelectorAll('.cm-leg.on').forEach(x=>x.classList.remove('on'));if(!j)return;
    const pt=i=>i===-1?[A.lat,A.lng]:i===-2?[B.lat,B.lng]:[stops[i].lat,stops[i].lng];
-   const all=[];
    for(const l of j.legs){
     let ll;
     if(l.route!=null){const R=routes[l.route];ll=R.s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng])}
     else ll=l.path||[pt(l.from),pt(l.to)];
     all.push(...ll);
-    L.polyline(ll,{interactive:false,color:HEX[l.mode]||'#1d5aa6',weight:l.mode==='walk'?4:6,opacity:.9,dashArray:l.mode==='walk'?'4 8':null}).addTo(layer);
+    const w0=l.mode==='walk'?4:6;
+    lines.push(L.polyline(ll,{interactive:false,color:HEX[l.mode]||'#1d5aa6',weight:w0,w0,opacity:.9,dashArray:l.mode==='walk'?'4 8':null}).addTo(layer));
    }
    if(all.length)map.fitBounds(L.latLngBounds(all).pad(.15),{maxZoom:16});
   },
+  zoom,
   inval(){map.invalidateSize()}
  };
 })();

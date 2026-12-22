@@ -273,6 +273,11 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-est{display:block;margin-top:3px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--tri);border:1.5px solid var(--tri);border-radius:6px;padding:0 5px;text-align:center}.cm-linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--acd);text-decoration:underline;cursor:pointer}
 .cm-rd{margin-top:6px;font-size:14px}.cm-rd>summary{cursor:pointer;color:var(--acd);font-weight:600}.cm-rd .cm-rn{font-size:14px;margin:4px 0 0}
 .cm-fare{font-weight:800;font-size:18px;text-align:right;white-space:nowrap}
+.cm-legs .cm-leg{cursor:pointer;border-radius:10px}.cm-legs .cm-leg.on{background:rgba(127,127,127,.13);box-shadow:0 0 0 6px rgba(127,127,127,.13)}
+.cm-see{display:block;margin:6px 0 0 auto;min-height:32px;padding:2px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.cm-leg.on .cm-see{border-color:var(--acd);box-shadow:0 0 0 2px var(--acd) inset}
+.cm-zoomctl{display:flex;flex-direction:column;gap:6px;align-items:flex-end}.cm-zoomctl[hidden]{display:none}
+.cm-zoomctl button{min-height:40px;padding:4px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.3)}
 .cm-rn{display:block;font-size:14px;font-weight:600;color:var(--muted,#5b6577);margin-top:2px}
 .cm-tag{display:inline-block;font-size:13px;font-weight:600;padding:0 7px;border-radius:6px;border:1.5px solid var(--tri);color:var(--tri);margin-top:4px}
 .cm-tag.ok{border-color:var(--green);color:var(--green)}
@@ -353,7 +358,7 @@ APPS.append(dict(
   <div class="cm-mapbox">
    <div class="cm-pinbar" role="group" aria-label="Saan ilalagay ang pin" data-en-al="Where the pin goes"><span>''' + T('I-tap ang mapa para mag-pin:', 'Tap the map to pin:') + '''</span><button type="button" data-cm-pin="from" aria-pressed="true"><b class="cm-pin from">A</b> ''' + T('Mula', 'From') + '''</button><button type="button" data-cm-pin="to" aria-pressed="false"><b class="cm-pin to">B</b> ''' + T('Papunta', 'To') + '''</button></div>
    <div id="c-map" class="cm-map" role="application" aria-label="Mapa: i-tap para i-pin ang simula at pupuntahan" data-en-al="Map: tap to pin the start and destination"></div>
-   <p class="tiny">''' + T('Puwedeng i-drag ang pin para ilipat. Ang route ng napiling biyahe ay lalabas sa mapa. Sa phone, gumamit ng dalawang daliri para igalaw ang mapa.', 'Drag a pin to move it. The route of the chosen trip shows on the map. On a phone, use two fingers to move the map.', 'span') + '''</p>
+   <p class="tiny">''' + T('Puwedeng i-drag ang pin para ilipat. Ang route ng napiling biyahe ay lalabas sa mapa. I-tap ang isang hakbang ng biyahe para i-zoom ito sa mapa. Sa phone, gumamit ng dalawang daliri para igalaw ang mapa.', 'Drag a pin to move it. The route of the chosen trip shows on the map. Tap a step of the trip to zoom the map to it. On a phone, use two fingers to move the map.', 'span') + '''</p>
   </div>
   <p class="row"><button type="submit" class="btn" id="c-go">''' + T('Hanapin ang ruta', 'Find a route') + '''</button></p>
   <datalist id="c-places"></datalist>
