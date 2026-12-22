@@ -129,9 +129,10 @@ function addMark(name,lat,lng,kind,reach){
  const k=cell(lat,lng),m={name,lat,lng,kind,reach};if(!marks.has(k))marks.set(k,[]);marks.get(k).push(m);return m;
 }
 // the landmark that names a point, and how far it is (km); null when nothing known is close enough
-function markNear(p){
+// ok (optional) picks which landmarks count: whereP asks for the bus stop and for the building beside it separately
+function markNear(p,ok){
  const a=Math.floor(p.lat/0.005),b=Math.floor(p.lng/0.005);let best=null,bs=9;
- for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const m of marks.get((a+i)+':'+(b+j))||[]){const d=hav(p,m);if(d>m.reach)continue;
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const m of marks.get((a+i)+':'+(b+j))||[]){if(ok&&!ok(m))continue;const d=hav(p,m);if(d>m.reach)continue;
   const sc=d/m.reach+Math.max(0,m.kind-1)*0.12;if(sc<bs){bs=sc;best=[m,d]}}
  return best;
 }
@@ -147,6 +148,8 @@ const HUBS=[
 // ---------- Real bus stops (data/commute/bus-stops.json, built by tools/commute/busstops.py from OpenStreetMap) ----------
 // 1. A stop beside a mapped bus stop is named after it (within BS_REACH km; it ranks like a terminal, ahead of other landmarks
 //    about as near). Terminals from the same file are sorted into kinds by their names, like the places above.
+//    When a landmark is beside the stop too, both are shown, the bus stop first: "Presidents Avenue (malapit sa SM BF
+//    Parañaque)". See whereP.
 // 2. A mapped bus stop on a stretch we treat as an expressway proves that buses do stop there, so the route points beside it
 //    can be boarded by city buses, jeeps and UV Express, the way the Bicutan stop is (xs). This covers real expressway stops
 //    (Sucat, Alabang) and also service roads and Osmeña Highway, whose points carry the 2015 name "South Luzon Expressway".
@@ -164,7 +167,7 @@ function busStops(bs){
  for(const [name,lat,lng,term] of bs.stops){
   if(name.length<3||LMX.test(name))continue;
   if(term){const c=LMC.find(c=>c[2].test(name));addMark(name,lat,lng,c?c[0]:1,c?c[1]:0.15);continue}
-  const m=addMark(name,lat,lng,1,BS_REACH);
+  const m=addMark(name,lat,lng,1,BS_REACH);m.bs=1;
   for(const [i,d] of near(m,BS_ALONG)){const S=stops[i];if(!(S.xn||S.xw||S.xs)||S.term||S.line||S.hub)continue;
    const by=byStop[i].some(([r,k])=>{const R=routes[r];return !R.line&&(k>0&&segD(m,stops[R.s[k-1]],S)<=BS_SIDE||k<R.s.length-1&&segD(m,S,stops[R.s[k+1]])<=BS_SIDE)});
    if(!by)continue;S.xn=false;S.xs=1;if(!S.lm||d<S.lm[1])S.lm=[m,d]}
@@ -779,6 +782,9 @@ const nearTown=p=>{let best=null,bd=4;for(const q of [...PLACES,...PROV_PLACES,.
 const termName=S=>{const m=nearTown(S),n=/^(isang hintuan malapit sa |a stop near )/.test(m)?m.replace(/^(isang hintuan malapit sa |a stop near )/,''):'';return t(`bus terminal sa ${S.name}${n?` (malapit sa ${n})`:''}`,`${S.name} bus terminal${n?` (near ${n})`:''}`)};
 // A stop's name in two parts: the landmark people know it by, then the street (small). See "Landmarks" above.
 const street=n=>{const p=n.replace(/ Intersection\b/i,'').split(', ');if(p.length>1&&/ City$|^Lungsod ng |^(Manila|San Pedro|Avenue)$/.test(p.at(-1)))p.pop();return p.join(', ')};
+// two names for one place ("SM Fairview" and "SM City Fairview"): every word of the shorter one is in the longer one
+const nameWords=n=>n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,' ').split(/[^a-z0-9]+/).filter(w=>w&&!/^(the|of|ng|sa|city|station|terminal|bus|stop)$/.test(w));
+const sameName=(a,b)=>{let x=nameWords(a),y=nameWords(b);if(x.length>y.length)[x,y]=[y,x];return !x.length||x.every(w=>y.includes(w))};
 const whereP=i=>{const S=stops[i];
  if(S.term&&S.name&&!/\s/.test(S.name))return[termName(S),''];
  if(S.line)return[S.name+(S.line==='CR'?t(' (Carousel stop)',' Carousel stop'):t(' station',' station')),''];
@@ -787,9 +793,15 @@ const whereP=i=>{const S=stops[i];
  if(S.lm===undefined)S.lm=markNear(S);
  if(!S.lm)return[S.name||nearTown(S),''];
  // old stop names that begin with a shop or building ("Mercury Drug Store, MacArthur Highway") keep only the street part
- const [m,d]=S.lm,st=street(S.name).split(', ').at(-1);
+ const st=street(S.name).split(', ').at(-1);
  // kind 0 is a train station or Carousel stop: this stop is the street beside it, not the platform
- return[(m.kind===0?t('tapat ng ','by '):d>0.12?t('malapit sa ','near '):'')+m.name,st.toLowerCase().includes(m.name.toLowerCase())?'':st]};
+ const say=([m,d])=>(m.kind===0?t('tapat ng ','by '):d>0.12?t('malapit sa ','near '):'')+m.name;
+ // a mapped bus stop and a landmark both beside the stop: the bus stop's name, then the landmark in parentheses
+ if(S.lm2===undefined)S.lm2=(S.lm[0].bs?markNear(S,m=>!m.bs):markNear(S,m=>m.bs))||null;
+ const bus=S.lm[0].bs?S.lm:S.lm2,land=S.lm[0].bs?S.lm2:S.lm;
+ // the same place under two names: keep the one that was nearer or better known
+ const both=bus&&land&&!sameName(bus[0].name,land[0].name),one=both?bus:S.lm;
+ return[say(one)+(both?' ('+say(land).replace(/\s*\([^)]*\)/g,'')+')':''),st.toLowerCase().includes(one[0].name.toLowerCase())?'':st]};
 const where=i=>i===-1?A.name:i===-2?B.name:whereP(i).filter(Boolean).join(', ');
 // Route names as shown: OSM's "(inbound)" and "Jeepney:" prefixes only confuse people
 const rname=R=>R.name.replace(/^(Jeepney|Jeep|Bus Route|Bus):\s*/i,'').replace(/\s*\((inbound|outbound|northbound|southbound|eastbound|westbound|[a-z]+-bound)\)$/i,'');
