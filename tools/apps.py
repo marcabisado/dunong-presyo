@@ -276,6 +276,8 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-legs .cm-leg{cursor:pointer;border-radius:10px}.cm-legs .cm-leg.on{background:rgba(127,127,127,.13);box-shadow:0 0 0 6px rgba(127,127,127,.13)}
 .cm-see{display:block;margin:6px 0 0 auto;min-height:32px;padding:2px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .cm-leg.on .cm-see{border-color:var(--acd);box-shadow:0 0 0 2px var(--acd) inset}
+.cm-chk{margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1.5px dashed var(--line);font-size:14px;font-weight:700}
+.cm-checking [data-ct-start],.cm-checking [data-share]{opacity:.45;cursor:progress}
 .cm-zoomctl{display:flex;flex-direction:column;gap:6px;align-items:flex-end}.cm-zoomctl[hidden]{display:none}
 .cm-zoomctl button{min-height:40px;padding:4px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.3)}
 .cm-rn{display:block;font-size:14px;font-weight:600;color:var(--muted,#5b6577);margin-top:2px}

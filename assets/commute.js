@@ -816,10 +816,10 @@ function liveMin(l,m,est){const T=window.CommuteTraffic;
  if(!T||RAIL.test(l.sm)||l.sm==='cr'||l.sm==='ferry'||Math.abs(m-nowWall())>60)return null; // trains, the busway and the ferry don't sit in traffic
  return T.minutes(legPts(l),mins(l.sm,l.km,'light'),mins(l.sm,l.km,'mod'),mins(l.sm,l.km,'heavy'),est)}
 // fetch the traffic on the shown trips' roads, then time them again
-function liveRefresh(o,tok){const T=window.CommuteTraffic;if(!T||o.fixed||!RES.length||Math.abs(o.at-nowWall())>60)return;
- T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)&&l.sm!=='cr'&&l.sm!=='ferry').map(legPts))).then(n=>{
+function liveRefresh(o,tok){const T=window.CommuteTraffic;if(!T||o.fixed||!RES.length||Math.abs(o.at-nowWall())>60)return null;
+ return T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)&&l.sm!=='cr'&&l.sm!=='ferry').map(legPts))).then(n=>{
   if(!n||tok!==REF||!RES.length)return;const keep=RES[cur]&&RES[cur].j;RES.forEach(r=>fitTime(r.j,o));
-  if(!o.pref||o.pref==='fast')RES=retag(RES.map(r=>r.j));show(keep)}).catch(()=>{})}
+  if((!o.pref||o.pref==='fast')&&LATE!==tok)RES=retag(RES.map(r=>r.j));show(keep)}).catch(()=>{})}
 const shutLeg=l=>{const R=l.route!=null?routes[l.route]:null;return R&&R.line&&HOURS[R.line]&&!trainRuns(R,l.b,l.at)?R.line:null};
 // Plan, then time every trip from the departure (or back from the arrival). If a train turns out to be closed when
 // you would board it, plan again without that line.
@@ -1119,10 +1119,11 @@ function loadAdv(){
  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
  fetch(API+'/api/advisories',{signal:ctl.signal}).then(r=>r.ok?r.json():null).then(d=>{ADV=d&&d.lines?d:null;advPanel();if(RES.length&&ADV)show(RES[cur]&&RES[cur].j)})
   .catch(()=>{ADV=null;advPanel()}).finally(()=>clearTimeout(tm))}
-let OPEN=0,REF=0;
+let OPEN=0,REF=0,CHK=false,LATE=0;const CHK_MAX=5000;
 function show(keep){
  OPEN=Math.max(0,RES.findIndex(r=>r.j===keep));
- $('out').innerHTML=notes()+RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
+ $('out').classList.toggle('cm-checking',CHK);
+ $('out').innerHTML=(CHK?`<p class="cm-chk" role="status">${t('Sinusuri pa ang lakad at trapiko sa totoong kalsada… Sandali lang bago magsimula.','Still checking the walks and traffic on real streets… One moment before you start.')}</p>`:'')+notes()+RES.map(tripHTML).join('')+`<p class="tiny">${t('Kasama sa oras ang paghihintay at paglalakad. Tantiya namin ang bilis sa trapiko; ang tren ay bumabagal lang dahil sa mas mahabang pila. Beep card ang pamasahe sa tren.','Times include waiting and walking. Traffic speeds are our estimates; trains are only slowed by longer queues. Train fares are for a beep card.')}</p>`;
 $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointerdown',()=>shortLink(+b.dataset.i),{passive:true});b.addEventListener('click',()=>share(b.dataset.share,+b.dataset.i,b))});
  $('out').querySelectorAll('details.cm-trip').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){cur=+d.dataset.i;M.route(RES[cur].j)}}));
  // Every step can be tapped to see that part of the trip on the map (M.zoom); tapping it again, or "Buong biyahe" on the map,
@@ -1297,13 +1298,24 @@ async function go(auto){
  const o=readOpts();O=o;
  $('out').innerHTML='<div class="cm-empty">'+t('Hinahanap ang ruta…','Finding a route…')+'</div>';
  const a0=A,b0=B;
- loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;render();
-  // then draw walks and tricycle rides along the streets, and update the numbers
-  const tok=++REF;if(RES.length)refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;
+ loadPacks(A,B).then(()=>setTimeout(()=>{if(A!==a0||B!==b0)return;const r=timePlan(A,B,o);RES=r.res;CLOSED=r.closed;cur=0;
+  // The trips show at once, then two checks may still re-order them: the walks on real streets (refine) and the live traffic
+  // (liveRefresh). Until both are in, a line says the trips are still being checked and "Simulan ang biyahe" and the share
+  // buttons stay off (CHK), so nobody sets out on a trip that is about to be replaced. After CHK_MAX ms the buttons open
+  // anyway; a check that comes in later updates the numbers but no longer moves the trips (LATE).
+  const tok=++REF;CHK=RES.length>0;LATE=0;let left=0;
+  const fin=()=>{if(tok===REF&&--left<=0)unlock()};
+  render();
+  if(RES.length){left++;refine(RES,o,A,B).then(r=>{if(tok!==REF||!r.length)return;
+   if(LATE===tok){show(RES[cur]&&RES[cur].j);return}
    // the trip the person opened stays open; if they are still on the first one, the fastest after the streets are known opens
-   const keep=cur>0&&RES[cur]?RES[cur].j:null;RES=r;if(!keep)cur=0;show(keep||RES[0].j)}).catch(()=>{});
-  liveRefresh(o,tok)},30));
+   const keep=cur>0&&RES[cur]?RES[cur].j:null;RES=r;if(!keep)cur=0;show(keep||RES[0].j)}).catch(()=>{}).then(fin)}
+  const lv=liveRefresh(o,tok);if(lv){left++;lv.then(fin)}
+  if(!left)unlock();else setTimeout(()=>{if(tok===REF&&CHK){LATE=tok;unlock()}},CHK_MAX)},30));
 }
+// the trips are final: take the "still checking" line away and let the buttons work (without drawing the list again)
+function unlock(){CHK=false;const o=$('out');o.classList.remove('cm-checking');const p=o.querySelector('.cm-chk');if(p)p.remove()}
+$('out').addEventListener('click',e=>{if(CHK&&e.target.closest('[data-ct-start],[data-share]')){e.preventDefault();e.stopPropagation()}},true);
 function render(){
  if(!RES.length){$('out').innerHTML='<div class="cm-empty">'+t('Walang nahanap na ruta na hanggang 4 na sakay. Subukan ang malapit na landmark o istasyon.','No route found with up to 4 rides. Try a nearby landmark or station.')+(O.avoid&&O.avoid.size?' '+t('O tanggalin ang check sa ilang sasakyang iniiwasan mo.','Or untick some of the rides you are avoiding.'):'')+'</div>'+notes();return}
  show(RES[cur]&&RES[cur].j);
