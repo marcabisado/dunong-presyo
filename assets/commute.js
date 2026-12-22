@@ -126,7 +126,7 @@ const LMX=/tricycle|\btoda\b|trike|pedicab|^((jeepney|uv express|transport|bus|v
 const marks=new Map();
 function addMark(name,lat,lng,kind,reach){
  if(kind==null){if(name.length<4||LMX.test(name))return;const c=LMC.find(c=>c[2].test(name));if(!c)return;kind=c[0];reach=c[1]}
- const k=cell(lat,lng);if(!marks.has(k))marks.set(k,[]);marks.get(k).push({name,lat,lng,kind,reach});
+ const k=cell(lat,lng),m={name,lat,lng,kind,reach};if(!marks.has(k))marks.set(k,[]);marks.get(k).push(m);return m;
 }
 // the landmark that names a point, and how far it is (km); null when nothing known is close enough
 function markNear(p){
@@ -136,14 +136,41 @@ function markNear(p){
  return best;
 }
 // Stops we name by hand: the big boarding points people call by one name. [Tagalog, English, lat, lng, radius km, x]
-// x marks a bus stop on an expressway where city buses and UV Express do stop (elsewhere nobody boards on an expressway).
+// x marks a bus stop on an expressway where city buses and UV Express do stop (elsewhere nobody boards on an expressway,
+// except beside a bus stop mapped in OpenStreetMap: see busStops below).
 // Bicutan: city buses on SLEX stop at the Bicutan interchange, and the footbridge leads to SM City Bicutan (Sakay.ph, checked Dec 2026).
 const HUBS=[
  ['Bicutan bus stop sa SLEX (tapat ng SM City Bicutan)','Bicutan bus stop on SLEX (beside SM City Bicutan)',14.4871,121.0449,0.3,1],
  ['Magallanes bus stop (MRT-3 Magallanes, San Lorenzo Place)','Magallanes bus stop (MRT-3 Magallanes, San Lorenzo Place)',14.5418,121.0188,0.22,0],
  ['One Ayala Terminal (MRT-3 Ayala)','One Ayala Terminal (MRT-3 Ayala)',14.5503,121.0282,0.15,0],
  ['Starmall EDSA-Shaw (MRT-3 Shaw Boulevard)','Starmall EDSA-Shaw (MRT-3 Shaw Boulevard)',14.5820,121.0537,0.2,0]];
-function build(data,osm,lm,ex){
+// ---------- Real bus stops (data/commute/bus-stops.json, built by tools/commute/busstops.py from OpenStreetMap) ----------
+// 1. A stop beside a mapped bus stop is named after it (within BS_REACH km; it ranks like a terminal, ahead of other landmarks
+//    about as near). Terminals from the same file are sorted into kinds by their names, like the places above.
+// 2. A mapped bus stop on a stretch we treat as an expressway proves that buses do stop there, so the route points beside it
+//    can be boarded by city buses, jeeps and UV Express, the way the Bicutan stop is (xs). This covers real expressway stops
+//    (Sucat, Alabang) and also service roads and Osmeña Highway, whose points carry the 2015 name "South Luzon Expressway".
+//    Only points of a route that passes within BS_SIDE km of the bus stop count, and only those within BS_ALONG km, since
+//    route points are 350 m apart. Routes on the stop's own road pass within 9 m of it and routes on the carriageway
+//    beside it at 12 m or more, so 10 m keeps a stop on the service road from opening the expressway next to it.
+const BS_REACH=0.1,BS_ALONG=0.2,BS_SIDE=0.01;
+// distance (km) from p to the straight line between two stops
+function segD(p,a,b){
+ const cx=Math.cos(p.lat*Math.PI/180)*111.195,ax=(a.lng-p.lng)*cx,ay=(a.lat-p.lat)*111.195,vx=(b.lng-a.lng)*cx,vy=(b.lat-a.lat)*111.195;
+ const L=vx*vx+vy*vy,u=L?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L)):0;return Math.hypot(ax+vx*u,ay+vy*u);
+}
+function busStops(bs){
+ if(!bs)return;
+ for(const [name,lat,lng,term] of bs.stops){
+  if(name.length<3||LMX.test(name))continue;
+  if(term){const c=LMC.find(c=>c[2].test(name));addMark(name,lat,lng,c?c[0]:1,c?c[1]:0.15);continue}
+  const m=addMark(name,lat,lng,1,BS_REACH);
+  for(const [i,d] of near(m,BS_ALONG)){const S=stops[i];if(!(S.xn||S.xw||S.xs)||S.term||S.line||S.hub)continue;
+   const by=byStop[i].some(([r,k])=>{const R=routes[r];return !R.line&&(k>0&&segD(m,stops[R.s[k-1]],S)<=BS_SIDE||k<R.s.length-1&&segD(m,S,stops[R.s[k+1]])<=BS_SIDE)});
+   if(!by)continue;S.xn=false;S.xs=1;if(!S.lm||d<S.lm[1])S.lm=[m,d]}
+ }
+}
+function build(data,osm,lm,ex,bs){
  const clean=n=>[...new Set(n.replace(/\s+/g,' ').split(/\s*,\s*/).filter(x=>x&&x!=='Manila'))].join(', ');
  for(const [name,lat,lng] of data.stops){const n=clean(name);stops.push({name:n,lat,lng,xn:XN.test(n)});byStop.push([])}
  const o0=stops.length;
@@ -170,6 +197,7 @@ function build(data,osm,lm,ex){
  // a point with no name between two expressway points of its route is on the expressway too (nobody boards there)
  for(const R of routes){if(R.line)continue;for(let i=1;i<R.s.length-1;i++){const S=stops[R.s[i]];if(!S.name&&!S.term&&!S.xs&&!S.hub&&stops[R.s[i-1]].xn&&stops[R.s[i+1]].xn)S.xn2=1}}
  for(const S of stops)if(S.xn2)S.xn=true;
+ busStops(bs);
  // footpaths: 400 m between any stops, 600 m between train/Carousel stops of different lines
  stops.forEach((s,i)=>{foot[i]=near(s,0.6).filter(([t,d])=>t!==i&&(d<=0.4||((s.line||stops[t].line)&&s.line!==stops[t].line))).map(([t,d])=>[t,d*1.3])});
  // searchable names
@@ -339,7 +367,7 @@ const inMM=p=>p.lat>=14.35&&p.lat<=14.80&&p.lng>=120.90&&p.lng<=121.15;
 function canStop(s,R){
  const S=stops[s];if(S.term)return true;
  if(S.xn&&!R.line||S.xs&&R.lh)return false;
- if(!R.lh)return !(S.xw&&!R.line&&!inMM(S));
+ if(!R.lh)return !!S.xs||!(S.xw&&!R.line&&!inMM(S));
  if(R.mode==='p2p'||inMM(S))return !!S.name&&!S.xw;
  return !S.xw;
 }
@@ -1175,12 +1203,13 @@ async function load(){
   const exP=fetch('/data/commute/extra-routes.json').then(r=>r.json()).catch(()=>null);
   const pkP=fetch('/data/commute/packs/index.json').then(r=>r.json()).catch(()=>null);
   const twP=fetch('/data/commute/towns.json').then(r=>r.json()).catch(()=>null);
+  const bsP=fetch('/data/commute/bus-stops.json').then(r=>r.json()).catch(()=>null);
   const osm=await (await fetch('/data/commute/osm-routes.json')).json();
   const res=await fetch('/data/commute/jeepney-routes.json');
   const reader=res.body.getReader();const parts=[];let got=0;
   for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;$('loading').textContent=t('Nilo-load ang 2015 na ruta ng jeep… ','Loading 2015 jeepney routes… ')+Math.round(got/1024)+' KB'}
   const text=new TextDecoder().decode(await new Blob(parts).arrayBuffer());
-  build(JSON.parse(text),osm,await lmP,await exP);
+  build(JSON.parse(text),osm,await lmP,await exP,await bsP);
   const pk=await pkP,tw=await twP;if(pk)PACKS=pk.packs;if(tw)addTowns(tw);
   // links like /commute/?from=Cubao&to=Makati open with the trip filled in
   const q=new URLSearchParams(location.search);if(q.get('from'))$('from').value=q.get('from');if(q.get('to'))$('to').value=q.get('to');

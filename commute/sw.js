@@ -13,7 +13,7 @@ const VERSION = 'v1';
 const SHELL = 'cm-shell-' + VERSION, DATA = 'cm-data-' + VERSION, TILES = 'cm-tiles-' + VERSION;
 const PAGE = '/commute/';
 const CORE_DATA = ['/data/commute/osm-routes.json', '/data/commute/jeepney-routes.json', '/data/commute/places.json', '/data/commute/extra-routes.json', '/data/commute/search/index.json',
-  '/data/commute/towns.json', '/data/commute/packs/index.json'];   // the place search files (19 MB in all) are saved as they are used
+  '/data/commute/towns.json', '/data/commute/packs/index.json', '/data/commute/bus-stops.json'];   // the place search files (19 MB in all) are saved as they are used
 const MAX_TILES = 2500, TILE_DAYS = 7;
 const KEEP_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'dunong.org'];   // fonts and the Dunong logos in the top bar
 

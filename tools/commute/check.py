@@ -249,7 +249,7 @@ def problems(r, roads):
         for k, l in enumerate(legs):
             if l['mode'] not in RIDE or l.get('line') or l['mode'] == 'tri': continue
             for end, p in (('boards', l['from']), ('gets off', l['to'])):
-                # xs: a city bus stop on an expressway that we listed by hand (HUBS in assets/commute.js, e.g. Bicutan on SLEX)
+                # xs: a city bus stop on an expressway: listed by hand (HUBS in assets/commute.js, e.g. Bicutan on SLEX) or mapped in OpenStreetMap (busStops)
                 if p['term'] or p['stop'] < 0 or p.get('xs'): continue
                 why = None
                 if p['xw'] and not p['mm']: why = 'marked as an expressway stop'

@@ -44,7 +44,8 @@ JS = r'''async ([a, b]) => {
  const o = {disc: false, tr: 'mod'};
  // walks and tricycle rides measured along the streets, as the app shows them
  const res = await C.refine(C.plan(A[1], B[1], o), o, A[1], B[1]);
- const nm = i => i === -1 ? A[1].name : i === -2 ? B[1].name : C.stops[i].line ? C.stops[i].name + (C.stops[i].line === 'CR' ? ' Carousel stop' : ' station') : (C.stops[i].name || C.nearTown(C.stops[i]).replace(/^a stop near /, 'near ').replace(/^isang hintuan malapit sa /, 'near '));
+ // a point opened by a mapped bus stop (xs, busStops in assets/commute.js) carries an expressway's name: say the bus stop instead
+ const nm = i => i === -1 ? A[1].name : i === -2 ? B[1].name : C.stops[i].xs && !C.stops[i].hub && C.stops[i].lm ? C.stops[i].lm[0].name : C.stops[i].line ? C.stops[i].name + (C.stops[i].line === 'CR' ? ' Carousel stop' : ' station') : (C.stops[i].name || C.nearTown(C.stops[i]).replace(/^a stop near /, 'near ').replace(/^isang hintuan malapit sa /, 'near '));
  const leg = l => {const R = l.route != null ? C.routes[l.route] : null;
   return {mode: l.mode, line: R && R.line || null, name: R && !R.line ? R.name : null, head: R && !R.line ? C.headTo(l) || null : null, ref: R && R.ref || null, jt: R && R.jt || null, src: R && R.src || null,
    from: nm(l.from), to: nm(l.to), km: +l.km.toFixed(2), fare: l.fare, min: Math.round(l.min), n: l.n || null,
