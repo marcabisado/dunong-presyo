@@ -64,7 +64,13 @@ const SPEED={
  heavy:{walk:4.5,jeep:8, tri:12,bus:10,cr:20,uv:12,p2p:18,p2pX:32,prov:28,l1:30,l2:30,m3:26,jeepR:15,busR:16,uvR:22,ferry:14}};
 // the ferry leaves about hourly, so the average wait is half an hour
 const WAIT={walk:0,jeep:6,tri:4,bus:8,cr:5,uv:8,p2p:15,p2pX:15,prov:20,l1:5,l2:5,m3:6,jeepR:8,busR:10,uvR:10,ferry:30},XWAIT={light:-1,mod:0,heavy:5};
-const mins=(sm,km,tr='mod')=>sm==='walk'?km/4.5*60:km/SPEED[tr][sm]*60+WAIT[sm]+(sm==='tri'||sm==='ferry'?0:XWAIT[tr]);
+// On an expressway a city bus, UV or P2P does not crawl with city traffic. xkm is the part of a ride that runs on one (the hops
+// listed by tools/commute/xseg.py), timed at XSPD when that is faster. Google Maps times Bocaue to TriNoma, 23 km mostly on
+// NLEX, at 37 minutes non-stop; our city bus speed gave 1 h 30 min. The three speeds are ours, set to fit that.
+const XSPD={light:70,mod:60,heavy:40},XMODE=new Set(['bus','busR','uv','uvR','p2p','jeep','jeepR']);
+const mins=(sm,km,tr='mod',xkm=0)=>{if(sm==='walk')return km/4.5*60;
+ const v=SPEED[tr][sm],x=xkm>0&&XMODE.has(sm)&&XSPD[tr]>v?Math.min(xkm,km):0;
+ return ((km-x)/v+x/XSPD[tr])*60+WAIT[sm]+(sm==='tri'||sm==='ferry'?0:XWAIT[tr])};
 // ---------- Clock (Philippine time; minutes on a wall clock with no time zone, so the day of week and hour read directly) ----------
 const nowWall=()=>Math.floor((Date.now()+8*3600e3)/60000);
 const wallDate=m=>new Date(m*60000),hourOf=m=>{const d=wallDate(m);return d.getUTCHours()+d.getUTCMinutes()/60},weekend=m=>wallDate(m).getUTCDay()%6===0;
@@ -114,6 +120,9 @@ const SRC_PEN={lugar:2,parasol:1,lgu:2};
 function addRoute(name,mode,ids,line,f,x={}){
  const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+hav(stops[ids[i-1]],stops[ids[i]])*f;
  const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
+ // xs: [hop, percent on an expressway] (tools/commute/xseg.py) -> xc: expressway km up to each stop, like cum
+ if(x.xs&&x.xs.length){const part=new Map(x.xs),xc=[0];for(let i=1;i<ids.length;i++)xc[i]=xc[i-1]+(cum[i]-cum[i-1])*(part.get(i-1)||0)/100;routes[r].xc=xc}
+ delete routes[r].xs;
  // a jeep, city bus or UV whose stops are mostly outside Metro Manila runs at provincial road speeds (smR)
  if(!line&&(mode==='jeep'||mode==='bus'||mode==='uv'))routes[r].rural=ids.filter(i=>!inMM(stops[i])).length>=ids.length*0.75;
  ids.forEach((s,i)=>byStop[s].push([r,i]));
@@ -206,10 +215,11 @@ function build(data,osm,lm,ex,bs){
  for(const [name,ids] of data.routes)addRoute(name,'jeep',ids,null,1.08,{src:'2015',pen:4});
  // tools/commute/extra.py lists broken OSM routes to drop and one-way ones to also ride in reverse
  const drop=new Set(ex&&ex.drop||[]),rev=new Set(ex&&ex.rev||[]),fastP=new Set(ex&&ex.fast||[]),sched=ex&&ex.sched||{};   // fastP: expressway P2P buses; sched: timetables (see nextDep)
- for(const [name,ref,mode,jt,free,f,ids,charge] of osm.routes){if(drop.has(name))continue;
-  const x={ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p'},g=ids.map(i=>i+o0);
-  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x,back:1})}
- if(ex)for(const [name,ref,mode,jt,free,f,ids,charge,src] of ex.routes)addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,xp:fastP.has(name),sch:sched[name]&&sched[name][ex.stops[ids[0]][2]]||null,pen:(mode==='prov'||mode==='p2p'?3:0)+(SRC_PEN[src]||0),lh:mode==='prov'||mode==='p2p'});
+ const hops=L=>{const m=new Map();for(const [r,k,pc] of L||[]){if(!m.has(r))m.set(r,[]);m.get(r).push([k,pc])}return m},xo=hops(ex&&ex.xseg_osm),xe=hops(ex&&ex.xseg);
+ osm.routes.forEach(([name,ref,mode,jt,free,f,ids,charge],ri)=>{if(drop.has(name))return;
+  const xs=xo.get(ri),x={ref,jt,free,charge,src:'osm',pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p',xs},g=ids.map(i=>i+o0);
+  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x,back:1,xs:xs&&xs.map(([k,pc])=>[ids.length-2-k,pc])})});
+ if(ex)ex.routes.forEach(([name,ref,mode,jt,free,f,ids,charge,src],ri)=>addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,xs:xe.get(ri),xp:fastP.has(name),sch:sched[name]&&sched[name][ex.stops[ids[0]][2]]||null,pen:(mode==='prov'||mode==='p2p'?3:0)+(SRC_PEN[src]||0),lh:mode==='prov'||mode==='p2p'}));
  for(const [k,L] of Object.entries(LINES)){addRoute(L.name,L.mode,L.ids,k,L.f);addRoute(L.name,L.mode,[...L.ids].reverse(),k,L.f)}
  // a point with no name between two expressway points of its route is on the expressway too (nobody boards there)
  for(const R of routes){if(R.line)continue;for(let i=1;i<R.s.length-1;i++){const S=stops[R.s[i]];if(!S.name&&!S.term&&!S.xs&&!S.hub&&stops[R.s[i-1]].xn&&stops[R.s[i+1]].xn)S.xn2=1}}
@@ -240,8 +250,9 @@ function addPack(P){
  // or getting off there, as in the core files.
  const X=new Set(P.xway||[]);
  P.stops.forEach(([lat,lng,name,term],i)=>{stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||''),...(X.has(i)?{xw:1}:{})});byStop.push([]);gridAdd(stops.length-1)});
- for(const [name,ref,mode,jt,free,f,ids,charge,src] of P.routes){const lh=mode==='prov'||mode==='p2p';
-  addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,pen:(lh?3:0)+(SRC_PEN[src]||0),lh})}
+ const xp=new Map();for(const [r,k,pc] of P.xseg||[]){if(!xp.has(r))xp.set(r,[]);xp.get(r).push([k,pc])}
+ P.routes.forEach(([name,ref,mode,jt,free,f,ids,charge,src],ri)=>{const lh=mode==='prov'||mode==='p2p';
+  addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,xs:xp.get(ri),pen:(lh?3:0)+(SRC_PEN[src]||0),lh})});
  // walking links (400 m) to and from the new stops
  for(let i=s0;i<stops.length;i++){foot[i]=[];for(const [t,d] of near(stops[i],0.4))if(t!==i){foot[i].push([t,d*1.3]);if(t<s0)foot[t].push([i,d*1.3])}}
 }
@@ -416,7 +427,7 @@ const W={
 const fareR=(R,km,o,n)=>R.free?0:R.charge?Math.round(o.disc?R.charge*.8:R.charge):FARE[R.mode](km,R.jt?{...o,jeep:R.jt}:o,n);
 const smR=R=>R.line==='CR'?'cr':R.xp?'p2pX':R.rural?R.mode+'R':R.mode;
 function leg(mode,km,o,extra){const l={mode,sm:mode,km,fare:FARE[mode](km,o),min:mins(mode,km,o.tr),...extra};return l}
-function rleg(R,km,o,n){return{mode:R.mode,sm:smR(R),km,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr),pen:R.pen}}
+function rleg(R,km,o,n,b,i){const xkm=R.xc?R.xc[i]-R.xc[b]:0;return{mode:R.mode,sm:smR(R),km,xkm,fare:fareR(R,km,o,n),min:mins(smR(R),km,o.tr,xkm),pen:R.pen}}
 function endLegs(p,o,isEnd,q){
  // walk to stops within 1 km; tricycle when nothing is walkable, or where tricycles are usual
  // with tricycles avoided, walk up to 1.5 km instead
@@ -501,7 +512,7 @@ const LW_MIN=0.8,LW_SAVE=0.4,walkKmJ=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?
 const lessWalk=(L,fast)=>longWalk(fast)?L.filter(u=>u!==fast&&u.sig!==fast.sig&&u.min<=fast.min*1.3+10&&walkKmJ(u)<=walkKmJ(fast)-LW_SAVE).sort((a,b)=>walkKmJ(a)-walkKmJ(b)||a.min-b.min)[0]||null:null;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
- const sp=(R,km)=>isShort(R,km)?SHORT_PEN:0,wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R)+sp(R,km):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R)+sp(R,km);
+ const sp=(R,km)=>isShort(R,km)?SHORT_PEN:0,wq=crit!=='cheap'?(R,km,n,x)=>mins(smR(R),km,o.tr,x)+5+R.pen+bp(R)+sp(R,km):(R,km,n,x)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr,x)*.25+4+R.pen+bp(R)+sp(R,km);
  // 'freq' searches like 'fast' but leans toward rides that come often, so those trips are found even when a rarer ride is a little quicker
  const useRp=crit==='freq';
  const cost=[],from=[];
@@ -533,9 +544,9 @@ function raptor(A,B,o,crit,ban){
     for(const b of boards){
      const km=R.cum[i]-R.cum[b];
      if(R.mode==='prov'&&km<(o.shortProv?3:MIN_PROV)||dB[s]-dB[R.s[b]]>slack||dB[s]>D+slack)continue;
-     const base=C[R.s[b]]+wq(R,km,i-b);if(base-(useRp?2.5:0)>=rideC[s]||base-(useRp?2.5:0)>=cur[s]||!canStop(s,R))continue;
+     const base=C[R.s[b]]+wq(R,km,i-b,R.xc?R.xc[i]-R.xc[b]:0);if(base-(useRp?2.5:0)>=rideC[s]||base-(useRp?2.5:0)>=cur[s]||!canStop(s,R))continue;
      const c=useRp?base+rankOf(r,b,i)[0]:base;
-     if(c<rideC[s]&&c<cur[s]){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b)}}
+     if(c<rideC[s]&&c<cur[s]){rideC[s]=c;rideF[s]={t:'ride',r,b,i,k,l:rleg(R,km,o,i-b,b,i)}}
     }
     if(C[s]<Infinity&&canStop(s,R))boards.push(i);
    }
@@ -880,7 +891,7 @@ let RES=[],cur=0,A=null,B=null,O={tr:'mod'},CLOSED=new Set();
 const RAIL=/^(l1|l2|m3)$/;
 function retime(j,start,o){
  let m=start;j.live=null;
- for(const l of j.legs){l.at=m;l.live=null;l.dep=l.shut=null;if(l.mode!=='walk'){const lv=o.fixed||trafficAt(m),est=mins(l.sm,l.km,lv),lt=o.fixed?null:liveMin(l,m,est);l.min=(lt?lt.min:est)+(lateNight(m)&&!RAIL.test(l.sm)?WAIT[l.sm]:0);l.late=!RAIL.test(l.sm)&&lateNight(m);
+ for(const l of j.legs){l.at=m;l.live=null;l.dep=l.shut=null;if(l.mode!=='walk'){const lv=o.fixed||trafficAt(m),est=mins(l.sm,l.km,lv,l.xkm),lt=o.fixed?null:liveMin(l,m,est);l.min=(lt?lt.min:est)+(lateNight(m)&&!RAIL.test(l.sm)?WAIT[l.sm]:0);l.late=!RAIL.test(l.sm)&&lateNight(m);
   // a bus with a timetable: the wait is the time to its next departure, not the usual guess; with no departure left it is shut
   const S=routes[l.route]&&routes[l.route].sch;if(S){const dep=nextDep(S,m);l.late=false;if(dep==null)l.shut=true;else{l.dep=dep;l.min=dep-m+Math.max(1,(lt?lt.min:est)-WAIT[l.sm]-XWAIT[lv])}}
   if(lt){l.live=lt.r;j.live=j.live||{km:0,slow:0};j.live.km+=l.km*lt.f;j.live.slow+=l.km*lt.f/lt.r}}m+=l.min}
@@ -892,7 +903,7 @@ function retime(j,start,o){
 const legPts=l=>l.path||(l.route!=null&&routes[l.route]?routes[l.route].s.slice(l.b,l.i+1).map(s=>[stops[s].lat,stops[s].lng]):null);
 function liveMin(l,m,est){const T=window.CommuteTraffic;
  if(!T||RAIL.test(l.sm)||l.sm==='cr'||l.sm==='ferry'||Math.abs(m-nowWall())>60)return null; // trains, the busway and the ferry don't sit in traffic
- return T.minutes(legPts(l),mins(l.sm,l.km,'light'),mins(l.sm,l.km,'mod'),mins(l.sm,l.km,'heavy'),est)}
+ return T.minutes(legPts(l),mins(l.sm,l.km,'light',l.xkm),mins(l.sm,l.km,'mod',l.xkm),mins(l.sm,l.km,'heavy',l.xkm),est)}
 // fetch the traffic on the shown trips' roads, then time them again
 function liveRefresh(o,tok){const T=window.CommuteTraffic;if(!T||o.fixed||!RES.length||Math.abs(o.at-nowWall())>60)return null;
  return T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)&&l.sm!=='cr'&&l.sm!=='ferry').map(legPts))).then(n=>{
@@ -1100,7 +1111,7 @@ function legHTML(l){
 function tripHTML(r,i){
  const j=r.j,TL=TRL(),L=LBL();
  const guess=j.legs.some(l=>l.mode==='tri'||(l.mode==='p2p'&&!routes[l.route]?.charge)||(l.mode==='jeep'&&!routes[l.route]?.jt));
- const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x)),0)]),mx=Math.max(...T.map(x=>x[1]));
+ const T=['light','mod','heavy'].map(x=>[x,j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.min:mins(l.sm,l.km,x,l.xkm)),0)]),mx=Math.max(...T.map(x=>x[1]));
  const on=j.tr||O.tr,lv=j.live&&j.dep!=null,mx2=Math.max(mx,lv?j.min:0),bars=(lv?`<div class="cm-tr on live"><span>${t('Ngayon (live)','Now (live)')}</span><b>${fmtMin(j.min)}</b><i style="width:${(j.min/mx2*100).toFixed(1)}%"></i></div>`:'')+T.map(([x,m])=>`<div class="cm-tr${x===on&&!lv?' on':''}"><span>${TL[x]}</span><b>${fmtMin(m)}</b><i style="width:${(m/mx2*100).toFixed(1)}%"></i></div>`).join('');
  const chips=j.legs.filter(l=>l.mode!=='walk').map(l=>{const R=routes[l.route];const nm=R&&R.line==='CR'?'Carousel':l.mode==='jeep'&&R&&R.jt==='mod'?'Modern jeep':l.mode==='jeep'&&R&&R.jt==='trad'?t('Tradisyonal na jeep','Traditional jeep'):MODE[l.mode][0];return `<span class="cm-mode" style="--c:${MODE[l.mode][1]}">${nm}</span>`}).join('<span class="cm-arr" aria-hidden="true">›</span>')||`<span class="cm-mode" style="--c:var(--walk)">${t('Lakad','Walk')}</span>`;
  const via=j.legs.filter(l=>l.route!=null&&!routes[l.route].line).map(l=>{const R=routes[l.route],hd=headTo(l);return esc((R.ref?R.ref+' ':'')+(hd?t((R.ref?'':MODE[l.mode][0]+' ')+'papuntang ',(R.ref?'':MODE[l.mode][0]+' ')+'to ')+hd:rname(R)))}).join(' › ');

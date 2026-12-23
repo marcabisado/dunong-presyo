@@ -129,5 +129,6 @@ for i,st in enumerate(OS):
     p=st[:2]
     if any(min(t[0][0],t[-1][0])-0.01<=p[0]<=max(t[0][0],t[-1][0])+0.01 and any(segd(p,a,b)<0.3 for a,b in zip(t,t[1:])) for t in traces if len(t)>1): xw.append(i)
 print(len(xw),'expressway stops')
+# the expressway hops (xseg, xseg_osm) come from tools/commute/xseg.py: run it again after this script
 json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'fast':FAST,'sched':SCHED},open(out,'w'),ensure_ascii=False,separators=(',',':'))
 print(len(S),'stops',len(R),'routes',[r[0] for r in R])
