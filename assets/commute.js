@@ -252,7 +252,10 @@ const sk=(k,n)=>[...(k+'__').slice(0,n)].map(c=>c>='a'&&c<='z'?c:'0').join('');
 const XP={idx:null,got:new Map(),rows:[],by:new Map()};
 XP.index=()=>XP.idx||(XP.idx=fetch('/data/commute/search/index.json').then(r=>r.json()).catch(()=>{XP.idx=null;return null}));
 // loads the files a query needs; one letter is enough unless that letter is split into two-letter files
-XP.load=async q=>{
+// when no place has all the words typed, the files for each later word are loaded too (see two() below)
+XP.load=async q=>{await XP.load1(q);const f=fold(q).replace(JOIN,' '),ws=f.split(' ');if(ws.length<2||ws.length>8||nick(q)||fits(f).length)return;
+ await Promise.all(ws.slice(1).map((w,i)=>XP.load1(ws.slice(i+1).join(' '))))};
+XP.load1=async q=>{
  const k=nk(q);if(!k)return;const ix=await XP.index();if(!ix)return;
  const want=[];
  for(const [rg,files] of Object.entries(ix.regions)){const f=files.includes(sk(k,1))?sk(k,1):k.length>1&&files.includes(sk(k,2))?sk(k,2):null;if(f)want.push(rg+'/'+f)}
@@ -291,8 +294,10 @@ function kindTier(n){
 }
 // what the ranking needs: [name without its note in brackets, whole name, whole label, how well known + how far from Metro Manila]
 const MNL={lat:14.6,lng:121.0};
-function sInfo(o,name,tier){o.s=null;o.n=name;o.w=tier+(inMM(o[1])?0:hav(o[1],MNL)<130?6:12);return o}
-const sText=o=>o.s||(o.s=[fold(o.n.replace(/\s*\(.*$/,''))||fold(o.n),fold(o.n),fold(o[0])]);
+function sInfo(o,name,tier){o.s=null;o.n=name;o.k=tier;o.w=tier+(inMM(o[1])?0:hav(o[1],MNL)<130?6:12);return o}
+// "East Ave" is "East Avenue": where the words typed are looked for anywhere in a place's name and city, the long spellings of road words are read as the short ones
+const ROADW={avenue:'ave',street:'st',boulevard:'blvd',road:'rd',extension:'ext',highway:'hway',hiway:'hway',hwy:'hway'},roadw=x=>x.replace(/\b(avenue|street|boulevard|road|extension|highway|hiway|hwy)\b/g,m=>ROADW[m]);
+const sText=o=>o.s||(o.s=[fold(o.n.replace(/\s*\(.*$/,''))||fold(o.n),fold(o.n),roadw(fold(o[0]))]);
 // how closely a place's name fits what was typed (lower is closer), or -1
 function fit(o,q,qs,ws){
  const [b,n,l]=sText(o),bs=sq(b);
@@ -304,15 +309,56 @@ function fit(o,q,qs,ws){
  if(ws.every(w=>(' '+l).includes(' '+w)))return(' '+n).includes(' '+ws[0])?22:30;
  return qs.length>2&&sq(l).includes(qs)?34:-1;
 }
-// the best matches from both lists: a close, well-known place in Metro Manila first
-const ranked=(x,lim)=>{
- const q=fold(x);if(!q)return[];const qs=sq(q),ws=q.split(' '),out=[],have=new Set(),to=nick(x);
+// every place whose name fits what was typed, closest and best known first: [score, place, fit]
+const fits=(q,to)=>{
+ const qs=sq(q),ws=roadw(q).split(' '),w0=q.split(' ')[0],out=[];
  for(const L of[places,XP.rows])for(const o of L){
-  if(o===to||L===XP.rows&&!sq(sText(o)[1]).startsWith(ws[0]))continue;
-  const f=fit(o,q,qs,ws);if(f>=0)out.push([f+o.w,o])}
- out.sort((a,b)=>a[0]-b[0]||a[1][0].length-b[1][0].length||a[1][0].localeCompare(b[1][0]));
- const r=to?[to]:[];if(to)have.add(to[0]);
- for(const [,o] of out){if(r.length>=lim)break;if(have.has(o[0])||NICKS.has(fold(o[0])))continue;have.add(o[0]);r.push(o)}
+  if(o===to||L===XP.rows&&!sq(sText(o)[1]).startsWith(w0))continue;
+  const f=fit(o,q,qs,ws);if(f>=0)out.push([f+o.w,o,f])}
+ // on a tie, a name that starts with the word typed ("PSA CRS Building") comes before one that only starts with the same letters ("PS Arcade")
+ return out.sort((a,b)=>a[0]-b[0]||(a[2]>=10)-(b[2]>=10)||a[1][0].length-b[1][0].length||a[1][0].localeCompare(b[1][0]));
+};
+// Two names typed together ("FEU Morayta", "East Avenue PSA"): no single place has all the words, so the words are split in
+// two and the places that fit one name are ranked by how near they are to a place that fits the other (10 points per km, our
+// choice; the other place is one of the 5 best fits, or of up to 30 within 14 points of the best). The name that only says where is the street or town, or else the one whose matches all lie in one area; the other
+// name is the place that opens. With nothing to tell them apart, the first name typed is the place.
+const parts=new Map();
+const part=q=>{q=q.replace(/^sm city( |$)/,'sm ');if(sq(q).length<2)return[];if(parts.has(q))return parts.get(q);
+ const to=nick(q),ws=roadw(q).split(' ');let c=fits(q,to);
+ // words spread over the name and its city ("east ave quezon city"): whole words come well before words that only start the same ("Eastwood")
+ for(const x of c)if(x[2]>=22&&!ws.every(w=>(' '+sText(x[1])[2]+' ').includes(' '+w+' ')))x[0]+=15;
+ c.sort((a,b)=>a[0]-b[0]);if(to)c.unshift([0,to,0]);if(c.some(x=>x[2]<10))c=c.filter(x=>x[2]!==10&&x[2]!==34);parts.set(q,c);return c};
+const spread=c=>{const t=c.slice(0,8);return t.reduce((s,x)=>s+hav(t[0][1][1],x[1][1]),0)/t.length};
+const isArea=c=>c[0][1].k===22||c[0][1].k===4;
+function two(q){
+ const ws=q.split(' ');let best=[];
+ for(let i=1;i<ws.length;i++){
+  const a=part(ws.slice(0,i).join(' ')),b=a.length?part(ws.slice(i).join(' ')):[];if(!b.length)continue;
+  const ra=isArea(a),rb=isArea(b),sa=spread(a),sb=spread(b),sub=ra!==rb?(ra?b:a):sb>2&&sb>sa*2?b:a,anc=sub===a?b:a;
+  // a word found all over the map ("city", "street") says little about where: that way of splitting counts for less
+  const near=anc.filter((x,i)=>i<5||x[0]<=anc[0][0]+14).slice(0,30),loose=Math.min(40,spread(near)*10);
+  const out=sub.map(([s,o,f])=>[s+loose+Math.min(...near.map(([t,p])=>t+hav(o[1],p[1])*10)),o,f]).sort((x,y)=>x[0]-y[0]);
+  if(!best.length||out[0][0]<best[0][0])best=out}
+ return best;
+}
+// words that only join two names: "Jollibee malapit sa PGH", "PSA sa East Avenue"
+const JOIN=/ (?:(?:malapit|tapat|katabi|kanto|harap|likod|tabi|near|beside|corner|cor|sa|ng|may|in|at) )+/g;
+// what was typed, read as loosely as it has to be: one name; then two names; then with one word left out
+const direct=(q,to)=>{const r=fits(q,to);return to?[[0,to,0],...r]:r};
+function match(q,to){
+ let r=direct(q,to);if(r.length)return r;
+ const ws=q.split(' ');if(ws.length<2||ws.length>8)return r;
+ const q2=q.replace(JOIN,' ');if(q2!==q)return match(q2,nick(q2));
+ r=two(q);if(r.length)return r;
+ for(let i=ws.length-1;i>=0;i--){const q3=ws.filter((w,j)=>j!==i).join(' ');let m=direct(q3,nick(q3));if(!m.length)m=two(q3);if(m.length&&(!r.length||m[0][0]<r[0][0]))r=m}
+ return r;
+}
+// the best matches from both lists: a close, well-known place in Metro Manila first
+let lastQ='',lastM=[];
+const ranked=(x,lim)=>{
+ const q=fold(x);if(!q)return[];const r=[],have=new Set(),to=nick(x),k=x+'|'+places.length+'|'+XP.rows.length;
+ if(k!==lastQ){parts.clear();lastM=match(q,to);lastQ=k}
+ for(const [,o] of lastM){if(r.length>=lim)break;if(have.has(o[0])||o!==to&&NICKS.has(fold(o[0])))continue;have.add(o[0]);r.push(o)}
  return r;
 };
 // a short name, then a full name exactly as listed, then the best match

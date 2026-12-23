@@ -40,6 +40,10 @@ const NOT_SHOWN = ['smnorth', 'MOA (SM Mall of Asia)'];
 // what is typed -> words the first suggestions must include (stores and streets from the 300,000 extra places)
 const HAS = { 'Ministop Aurora': /ministop.*aurora/i, 'Jollibee Cubao': /jollibee.*cubao/i, 'Kalentong Market': /^Kalentong Market/ };
 
+// two names typed together: the place that fits one name and is closest to a place that fits the other
+const NEAR = { 'FEU Morayta': /^Far Eastern University, Manila$/, 'East Avenue PSA': /^PSA (Headquarters|CRS Building), Quezon City$/, 'PSA East Ave': /^PSA (Headquarters|CRS Building), Quezon City$/,
+  'PSA sa East Avenue': /^PSA (Headquarters|CRS Building), Quezon City$/, 'PSA': /^PSA (Headquarters|CRS Building), Quezon City$/, 'Cubao Jollibee': /^Jollibee.*, Quezon City$/,
+  'Jollibee malapit sa PGH': /^Jollibee, .*, Manila$/, 'FEU Morayta campus': /^Far Eastern University, Manila$/, 'NBI UN Avenue': /^nbi.*un ave/i, 'St': /^St\. /, 'asdfgh qwerty': null };
 // ---------- a stand-in page ----------
 const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : any(), set: () => true, apply: () => any(), construct: () => any() });
 const els = {};
@@ -87,5 +91,9 @@ for (const [q, want] of Object.entries(WANT)) {
 }
 for (const [q, re] of Object.entries(HAS)) { const op = await type(q); if (!op.slice(0, 5).some(o => re.test(o[0]))) bad.push(`"${q}": first suggestions are ${op.slice(0, 5).map(o => o[0]).join(' | ')}`); }
 
-console.log(bad.length ? bad.join('\n') : `OK: ${Object.keys(WANT).length} typed names open the right place, ${same} full names open themselves, ${C.nicks.size} short names checked`);
+for (const [q, re] of Object.entries(NEAR)) { const op = await type(q), f = C.find(q);
+  if (re ? !f || !re.test(f[0]) : f) bad.push(`"${q}" opens "${f && f[0]}"`);
+  else if (re && (!op[0] || op[0][0] !== f[0] || !op[0].some(x => x.toLowerCase().includes(q.toLowerCase())))) bad.push(`"${q}": the first suggestion is "${op[0] && op[0].join(' / ')}", not "${f[0]}"`); }
+
+console.log(bad.length ? bad.join('\n') : `OK: ${Object.keys(WANT).length} typed names open the right place, ${Object.keys(NEAR).length} two-name searches open a place nearby, ${same} full names open themselves, ${C.nicks.size} short names checked`);
 process.exit(bad.length ? 1 : 0);
