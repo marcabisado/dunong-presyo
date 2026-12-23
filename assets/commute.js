@@ -1321,7 +1321,7 @@ const M=(()=>{
   const key=k+'|'+typed+'|'+r[0];if(asking===key)return;   // already on screen: the card is not drawn again under a finger about to tap it
   const p=r[1],ll=[p.lat,p.lng];put(k,ll);mode(k);map.setView(ll,16);asking=key;
   card.innerHTML=`<p class="cm-ask-q"><b class="cm-pin ${k}">${k==='from'?'A':'B'}</b> <span>${t('Ito ba ang','Is this')} “${esc(typed)}”?</span></p><p class="cm-ask-n">${esc(r[0])}</p>`+
-   (many?`<p class="tiny">${t('Maraming lugar na ganito ang pangalan. Para sa ibang branch, idagdag ang kalye o lugar, hal.','Many places have this name. For another branch, add the street or area, e.g.')} “${esc(typed)} Cubao”.</p>`:'')+
+   (many?`<p class="tiny">${t('Maraming lugar na ganito ang pangalan. Kung iba ang hanap mo, idagdag ang kalye, barangay o lungsod.','Many places have this name. If you meant another one, add the street, barangay or city.')}</p>`:'')+
    `<div class="cm-ask-slot"></div><p class="tiny">${t('Kung mali ang puwesto, i-drag ang pin o i-tap ang tamang lugar sa mapa.','If the spot is wrong, drag the pin or tap the right place on the map.')}</p>`+
    `<div class="cm-ask-b"><button type="button" class="y">${t('Oo, tama','Yes, correct')}</button><button type="button" class="n">${t('Hindi, iba ang hanap ko','No, I meant another place')}</button></div>`+
    (alts.length?`<div class="cm-ask-alt"><p class="tiny">${t('O baka ito:','Or maybe this:')}</p>${alts.map((o,i)=>`<button type="button" data-alt="${i}">${esc(o[0])}</button>`).join('')}</div>`:'');
