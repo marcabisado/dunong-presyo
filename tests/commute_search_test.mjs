@@ -99,5 +99,10 @@ for (const [q, re] of Object.entries(NEAR)) { const op = await type(q), f = C.fi
 for (const [q, want] of Object.entries({ 'FEU Morayta': true, 'East Avenue PSA': true, 'FEU Morayta campus': true, 'Jollibee Cubao': true, 'Jollibee': true, 'Mercury Drug': true, 'PSA': false, 'FEU': false, 'SM North EDSA': false, 'Quiapo Church': false, 'MOA': false })) {
   await type(q); C.find(q); if (!!C.guessed() !== want) bad.push(`"${q}" ${want ? 'should' : 'should not'} be asked about on the map`); }
 
+// a bus with a timetable: the next departure you can catch (be there 15 minutes before), none after the last one or on a day off
+{ const S = data('extra-routes.json').sched['Alabang Town Center–Market Market P2P']['Market Market Transport Hub'], w = (d, h, m) => Date.UTC(2026, 11, d, h, m) / 60000;
+  const cases = [[w(23, 19, 20), w(23, 19, 45)], [w(23, 19, 31), null], [w(23, 6, 0), w(23, 7, 15)], [w(23, 7, 1), w(23, 9, 45)], [w(26, 12, 0), w(26, 12, 15)], [w(27, 10, 0), null]];
+  for (const [at, want] of cases) if (C.nextDep(S, at) !== want) bad.push(`timetable: at ${new Date(at * 60000).toISOString()} the next bus is ${C.nextDep(S, at)}, not ${want}`); }
+
 console.log(bad.length ? bad.join('\n') : `OK: ${Object.keys(WANT).length} typed names open the right place, ${Object.keys(NEAR).length} two-name searches open a place nearby, ${same} full names open themselves, ${C.nicks.size} short names checked`);
 process.exit(bad.length ? 1 : 0);

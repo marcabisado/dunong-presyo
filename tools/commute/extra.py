@@ -38,7 +38,7 @@ MANUAL=[
  # Google Maps: "Alabang Town Center - Greenbelt 5", RRCG P2P, ₱110, non-stop
  ('Alabang Town Center–Greenbelt 5 P2P','RRCG','p2p',1.25,110,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Greenbelt 5',14.55317,121.0216)]),
  # Google Maps (Dec 23, 2026): "Alabang Town Center - Market Market Mall", non-stop, 30 min. HM Transport; ₱120 (Sakay.ph route
- # explorer). About six trips a day each way, and the sources disagree on the exact times: see FEW below.
+ # explorer). Six trips a day each way: see SCHED below.
  ('Alabang Town Center–Market Market P2P','HM Transport','p2p',1.25,120,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Market Market Transport Hub',14.54807,121.05587)]),
  # Google Maps: "Calamba - One Ayala", Saint Rose Transit, non-stop from One Ayala
  ('Calamba–One Ayala','Saint Rose','prov',1.25,None,[('One Ayala',14.55029,121.02816),('SM City Calamba',14.20311,121.15782)]),
@@ -74,8 +74,18 @@ for name,ref,mode,f,fare,st in MANUAL:
     ids=[sid(('m',name,n,la),la,lo,n,0 if mode=='jeep' else 1) for n,la,lo in st]
     R.append([name,ref,mode,None,0,f,ids,fare,'manual'])
     R.append([name,ref,mode,None,0,f,ids[::-1],fare,'manual'])
-# --- Routes with only a few trips a day. The planner has no timetable for them, so the trip shows a note to check the time first.
-FEW=['Alabang Town Center–Market Market P2P']
+# --- P2P buses that run on the Skyway or SLEX for most of the way. The planner times them at expressway speeds (p2pX in
+# assets/commute.js) instead of city P2P speeds. Google Maps: ATC to Market Market 30 min at 7:30 PM, ATC to Greenhills 37 min.
+FAST=['Alabang Town Center–Greenbelt 5 P2P','Alabang Town Center–Greenhills P2P','Alabang Town Center–Market Market P2P']
+# --- Timetables: route -> boarding stop -> days of the week it runs (0 = Sunday) and departures as minutes after midnight.
+# Alabang Town Center–Market Market: Sakay.ph route explorer (explore.sakay.ph/routes/P2P:R_5LV6571 and P2P:R_KI4PV27, read
+# Dec 23, 2026), which lists the same times for Monday to Friday and for Saturday and nothing for Sunday, so we show no Sunday
+# trips. Google Maps showed the last bus from Market Market at 7:30 PM where Sakay says 7:45 PM; the planner therefore has
+# people at the terminal 15 minutes before the listed time (LEAD in assets/commute.js).
+def hm(*ts): return [int(t.split(':')[0])*60+int(t.split(':')[1]) for t in ts]
+SCHED={'Alabang Town Center–Market Market P2P':{
+ 'Alabang Town Center P2P Bus Station':{'d':[1,2,3,4,5,6],'t':hm('6:00','8:30','11:00','13:30','16:00','18:30')},
+ 'Market Market Transport Hub':{'d':[1,2,3,4,5,6],'t':hm('7:15','9:45','12:15','14:45','17:15','19:45')}}}
 # --- OSM routes to leave out. These two Genesis/Bataan Transit buses (ref 818) come out of osm.py as jeeps, and their stops
 # run back and forth, so the planner rode them from Pasay toward Mariveles.
 DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighway, Roxas Boulevard, and EDSA',
@@ -119,5 +129,5 @@ for i,st in enumerate(OS):
     p=st[:2]
     if any(min(t[0][0],t[-1][0])-0.01<=p[0]<=max(t[0][0],t[-1][0])+0.01 and any(segd(p,a,b)<0.3 for a,b in zip(t,t[1:])) for t in traces if len(t)>1): xw.append(i)
 print(len(xw),'expressway stops')
-json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'few':FEW},open(out,'w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'fast':FAST,'sched':SCHED},open(out,'w'),ensure_ascii=False,separators=(',',':'))
 print(len(S),'stops',len(R),'routes',[r[0] for r in R])
