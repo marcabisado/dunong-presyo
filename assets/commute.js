@@ -425,6 +425,13 @@ const UV_MID=8,uvMid=(R,b)=>R.mode==='uv'&&R.cum[b]>1.5&&!stops[R.s[b]].term&&in
 // what a ride adds to a trip's rank, and how many routes share it (nfq)
 const rankOf=(r,b,i)=>{const n=fqN(r,b,i);return[FQP(n)+uvMid(routes[r],b),n]};
 const rankP=j=>j.legs.reduce((s,l)=>s+(l.rp||0),0);
+// "Kaunting lakad" beside the fastest trip. When the fastest trip has a walk longer than LW_MIN km, the search is run once
+// more with walking weighed three times as heavy (W.walk), and the trip that walks least is shown too, if it saves at
+// least LW_SAVE km of walking and is not much slower. The search alone never offers it: it keeps a trip with one more ride
+// only when that trip is quicker, and a jeep after the bus is rarely quicker than walking the last kilometre
+// (Bicutan to Kapampangan Street, Manila: bus then 1.2 km on foot, or 7 minutes more with a Pedro Gil jeep and 300 m on foot).
+const LW_MIN=0.8,LW_SAVE=0.4,walkKmJ=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0),longWalk=j=>j.legs.some(l=>l.mode==='walk'&&l.km>LW_MIN);
+const lessWalk=(L,fast)=>longWalk(fast)?L.filter(u=>u!==fast&&u.sig!==fast.sig&&u.min<=fast.min*1.3+10&&walkKmJ(u)<=walkKmJ(fast)-LW_SAVE).sort((a,b)=>walkKmJ(a)-walkKmJ(b)||a.min-b.min)[0]||null:null;
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
  const sp=(R,km)=>isShort(R,km)?SHORT_PEN:0,wq=crit!=='cheap'?(R,km)=>mins(smR(R),km,o.tr)+5+R.pen+bp(R)+sp(R,km):(R,km,n)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr)*.25+4+R.pen+bp(R)+sp(R,km);
@@ -544,7 +551,7 @@ function plan(A,B,o){
   cands.push(...raptor(A,B,o,'fast',ban).map(sum));
  }
  const pref=o.pref||'fast',walkKm=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0);
- if(pref==='walk')cands.push(...raptor(A,B,o,'walk').map(sum));
+ if(pref==='walk'||pref==='fast'&&longWalk(best())){cands.push(...raptor(A,B,o,'walk').map(sum));if(triOK)cands.push(...raptor(A,B,oT,'walk').map(sum))}
  {const ok=cands.filter(j=>!roundabout(j,A,B));if(ok.length)cands=ok}
  {const ok=cands.filter(j=>!oddTrip(j,A,B));if(ok.length)cands=ok}
  const by=new Map();for(const c of cands){const e=by.get(c.sig);if(!e||score(c)<score(e))by.set(c.sig,c)}
@@ -554,7 +561,8 @@ function plan(A,B,o){
  const alts=list.filter(c=>c.sig!==fast.sig).sort((a,b)=>a.min+rankP(a)+walkP(a)-b.min-rankP(b)-walkP(b)||a.rides-b.rides).slice(0,5);
  if(cheap.sig!==fast.sig&&!alts.includes(cheap))alts.push(cheap);
  if(few&&few.sig!==fast.sig&&!alts.includes(few))alts.push(few);
- if(pref==='fast')return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
+ const lwF=pref==='fast'?lessWalk(list,fast):null;if(lwF&&!alts.includes(lwF))alts.push(lwF);
+ if(pref==='fast')return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lwF?'walk':null].filter(Boolean)}));
  // The person chose to put another kind of trip first: that trip opens first and the others follow in the same order
  const fewest=list.slice().sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
  const lw=list.filter(u=>u.min<=fast.min*1.5+15).sort((a,b)=>walkKm(a)-walkKm(b)||a.min-b.min)[0]||fast;
@@ -790,8 +798,8 @@ function retag(L){
  const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j)+walkP(j);
  const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
  const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
- const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
- return [fast,...L.filter(j=>j!==fast).sort((a,b)=>eff(a)-eff(b))].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null].filter(Boolean)}));
+ const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0],lw=lessWalk(L,fast);
+ return [fast,...L.filter(j=>j!==fast).sort((a,b)=>eff(a)-eff(b))].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lw?'walk':null].filter(Boolean)}));
 }
 
 // ---------- Render ----------
