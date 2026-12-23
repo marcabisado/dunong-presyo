@@ -236,7 +236,10 @@ let PACKS=[],TOWNS=[];const packP=new Map();
 
 function addPack(P){
  const s0=stops.length;
- for(const [lat,lng,name,term] of P.stops){stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||'')});byStop.push([]);gridAdd(stops.length-1)}
+ // xway: the pack's stops that sit on an expressway (tools/commute/packs_xway.py). A long-haul bus only passes them: no boarding
+ // or getting off there, as in the core files.
+ const X=new Set(P.xway||[]);
+ P.stops.forEach(([lat,lng,name,term],i)=>{stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||''),...(X.has(i)?{xw:1}:{})});byStop.push([]);gridAdd(stops.length-1)});
  for(const [name,ref,mode,jt,free,f,ids,charge,src] of P.routes){const lh=mode==='prov'||mode==='p2p';
   addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,pen:(lh?3:0)+(SRC_PEN[src]||0),lh})}
  // walking links (400 m) to and from the new stops
