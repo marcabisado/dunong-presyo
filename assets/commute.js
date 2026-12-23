@@ -661,32 +661,16 @@ function plan(A,B,o){
 // Only the tiles around a leg are loaded, and the shortest path is found here in the browser, so no routing server is needed.
 // is this route point on an expressway? (named as one, listed as one, or opened as a bus stop or hub beside one)
 const onX=s=>{const S=stops[s];return !!(S.xn||S.xw||S.xs)};
+// The same for a whole ride, for ROADS.trace: 1 = on an expressway; 2 = on one, and the jeep's own name says it takes the expressway
+// ("via Expressway", "via NLEX"); 0 = not, which includes a jeep whose name says it takes the service road. The names matter for the
+// 2015 jeepney list only: its stops sit at the curb, 30 to 40 m from the expressway, whichever of the two roads the jeep uses.
+const X_VIA=/express|\bnlex\b|\bslex\b|skyway/i,S_VIA=/service\s*r(oa)?d/i;
+const rideX=(R,ids)=>{const jeep=R.mode==='jeep',sv=jeep&&S_VIA.test(R.name),ex=jeep&&!sv&&X_VIA.test(R.name);return ids.map(s=>onX(s)?sv?0:ex?2:1:0)};
 const ROADS=(()=>{
- const BASE='/data/commute/roads/',U=1.11195;  // 1e-5 degree of latitude in meters
- let idx=null;const tiles=new Map(),tileE=new Map(),E=[],adj=new Map();
+ const U=1.11195;  // 1e-5 degree of latitude in meters
  const key=(la,lo)=>la*2e7+lo;
  const dec=s=>{const o=[];let i=0,la=0,lo=0;const n=()=>{let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);return r&1?~(r>>1):r>>1};while(i<s.length){la+=n();lo+=n();o.push([la,lo])}return o};
- function add(tk,d){
-  const ids=[];
-  for(const [f,ni,g] of d.e){
-   const p=dec(g),cx=Math.cos(p[0][0]/1e5*Math.PI/180)*U,m=[0];
-   for(let k=1;k<p.length;k++)m.push(m[k-1]+Math.hypot((p[k][0]-p[k-1][0])*U,(p[k][1]-p[k-1][1])*cx));
-   const e={f,nm:d.n[ni],p,m,cx,a:key(...p[0]),b:key(...p.at(-1))},id=E.push(e)-1;ids.push(id);
-   for(const n of [e.a,e.b]){let l=adj.get(n);if(!l)adj.set(n,l=[]);l.push(id)}
-  }
-  tileE.set(tk,ids);
- }
- const TS=0.025,tk=(y,x)=>y+'_'+x;
- async function ensure(la0,lo0,la1,lo1){
-  if(!idx)idx=fetch(BASE+'index.json').then(r=>r.json()).then(d=>new Set(d.tiles.map(([y,x])=>tk(y,x))));
-  const have=await idx,ps=[];
-  for(let y=Math.floor(la0/TS);y<=Math.floor(la1/TS);y++)for(let x=Math.floor(lo0/TS);x<=Math.floor(lo1/TS);x++){
-   const k=tk(y,x);if(!have.has(k))continue;
-   if(!tiles.has(k))tiles.set(k,fetch(BASE+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>add(k,d)).catch(()=>tiles.delete(k)));
-   ps.push(tiles.get(k));
-  }
-  await Promise.all(ps);
- }
+ const tk=(y,x)=>y+'_'+x;
  // who may use an edge, and how much each meter costs (walkers avoid big roads a little; tricycles stay off highways when they can)
  const cls=f=>f&31; // 0 motorway 1 trunk 2 primary 3 secondary 4 tertiary 5 unclassified 6 residential 7 living 8 service 9 pedestrian 10 footway 11 steps 12 path 13 track 14 cycleway 15 bridleway 16 unknown
  const WK=[9,1.25,1.12,1.05,1,1,1,1,1.02,.97,.97,1.3,1.02,1.1,1,1.1,1.05],TK=[9,2.2,1.35,1.12,1,1,1,1,1.05,9,9,9,9,1.2,9,9,1.1];
@@ -696,22 +680,6 @@ const ROADS=(()=>{
  const cost=(e,mode)=>mode==='walk'?WK[cls(e.f)]:mode==='ride'?RK[cls(e.f)]:TK[cls(e.f)]*(e.f&512?1.6:1);
  // may we travel the edge forward (a to b) or backward?
  const fw=(e,mode)=>mode==='walk'||!(e.f&256),bw=(e,mode)=>mode==='walk'||!(e.f&128);
- // nearest points on allowed streets within 350 m, one per street, nearest first (a few, in case the nearest is a dead end or an island)
- function snap(p,mode){
-  const la=p.lat*1e5,lo=p.lng*1e5,y=Math.floor(p.lat/TS),x=Math.floor(p.lng/TS);const all=[];
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const id of tileE.get(tk(y+dy,x+dx))||[]){
-   const e=E[id];if(!ok(e,mode))continue;const q=e.p,cx=e.cx;let best=null;
-   for(let k=1;k<q.length;k++){
-    const ax=(q[k-1][1]-lo)*cx,ay=(q[k-1][0]-la)*U,bx=(q[k][1]-lo)*cx,by=(q[k][0]-la)*U,vx=bx-ax,vy=by-ay,L=vx*vx+vy*vy;
-    if(Math.min(ax,bx)>350||Math.max(ax,bx)<-350||Math.min(ay,by)>350||Math.max(ay,by)<-350)continue;
-    const t=L?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L)):0,d=Math.hypot(ax+vx*t,ay+vy*t);
-    if(d<=350&&(!best||d<best.d))best={id,d,s:e.m[k-1]+t*(e.m[k]-e.m[k-1])};
-   }
-   if(best)all.push(best);
-  }
-  all.sort((a,b)=>a.d-b.d);
-  return all.filter((c,i)=>i<5&&c.d<=all[0].d+120);
- }
  // the part of an edge between two distances along it (in either direction), as [lat,lng] points
  function cut(e,s0,s1){
   const rev=s0>s1,a=Math.min(s0,s1),b=Math.max(s0,s1),q=e.p,m=e.m,o=[];
@@ -722,47 +690,93 @@ const ROADS=(()=>{
  // a small binary heap for the path search
  function heap(){const h=[];return{get size(){return h.length},push(x){h.push(x);let i=h.length-1;while(i){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}},
   pop(){const top=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let s=i;if(a<h.length&&h[a][0]<h[s][0])s=a;if(b<h.length&&h[b][0]<h[s][0])s=b;if(s===i)break;[h[s],h[i]]=[h[i],h[s]];i=s}}return top}}}
- async function route(A,B,mode,lim=Infinity){
-  const pad=mode==='walk'?0.006:mode==='ride'?0.004:0.012;
-  await ensure(Math.min(A.lat,B.lat)-pad,Math.min(A.lng,B.lng)-pad,Math.max(A.lat,B.lat)+pad,Math.max(A.lng,B.lng)+pad);
-  const SA=snap(A,mode),SB=snap(B,mode);if(!SA.length||!SB.length)return null;
-  const OFF=1.5; // stepping off a street to reach the pin costs a little more than walking along one
-  const tla=B.lat*1e5,tlo=B.lng*1e5,cxB=Math.cos(B.lat*Math.PI/180)*U;
-  const h=n=>Math.max(0,Math.hypot((Math.floor(n/2e7)-tla)*U,((n%2e7)-tlo)*cxB)-SB.at(-1).d)*.95;
-  const g=new Map(),prev=new Map(),H=heap();
-  const relax=(n,c,from)=>{if(c<(g.get(n)??Infinity)){g.set(n,c);prev.set(n,from);H.push([c+h(n),n])}};
-  for(const sa of SA){const ea=E[sa.id],c0=sa.d*OFF;
-   if(fw(ea,mode))relax(ea.b,c0+(ea.m.at(-1)-sa.s)*cost(ea,mode),{start:sa,e:sa.id,s0:sa.s,s1:ea.m.at(-1)});
-   if(bw(ea,mode))relax(ea.a,c0+sa.s*cost(ea,mode),{start:sa,e:sa.id,s0:sa.s,s1:0})}
-  // ways to finish: from either end of a street near B, or along the same street when A and B share it
-  const fin=new Map(),fset=(n,v)=>{if(!fin.has(n)||fin.get(n).c>v.c)fin.set(n,v)};
-  for(const sb of SB){const eb=E[sb.id],c1=sb.d*OFF;
-   if(fw(eb,mode))fset(eb.a,{sb,s0:0,c:c1+sb.s*cost(eb,mode)});
-   if(bw(eb,mode))fset(eb.b,{sb,s0:eb.m.at(-1),c:c1+(eb.m.at(-1)-sb.s)*cost(eb,mode)})}
-  let best=Infinity,end=null;
-  for(const sa of SA)for(const sb of SB)if(sa.id===sb.id&&(sb.s>=sa.s?fw(E[sa.id],mode):bw(E[sa.id],mode))){
-   const c=(sa.d+sb.d)*OFF+Math.abs(sb.s-sa.s)*cost(E[sa.id],mode);if(c<best){best=c;end={direct:1,sa,sb}}}
-  const done=new Set();let n=0;
-  while(H.size&&n++<150000){
-   const [f,u]=H.pop();if(f>=best||f>lim)break;if(done.has(u))continue;done.add(u);const gu=g.get(u);
-   const F=fin.get(u);if(F&&gu+F.c<best){best=gu+F.c;end={u,s0:F.s0,sb:F.sb}}
-   for(const id of adj.get(u)||[]){const e=E[id];if(!ok(e,mode))continue;const L=e.m.at(-1)*cost(e,mode);
-    if(e.a===u&&fw(e,mode))relax(e.b,gu+L,{u,e:id,s0:0,s1:e.m.at(-1)});
-    if(e.b===u&&bw(e,mode))relax(e.a,gu+L,{u,e:id,s0:e.m.at(-1),s1:0})}
+ // One map of roads kept as tiles. There are two: the street map (walking, tricycles, and jeeps and buses in and around Metro Manila)
+ // and the ride map (data/commute/rides/, tools/commute/rides.py): national highways everywhere a provincial bus runs, and the streets
+ // of the cities outside the street map where jeeps run. The ride map is only for drawing rides, never for walking: it has no footpaths.
+ function layer(BASE,TS){
+  let idx=null;const tiles=new Map(),tileE=new Map(),E=[],adj=new Map();
+  function add(tk,d){
+   const ids=[];
+   for(const [f,ni,g] of d.e){
+    const p=dec(g),cx=Math.cos(p[0][0]/1e5*Math.PI/180)*U,m=[0];
+    for(let k=1;k<p.length;k++)m.push(m[k-1]+Math.hypot((p[k][0]-p[k-1][0])*U,(p[k][1]-p[k-1][1])*cx));
+    const e={f,nm:d.n[ni],p,m,cx,a:key(...p[0]),b:key(...p.at(-1))},id=E.push(e)-1;ids.push(id);
+    for(const n of [e.a,e.b]){let l=adj.get(n);if(!l)adj.set(n,l=[]);l.push(id)}
+   }
+   tileE.set(tk,ids);
   }
-  if(!end)return null;
-  // pieces of street in travel order
-  const pcs=[],sb=end.sb;let sa=end.sa;
-  if(end.direct)pcs.push({e:E[sa.id],pts:cut(E[sa.id],sa.s,sb.s)});
-  else{pcs.push({e:E[sb.id],pts:cut(E[sb.id],end.s0,sb.s)});let u=end.u;
-   for(;;){const p=prev.get(u);pcs.push({e:E[p.e],pts:cut(E[p.e],p.s0,p.s1)});if(p.start){sa=p.start;break}u=p.u}
-   pcs.reverse()}
-  const ll=q=>[q[0]/1e5,q[1]/1e5];
-  const pts=[[A.lat,A.lng]];let m=sa.d+sb.d;
-  for(const pc of pcs){for(const q of pc.pts)pts.push(ll(q));pc.len=0;for(let k=1;k<pc.pts.length;k++)pc.len+=Math.hypot((pc.pts[k][0]-pc.pts[k-1][0])*U,(pc.pts[k][1]-pc.pts[k-1][1])*pc.e.cx);m+=pc.len}
-  pts.push([B.lat,B.lng]);
-  return{m,pts,steps:steps(pcs,sa.d),roads:pcs};
+  const index=()=>idx||(idx=fetch(BASE+'index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>new Set(d.tiles.map(([y,x])=>tk(y,x)))).catch(()=>{idx=null;return new Set()}));
+  // is this point ([lat,lng]) inside the map?
+  const covers=async p=>(await index()).has(tk(Math.floor(p[0]/TS),Math.floor(p[1]/TS)));
+  async function ensure(la0,lo0,la1,lo1){
+   const have=await index(),ps=[];
+   for(let y=Math.floor(la0/TS);y<=Math.floor(la1/TS);y++)for(let x=Math.floor(lo0/TS);x<=Math.floor(lo1/TS);x++){
+    const k=tk(y,x);if(!have.has(k))continue;
+    if(!tiles.has(k))tiles.set(k,fetch(BASE+k+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>add(k,d)).catch(()=>tiles.delete(k)));
+    ps.push(tiles.get(k));
+   }
+   await Promise.all(ps);
+  }
+  // nearest points on allowed streets within 350 m, one per street, nearest first (a few, in case the nearest is a dead end or an island)
+  function snap(p,mode){
+   const la=p.lat*1e5,lo=p.lng*1e5,y=Math.floor(p.lat/TS),x=Math.floor(p.lng/TS);const all=[];
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const id of tileE.get(tk(y+dy,x+dx))||[]){
+    const e=E[id];if(!ok(e,mode))continue;const q=e.p,cx=e.cx;let best=null;
+    for(let k=1;k<q.length;k++){
+     const ax=(q[k-1][1]-lo)*cx,ay=(q[k-1][0]-la)*U,bx=(q[k][1]-lo)*cx,by=(q[k][0]-la)*U,vx=bx-ax,vy=by-ay,L=vx*vx+vy*vy;
+     if(Math.min(ax,bx)>350||Math.max(ax,bx)<-350||Math.min(ay,by)>350||Math.max(ay,by)<-350)continue;
+     const t=L?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L)):0,d=Math.hypot(ax+vx*t,ay+vy*t);
+     if(d<=350&&(!best||d<best.d))best={id,d,s:e.m[k-1]+t*(e.m[k]-e.m[k-1])};
+    }
+    if(best)all.push(best);
+   }
+   all.sort((a,b)=>a.d-b.d);
+   return all.filter((c,i)=>i<5&&c.d<=all[0].d+120);
+  }
+  async function route(A,B,mode,lim=Infinity){
+   const pad=mode==='walk'?0.006:mode==='ride'?0.004:0.012;
+   await ensure(Math.min(A.lat,B.lat)-pad,Math.min(A.lng,B.lng)-pad,Math.max(A.lat,B.lat)+pad,Math.max(A.lng,B.lng)+pad);
+   const SA=snap(A,mode),SB=snap(B,mode);if(!SA.length||!SB.length)return null;
+   const OFF=1.5; // stepping off a street to reach the pin costs a little more than walking along one
+   const tla=B.lat*1e5,tlo=B.lng*1e5,cxB=Math.cos(B.lat*Math.PI/180)*U;
+   const h=n=>Math.max(0,Math.hypot((Math.floor(n/2e7)-tla)*U,((n%2e7)-tlo)*cxB)-SB.at(-1).d)*.95;
+   const g=new Map(),prev=new Map(),H=heap();
+   const relax=(n,c,from)=>{if(c<(g.get(n)??Infinity)){g.set(n,c);prev.set(n,from);H.push([c+h(n),n])}};
+   for(const sa of SA){const ea=E[sa.id],c0=sa.d*OFF;
+    if(fw(ea,mode))relax(ea.b,c0+(ea.m.at(-1)-sa.s)*cost(ea,mode),{start:sa,e:sa.id,s0:sa.s,s1:ea.m.at(-1)});
+    if(bw(ea,mode))relax(ea.a,c0+sa.s*cost(ea,mode),{start:sa,e:sa.id,s0:sa.s,s1:0})}
+   // ways to finish: from either end of a street near B, or along the same street when A and B share it
+   const fin=new Map(),fset=(n,v)=>{if(!fin.has(n)||fin.get(n).c>v.c)fin.set(n,v)};
+   for(const sb of SB){const eb=E[sb.id],c1=sb.d*OFF;
+    if(fw(eb,mode))fset(eb.a,{sb,s0:0,c:c1+sb.s*cost(eb,mode)});
+    if(bw(eb,mode))fset(eb.b,{sb,s0:eb.m.at(-1),c:c1+(eb.m.at(-1)-sb.s)*cost(eb,mode)})}
+   let best=Infinity,end=null;
+   for(const sa of SA)for(const sb of SB)if(sa.id===sb.id&&(sb.s>=sa.s?fw(E[sa.id],mode):bw(E[sa.id],mode))){
+    const c=(sa.d+sb.d)*OFF+Math.abs(sb.s-sa.s)*cost(E[sa.id],mode);if(c<best){best=c;end={direct:1,sa,sb}}}
+   const done=new Set();let n=0;
+   while(H.size&&n++<150000){
+    const [f,u]=H.pop();if(f>=best||f>lim)break;if(done.has(u))continue;done.add(u);const gu=g.get(u);
+    const F=fin.get(u);if(F&&gu+F.c<best){best=gu+F.c;end={u,s0:F.s0,sb:F.sb}}
+    for(const id of adj.get(u)||[]){const e=E[id];if(!ok(e,mode))continue;const L=e.m.at(-1)*cost(e,mode);
+     if(e.a===u&&fw(e,mode))relax(e.b,gu+L,{u,e:id,s0:0,s1:e.m.at(-1)});
+     if(e.b===u&&bw(e,mode))relax(e.a,gu+L,{u,e:id,s0:e.m.at(-1),s1:0})}
+   }
+   if(!end)return null;
+   // pieces of street in travel order
+   const pcs=[],sb=end.sb;let sa=end.sa;
+   if(end.direct)pcs.push({e:E[sa.id],pts:cut(E[sa.id],sa.s,sb.s)});
+   else{pcs.push({e:E[sb.id],pts:cut(E[sb.id],end.s0,sb.s)});let u=end.u;
+    for(;;){const p=prev.get(u);pcs.push({e:E[p.e],pts:cut(E[p.e],p.s0,p.s1)});if(p.start){sa=p.start;break}u=p.u}
+    pcs.reverse()}
+   const ll=q=>[q[0]/1e5,q[1]/1e5];
+   const pts=[[A.lat,A.lng]];let m=sa.d+sb.d;
+   for(const pc of pcs){for(const q of pc.pts)pts.push(ll(q));pc.len=0;for(let k=1;k<pc.pts.length;k++)pc.len+=Math.hypot((pc.pts[k][0]-pc.pts[k-1][0])*U,(pc.pts[k][1]-pc.pts[k-1][1])*pc.e.cx);m+=pc.len}
+   pts.push([B.lat,B.lng]);
+   return{m,pts,steps:steps(pcs,sa.d),roads:pcs};
+  }
+  return{route,covers};
  }
+ const STREETS=layer('/data/commute/roads/',0.025),RIDES=layer('/data/commute/rides/',0.05),route=STREETS.route;
  // turn-by-turn steps for walking: one step per street, with the turn onto it
  const brg=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(a[0]/1e5*Math.PI/180),b[0]-a[0])*180/Math.PI;
  const head=(q,fromEnd)=>{if(q.length<2)return null;if(!fromEnd){let k=1;while(k<q.length-1&&Math.hypot(q[k][0]-q[0][0],q[k][1]-q[0][1])<8)k++;return brg(q[0],q[k])}
@@ -860,28 +874,35 @@ const ROADS=(()=>{
  // between them cuts corners; here each gap is replaced by the road between its two points.
  //  - Expressway first, for a gap with a point marked as on one (x[k]), and for a long gap (over TR_MAX) whose two points both sit
  //    right on one. A short gap between unmarked points is never tried here: Skyway runs above streets that jeeps use.
- //  - Streets next, for a gap up to TR_MAX km, unless both its points are on an expressway (it would be drawn on the service road beside it).
- //  - A gap keeps its straight line when neither fits: it is too long, a point is not on a road we have, or the road is much
+ //  - Streets next, for a gap up to TR_MAX km inside the street map, unless both its points are on an expressway (it would be
+ //    drawn on the service road beside it).
+ //  - The ride map for the rest, up to RIDE_MAX km: provincial buses on national highways, and jeeps in cities outside the street map.
+ //  - A gap keeps its straight line when none fits: it is too long, a point is not on a road we have, or the road is much
  //    longer than the gap (a one-way street we would have to go around).
  // Returns {pts, at, n}: the new line, where each of the old points sits in it, and how many gaps were traced.
  // Used only when a step is shown close up (M.zoom) and in trip mode, so nobody downloads street tiles just to read a trip.
  // Points may sit up to TR_OFF m from the street (the 2015 stops are at the curb of wide avenues).
  const TR_MAX=1.5,TR_OFF=45;
+ // The ride map takes the gaps the street map does not: longer ones up to RIDE_MAX km, and any with a point outside the street map.
+ // A highway may be up to RIDE_K times its gap (mountain roads wind); only roads near a route are in the ride map, so a far detour cannot be drawn.
+ const RIDE_MAX=3,RIDE_K=2;
  // How near the expressway a point must be. X_ON, for a marked point and for both points of a long unmarked gap: route points taken
  // from OpenStreetMap sit within 8 m of it, the service road beside it is 20 m or more away, and the 2015 jeepney stops (at the curb,
  // 30 to 40 m off, service road or not) stay out, so those rides keep their straight lines. X_RAMP, for the unmarked point next to
  // a marked one: it may be at the foot of a ramp.
- const X_ON=15,X_RAMP=250;
+ // X_NAMED is for a marked point of a jeep whose name says it takes the expressway (rideX gives 2).
+ const X_ON=15,X_RAMP=250,X_NAMED=80,rad=(v,sure)=>v===2?X_NAMED:v||!sure?X_ON:X_RAMP;
  async function trace(pts,x){
   const out=[pts[0]],at=[0],dm=(a,b)=>hav({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]})*1000;let n=0;
   const r5=q=>q.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]);
   for(let k=1;k<pts.length;k++){
    const a=pts[k-1],b=pts[k],d=dm(a,b),xa=!!(x&&x[k-1]),xb=!!(x&&x[k]),far=d>TR_MAX*1000;let seg=null;
    if(d>30&&(xa||xb||far)&&xin(a)&&xin(b)){let r=null;const sure=xa||xb;
-    try{r=await xroute(a,b,xa||!sure?X_ON:X_RAMP,xb||!sure?X_ON:X_RAMP,d*(sure?1.5:1.35)+(sure?400:250))}catch(e){}
+    try{r=await xroute(a,b,rad(x&&x[k-1],sure),rad(x&&x[k],sure),d*(sure?1.5:1.35)+(sure?400:250))}catch(e){}
     if(r&&r.pts.length>1&&r.m<=d*(sure?1.5:1.35)+(sure?300:200))seg=r5(r.pts)}
-   if(!seg&&d>30&&!far&&!(xa&&xb)){let r=null;try{r=await route({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]},'ride',d*2+400)}catch(e){}
-    if(r&&r.pts.length>3){const q=r.pts;if(dm(q[0],q[1])<=TR_OFF&&dm(q.at(-2),q.at(-1))<=TR_OFF&&r.m<=d*1.6+60)seg=r5(q.slice(1,-1))}}
+   if(!seg&&d>30&&!(xa&&xb)&&d<=RIDE_MAX*1000){let r=null,k=1.6;const A={lat:a[0],lng:a[1]},B={lat:b[0],lng:b[1]};
+    try{if(!far&&await STREETS.covers(a)&&await STREETS.covers(b))r=await route(A,B,'ride',d*2+400);else{k=RIDE_K;r=await RIDES.route(A,B,'ride',d*k+400)}}catch(e){}
+    if(r&&r.pts.length>3){const q=r.pts;if(dm(q[0],q[1])<=TR_OFF&&dm(q.at(-2),q.at(-1))<=TR_OFF&&r.m<=d*k+60)seg=r5(q.slice(1,-1))}}
    if(seg){out.push(...seg);n++}else out.push(b);
    at.push(out.length-1);
   }
@@ -1362,7 +1383,7 @@ const M=(()=>{
   const l=shown&&shown.legs[k],R=l&&l.route!=null?routes[l.route]:null,key=R&&!R.line?l.route+':'+l.b+':'+l.i:null;
   if(key&&!traced.has(key)){const j0=shown;
    const ids=R.s.slice(l.b,l.i+1);
-   ROADS.trace(ids.map(s=>[stops[s].lat,stops[s].lng]),ids.map(onX)).then(r=>{if(!r.n)return;traced.set(key,r.pts);if(shown===j0&&lines[k])lines[k].setLatLngs(r.pts)}).catch(()=>{})}
+   ROADS.trace(ids.map(s=>[stops[s].lat,stops[s].lng]),rideX(R,ids)).then(r=>{if(!r.n)return;traced.set(key,r.pts);if(shown===j0&&lines[k])lines[k].setLatLngs(r.pts)}).catch(()=>{})}
   const r=el.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)el.scrollIntoView({behavior:'smooth',block:'center'});
  }
  const btns=[...document.querySelectorAll('[data-cm-pin]')];
@@ -1574,7 +1595,7 @@ document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('chan
 // the × in the From and To fields: empties the field and puts the cursor there, ready to type (CSS hides it while the field is empty)
 document.querySelectorAll('.cm-clr').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.clr,el=$(k);el.value='';pins[k]=null;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus()}));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={nextDep,guessed:()=>unsure,plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
+window.CommuteMo={nextDep,guessed:()=>unsure,plan,refine,ROADS,rideX,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
