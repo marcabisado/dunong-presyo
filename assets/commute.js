@@ -659,6 +659,8 @@ function plan(A,B,o){
 // ---------- Streets: walking and tricycle paths along real roads ----------
 // data/commute/roads/ holds the street map in 2.8 km tiles (tools/commute/roads.py, from Overture Maps, which is OpenStreetMap data).
 // Only the tiles around a leg are loaded, and the shortest path is found here in the browser, so no routing server is needed.
+// is this route point on an expressway? (named as one, listed as one, or opened as a bus stop or hub beside one)
+const onX=s=>{const S=stops[s];return !!(S.xn||S.xw||S.xs)};
 const ROADS=(()=>{
  const BASE='/data/commute/roads/',U=1.11195;  // 1e-5 degree of latitude in meters
  let idx=null;const tiles=new Map(),tileE=new Map(),E=[],adj=new Map();
@@ -791,27 +793,101 @@ const ROADS=(()=>{
    return{tl:`${tl} ${on.tl}`,en:`${en} ${on.en}`,m};
   });
  }
- // A ride drawn along real streets. Routes are kept as points about 350 m apart, so a straight line between them cuts
- // corners; here each gap is replaced by the street path between its two points. A gap keeps its straight line when it is
- // too long (provincial buses: points 2 km apart), when a point is not on a street we have (the tiles leave out
- // expressways), or when the street path is much longer than the gap (a one-way street we would have to go around).
+ // ---- Expressways ----
+ // The street tiles leave expressways out, so they have their own small map: data/commute/expressways.json (tools/commute/xways.py,
+ // 48 KB for all of Luzon). It is fetched once, and only when a ride shown close up or in trip mode has a stretch that may be on one.
+ const XF='/data/commute/expressways.json',XBOX=[13.7,120.2,16.3,121.4],XC=0.01;   // XBOX: a little wider than the file's own box
+ let xw=null;
+ const xin=p=>p[0]>=XBOX[0]&&p[0]<=XBOX[2]&&p[1]>=XBOX[1]&&p[1]<=XBOX[3];
+ function xload(){
+  return xw||(xw=fetch(XF).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+   const X=[],out=new Map(),grid=new Map();
+   for(const [f,g] of d.e){
+    const p=dec(g),cx=Math.cos(p[0][0]/1e5*Math.PI/180)*U,m=[0];
+    for(let k=1;k<p.length;k++)m.push(m[k-1]+Math.hypot((p[k][0]-p[k-1][0])*U,(p[k][1]-p[k-1][1])*cx));
+    const e={f,p,m,cx,a:key(...p[0]),b:key(...p.at(-1))},id=X.push(e)-1;
+    const go=(n,dir)=>{let l=out.get(n);if(!l)out.set(n,l=[]);l.push([id,dir])};
+    go(e.a,1);if(!(f&1))go(e.b,-1);
+    // every grid cell a piece of the line passes through (pieces can be a kilometer long after simplifying)
+    const seen=new Set();
+    for(let k=1;k<p.length;k++){const y0=Math.floor(Math.min(p[k-1][0],p[k][0])/1e5/XC),y1=Math.floor(Math.max(p[k-1][0],p[k][0])/1e5/XC),x0=Math.floor(Math.min(p[k-1][1],p[k][1])/1e5/XC),x1=Math.floor(Math.max(p[k-1][1],p[k][1])/1e5/XC);
+     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=y+'_'+x;if(seen.has(c))continue;seen.add(c);let l=grid.get(c);if(!l)grid.set(c,l=[]);l.push(id)}}
+   }
+   return{X,out,grid};
+  }).catch(()=>{xw=null;return null}));
+ }
+ // places on the expressway within r meters of a point: one per line, nearest first
+ function xsnap(G,p,r){
+  const la=p[0]*1e5,lo=p[1]*1e5,y=Math.floor(p[0]/XC),x=Math.floor(p[1]/XC),all=[],seen=new Set();
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const id of G.grid.get((y+dy)+'_'+(x+dx))||[]){
+   if(seen.has(id))continue;seen.add(id);const e=G.X[id],q=e.p,cx=e.cx;let best=null;
+   for(let k=1;k<q.length;k++){
+    const ax=(q[k-1][1]-lo)*cx,ay=(q[k-1][0]-la)*U,bx=(q[k][1]-lo)*cx,by=(q[k][0]-la)*U,vx=bx-ax,vy=by-ay,L=vx*vx+vy*vy;
+    const t=L?Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L)):0,d=Math.hypot(ax+vx*t,ay+vy*t);
+    if(d<=r&&(!best||d<best.d))best={id,d,s:e.m[k-1]+t*(e.m[k]-e.m[k-1])};
+   }
+   if(best)all.push(best);
+  }
+  return all.sort((a,b)=>a.d-b.d).slice(0,6);
+ }
+ // The way along the expressway from a to b ([lat,lng]), each within ra and rb meters of it; null when there is none within lim meters.
+ // Being off the line costs three times its distance, so of two carriageways side by side the nearer one wins unless it runs the wrong way.
+ async function xroute(a,b,ra,rb,lim){
+  const G=await xload();if(!G)return null;
+  const SA=xsnap(G,a,ra),SB=xsnap(G,b,rb);if(!SA.length||!SB.length)return null;
+  const X=G.X,OFF=3,g=new Map(),prev=new Map(),H=heap();
+  const relax=(n,c,from)=>{if(c<(g.get(n)??Infinity)){g.set(n,c);prev.set(n,from);H.push([c,n])}};
+  for(const sa of SA){const e=X[sa.id],L=e.m.at(-1);relax(e.b,sa.d*OFF+L-sa.s,{sa,e:sa.id,s0:sa.s,s1:L});if(!(e.f&1))relax(e.a,sa.d*OFF+sa.s,{sa,e:sa.id,s0:sa.s,s1:0})}
+  const fin=new Map(),fset=(n,v)=>{if(!fin.has(n)||fin.get(n).c>v.c)fin.set(n,v)};
+  for(const sb of SB){const e=X[sb.id],L=e.m.at(-1);fset(e.a,{sb,s0:0,c:sb.d*OFF+sb.s});if(!(e.f&1))fset(e.b,{sb,s0:L,c:sb.d*OFF+L-sb.s})}
+  let best=Infinity,end=null;
+  for(const sa of SA)for(const sb of SB)if(sa.id===sb.id&&(sb.s>=sa.s||!(X[sa.id].f&1))){const c=(sa.d+sb.d)*OFF+Math.abs(sb.s-sa.s);if(c<best){best=c;end={direct:1,sa,sb}}}
+  const done=new Set();
+  while(H.size){
+   const [c,u]=H.pop();if(c>=best||c>lim)break;if(done.has(u))continue;done.add(u);
+   const F=fin.get(u);if(F&&c+F.c<best){best=c+F.c;end={u,s0:F.s0,sb:F.sb}}
+   for(const [id,dir] of G.out.get(u)||[]){const e=X[id],L=e.m.at(-1);relax(dir>0?e.b:e.a,c+L,{u,e:id,s0:dir>0?0:L,s1:dir>0?L:0})}
+  }
+  if(!end)return null;
+  const pcs=[];let sa=end.sa;const sb=end.sb;
+  if(end.direct)pcs.push(cut(X[sa.id],sa.s,sb.s));
+  else{pcs.push(cut(X[sb.id],end.s0,sb.s));let u=end.u;for(;;){const p=prev.get(u);pcs.push(cut(X[p.e],p.s0,p.s1));if(p.sa){sa=p.sa;break}u=p.u}pcs.reverse()}
+  const pts=[];let m=0;
+  for(const pc of pcs)for(const q of pc){const z=[q[0]/1e5,q[1]/1e5],l=pts.at(-1);if(l){const d=hav({lat:l[0],lng:l[1]},{lat:z[0],lng:z[1]})*1000;if(d<.5)continue;m+=d}pts.push(z)}
+  return{m,pts,off:[sa.d,sb.d]};
+ }
+ // A ride drawn along real roads. Routes are kept as points about 350 m apart (2 km for provincial buses), so a straight line
+ // between them cuts corners; here each gap is replaced by the road between its two points.
+ //  - Expressway first, for a gap with a point marked as on one (x[k]), and for a long gap (over TR_MAX) whose two points both sit
+ //    right on one. A short gap between unmarked points is never tried here: Skyway runs above streets that jeeps use.
+ //  - Streets next, for a gap up to TR_MAX km, unless both its points are on an expressway (it would be drawn on the service road beside it).
+ //  - A gap keeps its straight line when neither fits: it is too long, a point is not on a road we have, or the road is much
+ //    longer than the gap (a one-way street we would have to go around).
  // Returns {pts, at, n}: the new line, where each of the old points sits in it, and how many gaps were traced.
  // Used only when a step is shown close up (M.zoom) and in trip mode, so nobody downloads street tiles just to read a trip.
- // skip[k] marks a point on an expressway: a gap between two of them is left alone, or it would be drawn on the service road beside it.
  // Points may sit up to TR_OFF m from the street (the 2015 stops are at the curb of wide avenues).
  const TR_MAX=1.5,TR_OFF=45;
- async function trace(pts,skip){
+ // How near the expressway a point must be. X_ON, for a marked point and for both points of a long unmarked gap: route points taken
+ // from OpenStreetMap sit within 8 m of it, the service road beside it is 20 m or more away, and the 2015 jeepney stops (at the curb,
+ // 30 to 40 m off, service road or not) stay out, so those rides keep their straight lines. X_RAMP, for the unmarked point next to
+ // a marked one: it may be at the foot of a ramp.
+ const X_ON=15,X_RAMP=250;
+ async function trace(pts,x){
   const out=[pts[0]],at=[0],dm=(a,b)=>hav({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]})*1000;let n=0;
+  const r5=q=>q.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]);
   for(let k=1;k<pts.length;k++){
-   const a=pts[k-1],b=pts[k],d=dm(a,b);let seg=null;
-   if(d>30&&d<=TR_MAX*1000&&!(skip&&skip[k-1]&&skip[k])){let r=null;try{r=await route({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]},'ride',d*2+400)}catch(e){}
-    if(r&&r.pts.length>3){const q=r.pts;if(dm(q[0],q[1])<=TR_OFF&&dm(q.at(-2),q.at(-1))<=TR_OFF&&r.m<=d*1.6+60)seg=q.slice(1,-1).map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)])}}
+   const a=pts[k-1],b=pts[k],d=dm(a,b),xa=!!(x&&x[k-1]),xb=!!(x&&x[k]),far=d>TR_MAX*1000;let seg=null;
+   if(d>30&&(xa||xb||far)&&xin(a)&&xin(b)){let r=null;const sure=xa||xb;
+    try{r=await xroute(a,b,xa||!sure?X_ON:X_RAMP,xb||!sure?X_ON:X_RAMP,d*(sure?1.5:1.35)+(sure?400:250))}catch(e){}
+    if(r&&r.pts.length>1&&r.m<=d*(sure?1.5:1.35)+(sure?300:200))seg=r5(r.pts)}
+   if(!seg&&d>30&&!far&&!(xa&&xb)){let r=null;try{r=await route({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]},'ride',d*2+400)}catch(e){}
+    if(r&&r.pts.length>3){const q=r.pts;if(dm(q[0],q[1])<=TR_OFF&&dm(q.at(-2),q.at(-1))<=TR_OFF&&r.m<=d*1.6+60)seg=r5(q.slice(1,-1))}}
    if(seg){out.push(...seg);n++}else out.push(b);
    at.push(out.length-1);
   }
   return{pts:out,at,n};
  }
- return{route,trace};
+ return{route,trace,xroute};
 })();
 // Swap the straight-line guesses for real street paths in the trips found, then update their times, fares and tags.
 // Streets that fail to load leave the guess in place.
@@ -1286,7 +1362,7 @@ const M=(()=>{
   const l=shown&&shown.legs[k],R=l&&l.route!=null?routes[l.route]:null,key=R&&!R.line?l.route+':'+l.b+':'+l.i:null;
   if(key&&!traced.has(key)){const j0=shown;
    const ids=R.s.slice(l.b,l.i+1);
-   ROADS.trace(ids.map(s=>[stops[s].lat,stops[s].lng]),ids.map(s=>!!(stops[s].xn||stops[s].xw))).then(r=>{if(!r.n)return;traced.set(key,r.pts);if(shown===j0&&lines[k])lines[k].setLatLngs(r.pts)}).catch(()=>{})}
+   ROADS.trace(ids.map(s=>[stops[s].lat,stops[s].lng]),ids.map(onX)).then(r=>{if(!r.n)return;traced.set(key,r.pts);if(shown===j0&&lines[k])lines[k].setLatLngs(r.pts)}).catch(()=>{})}
   const r=el.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)el.scrollIntoView({behavior:'smooth',block:'center'});
  }
  const btns=[...document.querySelectorAll('[data-cm-pin]')];

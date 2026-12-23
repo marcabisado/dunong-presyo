@@ -1,0 +1,50 @@
+/* Commute Mo expressway shapes: a bus on SLEX or NLEX is drawn along the expressway, and a ride on the service road beside it is not.
+   Runs assets/commute.js in Node with the real data (no browser, no packages).
+
+     node tests/commute_xway_test.mjs
+*/
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+import { fileURLToPath } from 'url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const file = p => path.join(ROOT, p);
+const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : any(), apply: () => any(), construct: () => any() });
+const document = { getElementById: () => any(), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, dispatchEvent() {}, createElement: () => any(), documentElement: { lang: 'tl', dataset: {} }, body: any() };
+const store = { getItem: () => null, setItem() {}, removeItem() {} };
+let fetched = 0;
+const ctx = { document, console, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, AbortController, TextDecoder, Blob, performance, localStorage: store, sessionStorage: store,
+  navigator: { userAgent: 'node', onLine: true }, location: { search: '', pathname: '/commute/', origin: 'http://test', href: 'http://test/commute/' }, history: any(), CustomEvent: class {}, Event: class {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }), requestAnimationFrame: f => setTimeout(f, 0), COMMUTE_NOLOAD: true,
+  fetch: async u => { const f = file(String(u).split('?')[0]); if (String(u).includes('expressways')) fetched++; if (!fs.existsSync(f)) return { ok: false }; return { ok: true, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) }; } };
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(file('assets/commute.js'), 'utf8'), ctx, { filename: 'commute.js' });
+const R = ctx.CommuteMo.ROADS, bad = [];
+const km = (a, b) => { const p = Math.PI / 180, x = (b[1] - a[1]) * p * Math.cos((a[0] + b[0]) / 2 * p), y = (b[0] - a[0]) * p; return 6371 * Math.hypot(x, y); };
+const len = q => q.reduce((s, p, i) => i ? s + km(q[i - 1], p) : 0, 0);
+
+// SLEX southbound between Magallanes and Bicutan, and NLEX northbound past Bocaue: points of real bus routes
+const SLEX = [[14.5317, 121.02146], [14.52835, 121.02316], [14.52516, 121.02545], [14.52212, 121.02723], [14.51815, 121.02938]];
+const NLEX = [[14.88466, 120.8357], [14.90084, 120.82369], [14.91872, 120.808]];
+for (const [name, pts] of [['SLEX', SLEX], ['NLEX', NLEX]]) {
+  const t = await R.trace(pts, pts.map(() => 1)), straight = len(pts), got = len(t.pts);
+  if (t.n !== pts.length - 1) bad.push(`${name}: ${t.n} of ${pts.length - 1} gaps were drawn on the expressway`);
+  if (got < straight || got > straight * 1.05) bad.push(`${name}: the traced line is ${got.toFixed(2)} km for ${straight.toFixed(2)} km of straight lines`);
+  if (t.at.length !== pts.length || t.at.at(-1) !== t.pts.length - 1) bad.push(`${name}: the stops are not placed along the new line`);
+}
+// the long gaps of a provincial bus (points 2 km apart, not marked) are drawn too when both points sit on the expressway
+{ const t = await R.trace([NLEX[0], NLEX[2]], null); if (t.n !== 1 || t.pts.length < 4) bad.push('a long gap on NLEX with unmarked points stayed straight'); }
+// 35 m to the side is the service road: not the expressway, even for a marked point
+{ const side = SLEX.slice(0, 2).map(p => [p[0] + 0.00014, p[1] + 0.0003]), r = await R.xroute(side[0], side[1], 15, 15, 5000); if (r) bad.push('a point 35 m beside SLEX was taken as on it'); }
+// the wrong way down a one-way carriageway is not a short path
+{ const r = await R.xroute(SLEX[1], SLEX[0], 15, 15, 1500); if (r && r.m < 1500) bad.push('SLEX was followed against its direction'); }
+// outside Luzon nothing is fetched or traced on an expressway
+{ const n = fetched, t = await R.trace([[10.30, 123.89], [10.33, 123.91]], [1, 1]); if (t.n || fetched !== n) bad.push('a ride in Cebu tried the Luzon expressway map'); }
+if (fetched !== 1) bad.push(`the expressway map was fetched ${fetched} times, not once`);
+const size = fs.statSync(file('data/commute/expressways.json')).size;
+if (size > 120000) bad.push(`data/commute/expressways.json is ${size} bytes (keep it under 120 KB)`);
+
+console.log(bad.length ? bad.join('\n') : `OK: SLEX and NLEX rides follow the expressway, the service road and the wrong direction do not (${Math.round(size / 1000)} KB map, fetched once)`);
+process.exit(bad.length ? 1 : 0);
