@@ -95,5 +95,9 @@ for (const [q, re] of Object.entries(NEAR)) { const op = await type(q), f = C.fi
   if (re ? !f || !re.test(f[0]) : f) bad.push(`"${q}" opens "${f && f[0]}"`);
   else if (re && (!op[0] || op[0][0] !== f[0] || !op[0].some(x => x.toLowerCase().includes(q.toLowerCase())))) bad.push(`"${q}": the first suggestion is "${op[0] && op[0].join(' / ')}", not "${f[0]}"`); }
 
+// a guessed place is asked about on the map before it is used; a short name, a full name or the start of a name is not a guess
+for (const [q, want] of Object.entries({ 'FEU Morayta': true, 'East Avenue PSA': true, 'FEU Morayta campus': true, 'Jollibee Cubao': true, 'PSA': false, 'FEU': false, 'SM North EDSA': false, 'Quiapo Church': false, 'MOA': false })) {
+  await type(q); C.find(q); if (C.guessed() !== want) bad.push(`"${q}" ${want ? 'should' : 'should not'} be asked about on the map`); }
+
 console.log(bad.length ? bad.join('\n') : `OK: ${Object.keys(WANT).length} typed names open the right place, ${Object.keys(NEAR).length} two-name searches open a place nearby, ${same} full names open themselves, ${C.nicks.size} short names checked`);
 process.exit(bad.length ? 1 : 0);

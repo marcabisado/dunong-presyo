@@ -347,6 +347,7 @@ const JOIN=/ (?:(?:malapit|tapat|katabi|kanto|harap|likod|tabi|near|beside|corne
 const direct=(q,to)=>{const r=fits(q,to);return to?[[0,to,0],...r]:r};
 function match(q,to){
  let r=direct(q,to);if(r.length)return r;
+ loose=true;
  const ws=q.split(' ');if(ws.length<2||ws.length>8)return r;
  const q2=q.replace(JOIN,' ');if(q2!==q)return match(q2,nick(q2));
  r=two(q);if(r.length)return r;
@@ -354,17 +355,20 @@ function match(q,to){
  return r;
 }
 // the best matches from both lists: a close, well-known place in Metro Manila first
-let lastQ='',lastM=[];
+let lastQ='',lastM=[],loose=false,lastLoose=false,lastF=0;
 const ranked=(x,lim)=>{
  const q=fold(x);if(!q)return[];const r=[],have=new Set(),to=nick(x),k=x+'|'+places.length+'|'+XP.rows.length;
- if(k!==lastQ){parts.clear();lastM=match(q,to);lastQ=k}
- for(const [,o] of lastM){if(r.length>=lim)break;if(have.has(o[0])||o!==to&&NICKS.has(fold(o[0])))continue;have.add(o[0]);r.push(o)}
+ if(k!==lastQ){parts.clear();loose=false;lastM=match(q,to);lastLoose=loose;lastQ=k}
+ for(const [,o,f] of lastM){if(r.length>=lim)break;if(have.has(o[0])||o!==to&&NICKS.has(fold(o[0])))continue;if(!r.length)lastF=f;have.add(o[0]);r.push(o)}
  return r;
 };
 // a short name, then a full name exactly as listed, then the best match
-const find=t=>{t=t.trim().toLowerCase();if(!t)return null;
+// unsure: the last find() had to guess. The words were read as two names, a word was left out, or the words are only scattered
+// over a place's name and city (fit 22 and up). A short name, a full name, or a name that starts with what was typed is not a guess.
+let unsure=false;
+const find=t=>{unsure=false;t=t.trim().toLowerCase();if(!t)return null;
  const o=nick(t)||places.find(o=>o[0].toLowerCase()===t);if(o)return o;const x=XP.by.get([...XP.by.keys()].find(k=>k.toLowerCase()===t));
- return x||ranked(t,1)[0]||null};
+ if(x)return x;const r=ranked(t,1)[0]||null;unsure=!!r&&(lastLoose||lastF>=22);return r};
 // suggestions: the usual list until two letters are typed, then the best matches from both lists.
 // The browser only shows options that contain what was typed, so a short name is written out ("MOA (SM Mall of Asia)") and
 // a name spelled another way (ñ, SM City) gets a label with what was typed.
@@ -1195,10 +1199,10 @@ $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointe
 // ---------- Map: tap to pin the start and destination, and see the route ----------
 // Street map from OpenStreetMap's tiles (credit on the map). Leaflet is in /assets/leaflet/.
 const pins={from:null,to:null};
-const pick=id=>{const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
+const pick=id=>{unsure=false;const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
 const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00',ferry:'#0a6fa8'};
 const M=(()=>{
- const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},zoom(){},me(){},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
+ const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},zoom(){},me(){},show(){},unask(){},ask(k,typed,r,yes){yes()},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
  if(!el||!window.L)return noop;
  const L=window.L;let next='from';
  const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
@@ -1243,7 +1247,28 @@ const M=(()=>{
   meC=L.circle([lat,lng],{radius:acc,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(map);
   meD=L.marker([lat,lng],{icon:L.divIcon({className:'cm-pin-w',html:'<span class="cm-me"></span>',iconSize:[16,16],iconAnchor:[8,8]}),interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
   if(fit)map.fitBounds(meC.getBounds(),{maxZoom:17})};
+ // A guessed place: the map goes to its pin and a card above the map asks whether this is the place meant. Dragging the pin
+ // or tapping the map answers it too (the pin is then the person's own).
+ const card=document.createElement('div');card.className='cm-ask';card.hidden=true;card.setAttribute('role','group');card.setAttribute('aria-live','polite');el.parentNode.insertBefore(card,el);
+ let asking=null;
+ const unask=()=>{card.hidden=true;asking=null};
+ function ask(k,typed,r,yes,no){
+  const key=k+'|'+typed+'|'+r[0];if(asking===key)return;   // already on screen: the card is not drawn again under a finger about to tap it
+  const p=r[1];put(k,[p.lat,p.lng]);mode(k);map.invalidateSize();map.setView([p.lat,p.lng],17);asking=key;
+  card.innerHTML=`<p class="cm-ask-q"><b class="cm-pin ${k}">${k==='from'?'A':'B'}</b> <span>${t('Ito ba ang','Is this')} “${esc(typed)}”?</span></p><p class="cm-ask-n">${esc(r[0])}</p>`+
+   `<p class="tiny">${t('Tingnan ang pin sa mapa. Kung mali ang puwesto, i-drag ang pin o i-tap ang tamang lugar sa mapa.','Check the pin on the map. If the spot is wrong, drag the pin or tap the right place on the map.')}</p>`+
+   `<div class="cm-ask-b"><button type="button" class="y">${t('Oo, tama','Yes, correct')}</button><button type="button" class="n">${t('Hindi, iba ang hanap ko','No, I meant another place')}</button></div>`;
+  card.querySelector('.y').onclick=()=>{unask();yes()};
+  card.querySelector('.n').onclick=()=>{unask();if(mk[k]){mk[k].remove();delete mk[k]}no()};
+  card.hidden=false;card.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ // a place that needs no asking: its pin goes on the map, which moves to it (to both pins once there are two)
+ function show(k,p){
+  const at=mk[k]&&mk[k].getLatLng();if(at&&Math.abs(at.lat-p.lat)<1e-6&&Math.abs(at.lng-p.lng)<1e-6)return;
+  put(k,[p.lat,p.lng]);if(mk.from&&mk.to)map.fitBounds(L.latLngBounds([mk.from.getLatLng(),mk.to.getLatLng()]).pad(.25),{maxZoom:15});else map.setView([p.lat,p.lng],16);
+ }
  function drop(k,ll){
+  unask();
   if(k==='from')me(null);
   const nm=nearName(ll);
   const label='📍 '+(nm?t('Malapit sa ','Near ')+nm:ll.lat.toFixed(4)+', '+ll.lng.toFixed(4));
@@ -1259,6 +1284,7 @@ const M=(()=>{
  map.on('click',e=>{const k=next;drop(k,e.latlng);mode(k==='from'?'to':'from');if(both())go()});
  return{
   set(k,p){put(k,[p.lat,p.lng])},
+  ask,unask,show,
   pin(k,lat,lng){drop(k,L.latLng(lat,lng))},
   me,
   fit(){const ms=Object.values(mk);if(ms.length)map.fitBounds(L.latLngBounds(ms.map(m=>m.getLatLng())).pad(.25),{maxZoom:15})},
@@ -1340,13 +1366,29 @@ async function useFix(f,say,quiet){
  if($('to').value.trim())go(quiet); // the automatic try isn't kept as a recent trip
 }
 $('loc')&&$('loc').addEventListener('click',()=>locate(false));
+// A place the app had to guess (see unsure) is shown on the map and confirmed before it is used: [what was typed, the place]
+const guess={from:null,to:null};let GEN=0;
+const look=id=>{const v=$(id).value.trim(),r=pick(id);guess[id]=r&&unsure?[v,r]:null;return r};
+function confirmPin(id){
+ const [typed,r]=guess[id],other=id==='from'?'to':'from';
+ M.ask(id,typed,r,()=>{$(id).value=r[0];guess[id]=null;if($(other).value.trim())go();else{$(other).focus();$(other).scrollIntoView({behavior:'smooth',block:'center'})}},
+  ()=>{guess[id]=null;$(id).focus();$(id).select();$(id).scrollIntoView({behavior:'smooth',block:'center'})});
+}
+// leaving a box with a place typed: the pin goes on the map straight away, and a guessed place is asked about
+for(const id of['from','to'])$(id).addEventListener('change',async()=>{
+ const v=$(id).value.trim(),g=GEN;if(!v||v.startsWith('📍')||v.startsWith('@')||!stops.length)return;
+ await Promise.race([XP.load(v),new Promise(r=>setTimeout(r,8000))]);if(g!==GEN||$(id).value.trim()!==v)return;
+ const r=look(id);if(!r)return;
+ if(guess[id])confirmPin(id);else M.show(id,r[1]);
+});
 async function go(auto){
- if(!stops.length)return;
+ if(!stops.length)return;GEN++;M.unask();
  // names not in the main list may be in the extra places files
  const need=['from','to'].map(id=>$(id).value.trim()).filter(v=>v&&!v.startsWith('📍')&&!v.startsWith('@')&&!nick(v)&&!places.some(o=>o[0]===v));
  if(need.length)await Promise.race([Promise.all(need.map(XP.load)),new Promise(r=>setTimeout(r,8000))]);
- const a=pick('from'),b=pick('to');
+ const a=look('from'),b=look('to');
  if(!a||!b||a[0]===b[0]){$('out').innerHTML=`<div class="cm-empty">${!a||!b?t('Pumili ng dalawang lugar mula sa listahan: landmark, istasyon ng tren, o pangalan ng kalye o hintuan.','Pick both places from the list: a landmark, a train station, or a street or stop name.'):t('Iisang lugar ang pinanggalingan at pupuntahan.','Start and destination are the same place.')}</div>`;return}
+ if(auto!==true)for(const id of['from','to'])if(guess[id]){confirmPin(id);return}
  $('from').value=a[0];$('to').value=b[0];A=a[1];B=b[1];M.set('from',A);M.set('to',B);M.fit();
  // commute-saved.js keeps this as a recent trip (not the sample trip filled in on first load)
  document.dispatchEvent(new CustomEvent('commute:trip',{detail:{f:endParam('from'),t:endParam('to'),fn:A.name,tn:B.name,auto:auto===true}}));
@@ -1387,7 +1429,7 @@ document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('chan
 // the × in the From and To fields: empties the field and puts the cursor there, ready to type (CSS hides it while the field is empty)
 document.querySelectorAll('.cm-clr').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.clr,el=$(k);el.value='';pins[k]=null;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus()}));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
+window.CommuteMo={guessed:()=>unsure,plan,refine,ROADS,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};
