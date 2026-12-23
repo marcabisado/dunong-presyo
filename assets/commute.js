@@ -393,13 +393,13 @@ const ranked=(x,lim)=>{
 };
 // a short name, then a full name exactly as listed, then the best match
 // unsure: the last find() had to guess. 1: the words were read as two names, a word was left out, or the words are only scattered
-// over a place's name and city (fit 22 and up). 2: the name fits, but another place more than 1 km away carries the very same name and
+// over a place's name and city (fit 22 and up). 2: the name fits, but another place more than 2 km away (1 km asked about "Pandacan", whose namesakes are stops inside the district) carries the very same name and
 // ranks just as high ("Jollibee", "Mercury Drug"), so which one is meant is a guess. A short name, a full name, or a one-of-a-kind name is not a guess.
 let unsure=0;
 const find=t=>{unsure=0;t=t.trim().toLowerCase();if(!t)return null;
  const o=nick(t)||places.find(o=>o[0].toLowerCase()===t);if(o)return o;const x=XP.by.get([...XP.by.keys()].find(k=>k.toLowerCase()===t));
  if(x)return x;const r=ranked(t,1)[0]||null;if(!r)return r;
- unsure=lastLoose||lastF>=22?1:lastM.some(([sc,o])=>o!==r&&sc<=lastS&&sText(o)[0]===sText(r)[0]&&hav(o[1],r[1])>1)?2:0;return r};
+ unsure=lastLoose||lastF>=22?1:lastM.some(([sc,o])=>o!==r&&sc<=lastS&&sText(o)[0]===sText(r)[0]&&hav(o[1],r[1])>2)?2:0;return r};
 // suggestions: the usual list until two letters are typed, then the best matches from both lists.
 // The browser only shows options that contain what was typed, so a short name is written out ("MOA (SM Mall of Asia)") and
 // a name spelled another way (ñ, SM City) gets a label with what was typed.
