@@ -98,6 +98,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS route_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, msg TEXT NOT NULL, route TEXT, frm TEXT, dest TEXT,
      trip TEXT, link TEXT, contact TEXT, lang TEXT, dev TEXT, ipd TEXT, status TEXT DEFAULT 'new', note TEXT, created INTEGER, updated INTEGER)`,
   `CREATE INDEX IF NOT EXISTS route_reports_status ON route_reports (status, created)`,
+  /* Commute Mo ride counts: how many times each route was ridden, by day. Nothing about who or where: no phone id,
+     no address fingerprint, no start, destination or time of day. */
+  `CREATE TABLE IF NOT EXISTS ride_counts (day TEXT NOT NULL, route TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, route))`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -938,6 +941,41 @@ async function routeReport(req, env) {
     .bind(kind, msg, route || null, frm || null, dest || null, trip || null, link || null, contact || null, lang, w.dev, w.ipd, now, now).first();
   return json(req, { ok: true, id: r.id });
 }
+/* ---------------- Commute Mo: anonymous ride counts ----------------
+   A phone whose owner switched on "Ibahagi ang bilang ng sakay" sends, for each trip started or logged, only the list
+   of rides in it ("bus|48|Pacita Complex–Plaza Lawton"). The Worker adds one to that route's count for the day and keeps
+   nothing else: who() is never called here, so no phone id and no address fingerprint is made or stored, and there is no
+   per-phone limit. To keep junk out without them, a request holds at most RC_MAX_RIDES rides, a route name is short and
+   plain text, and a day takes at most RC_MAX_ROUTES different routes (all our data has about 2,700). '*' counts trips. */
+const RC_MAX_RIDES = 8, RC_MAX_ROUTES = 6000, RC_MODES = ['jeep', 'bus', 'uv', 'p2p', 'prov', 'l1', 'l2', 'm3', 'pnr', 'ferry', 'cr'];
+async function rideCount(req, env) {
+  const b = await readJSON(req);
+  if (!b || !Array.isArray(b.rides)) return fail(req, 'Walang laman.');
+  const o = req.headers.get('Origin');
+  if (o && o !== site(env) && !ORIGINS.includes(o)) return fail(req, 'Hindi puwede mula rito.', 403);
+  const keys = [...new Set(b.rides.slice(0, RC_MAX_RIDES).map(r => {
+    const p = String(r == null ? '' : r).split('|');
+    if (p.length !== 3 || !RC_MODES.includes(p[0])) return '';
+    const ref = p[1].replace(/[^\p{L}\p{N} .\-]/gu, '').trim().slice(0, 12), name = p[2].replace(/[^\p{L}\p{N} .,:'()&/–\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 70);
+    return name ? p[0] + '|' + ref + '|' + name : '';
+  }).filter(Boolean))];
+  if (!keys.length) return json(req, { ok: true, n: 0 });
+  await ensureSchema(env.DB);
+  const day = today(), db = env.DB;
+  const have = await db.prepare('SELECT COUNT(*) AS n FROM ride_counts WHERE day = ?').bind(day).first();
+  const full = (have && have.n) >= RC_MAX_ROUTES;
+  const q = full ? 'UPDATE ride_counts SET n = n + 1 WHERE day = ? AND route = ?' : 'INSERT INTO ride_counts (day, route, n) VALUES (?, ?, 1) ON CONFLICT (day, route) DO UPDATE SET n = n + 1';
+  await db.batch(['*', ...keys].map(k => db.prepare(q).bind(day, k)));
+  return json(req, { ok: true, n: keys.length });
+}
+async function modRideCounts(req, env, url) {
+  await ensureSchema(env.DB);
+  const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
+  const from = new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
+  const rows = (await env.DB.prepare('SELECT route, SUM(n) AS n FROM ride_counts WHERE day >= ? GROUP BY route ORDER BY n DESC LIMIT 400').bind(from).all()).results;
+  const byDay = (await env.DB.prepare("SELECT day, n FROM ride_counts WHERE route = '*' AND day >= ? ORDER BY day DESC").bind(from).all()).results;
+  return json(req, { days, from, trips: (rows.find(r => r.route === '*') || { n: 0 }).n, routes: rows.filter(r => r.route !== '*'), byDay });
+}
 async function modRouteReports(req, env, url) {
   const all = url.searchParams.get('all') === '1';
   const rows = (await env.DB.prepare(`SELECT * FROM route_reports WHERE ${all ? "status != 'deleted'" : "status = 'new'"} ORDER BY created DESC LIMIT 300`).all()).results;
@@ -1290,6 +1328,7 @@ export default {
       if ((r = /^\/api\/traffic\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})$/.exec(p)) && m === 'GET') return trafficTile(req, env, ctx, Number(r[1]), Number(r[2]), Number(r[3]));
       if (p === '/api/trip' && m === 'POST') return tripMake(req, env, url);
       if (p === '/api/route-report' && m === 'POST') return routeReport(req, env);
+      if (p === '/api/ride-count' && m === 'POST') return rideCount(req, env);
       if (p.startsWith('/api/auth/') || p.startsWith('/api/me/')) return syncRoute(req, env, p, m);
       if ((r = /^\/t\/([a-f0-9]{10})(\.png)?$/.exec(p)) && m === 'GET') {
         if (r[2]) return tripImage(req, env, ctx, r[1]);
@@ -1308,6 +1347,7 @@ export default {
         if ((r = /^\/api\/mod\/codes\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'POST') return modCode(req, env, r[1]);
         if (p === '/api/mod/promos' && m === 'GET') return modPromos(req, env);
         if (p === '/api/mod/route-reports' && m === 'GET') return modRouteReports(req, env, url);
+        if (p === '/api/mod/ride-counts' && m === 'GET') return modRideCounts(req, env, url);
         if ((r = /^\/api\/mod\/route-report\/(\d+)$/.exec(p)) && m === 'POST') return modRouteReport(req, env, Number(r[1]));
         if (p === '/api/mod/promos' && m === 'POST') return modPromoSave(req, env);
         if (p === '/api/mod/promos/import' && m === 'POST') return modPromoImport(req, env);

@@ -75,6 +75,8 @@ function makeTrip(i) {
     const step = { mode: l.mode, sm: l.sm, km: l.km, min: l.min, fare: l.fare, pts, cum: cumOf(pts), w,
       on: both(() => name(l.from)), off: both(() => name(l.to)), names, rail: !!(Rt && Rt.line) };
     if (xp) step.xp = xp;
+    /* which route this ride is, for the opt-in ride count (assets/commute-log.js): kind, number and name only */
+    if (Rt) step.rk = Rt.mode + '|' + (Rt.ref || '') + '|' + Rt.name;
     step.at = l.mode === 'walk' ? null : alertAt(step);
     return step;
   });
@@ -165,7 +167,8 @@ function traceTrip(trip) {
 function tell(kind, trip) {
   try {
     document.dispatchEvent(new CustomEvent('commute:tripmode', { detail: { kind, id: trip.made, a: trip.a, b: trip.b, min: trip.min, fare: trip.fare, link: trip.link,
-      rides: trip.steps.filter((s) => s.mode !== 'walk').map((s) => ({ tl: s.w.tl.mode, en: s.w.en.mode })) } }));
+      rides: trip.steps.filter((s) => s.mode !== 'walk').map((s) => ({ tl: s.w.tl.mode, en: s.w.en.mode })),
+      keys: trip.steps.map((s) => s.rk).filter(Boolean) } }));
   } catch (e) {}
 }
 function start(trip) {

@@ -1,5 +1,7 @@
 # Krudo report API (Dunong Presyo): Cloudflare Worker + D1 + R2
 
+The same Worker also serves Commute Mo: short trip links, route reports, saved-place sync and, since Dec 23, 2026, the opt-in ride counts (`POST /api/ride-count`, table `ride_counts`, read at `/api/mod/ride-counts`). The table is made on the first request; no setup is needed beyond deploying `worker.js`.
+
 Krudo is the gas price app of Dunong Presyo, at presyo.dunong.org/krudo/. Its driver price reports, confirmations, "Mali ang presyo" flags, station suggestions and the moderator tools live in one small Worker with a D1 database and two R2 buckets. The DOE price ranges do not need the Worker: a GitHub Action saves them into `data/doe/` every week and the page reads them directly.
 
 ## Easiest: let GitHub set it up

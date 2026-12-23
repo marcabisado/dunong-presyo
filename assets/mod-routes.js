@@ -7,7 +7,21 @@
   function api(path, body) { return P.call('/api/mod' + path, { key: key(), body: body }); }
   function when(ms) { return new Date(ms).toLocaleString('fil-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function safeLink(u) { return /^https:\/\/presyo\.dunong\.org\/|^http:\/\/(127\.0\.0\.1|localhost):8788\//.test(u || '') ? u : ''; }
+  /* ride counts: the routes people rode most, from phones that chose to share (worker: /api/mod/ride-counts) */
+  var MODES = { jeep: 'Jeep', bus: 'Bus', uv: 'UV Express', p2p: 'P2P', prov: 'Provincial bus', l1: 'LRT-1', l2: 'LRT-2', m3: 'MRT-3', pnr: 'PNR', ferry: 'Ferry', cr: 'EDSA Carousel' };
+  function counts() {
+    if (!$('rc-mod')) return;
+    api('/ride-counts?days=' + ($('rc-year').checked ? 365 : 30)).then(function (d) {
+      $('rc-sum').textContent = d.trips + ' biyahe mula ' + d.from + '.';
+      $('rc-list').innerHTML = d.routes.length ? '<table style="width:100%;border-collapse:collapse"><tbody>' + d.routes.map(function (r) {
+        var p = String(r.route).split('|');
+        return '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px 6px 0">' + P.esc(MODES[p[0]] || p[0]) + (p[1] ? ' <b>' + P.esc(p[1]) + '</b>' : '') + ' ' + P.esc(p[2] || '') + '</td><td style="text-align:right;font-weight:700">' + Number(r.n) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="muted">Wala pang bilang.</p>';
+    }).catch(function (e) { $('rc-list').textContent = e.message; });
+  }
+  if ($('rc-year')) $('rc-year').addEventListener('change', counts);
   function load() {
+    counts();
     api('/route-reports' + ($('rr-all').checked ? '?all=1' : '')).then(function (d) {
       var c = {}; (d.counts || []).forEach(function (x) { c[x.status] = x.n; });
       $('rr-sum').textContent = (c['new'] || 0) + ' bago · ' + (c.done || 0) + ' tapos na';

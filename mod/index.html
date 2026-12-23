@@ -50,6 +50,9 @@
   <h2 class="sh" id="rr-h">Commute Mo: mga report sa ruta</h2>
   <div class="card" id="rr-mod"><p class="kv">Mga ulat ng sumasakay: maling o kulang na ruta, pamasahe, sakayan o tagal. Hindi ito nakikita ng iba. Pindutin ang "Tapos na" kapag naayos na ang ruta o hindi na kailangan. <span id="rr-sum"></span></p>
    <label class="switch"><input type="checkbox" id="rr-all"><span>Ipakita pati ang tapos na</span></label><div id="rr-list"></div></div>
+  <h2 class="sh" id="rc-h">Commute Mo: bilang ng sakay</h2>
+  <div class="card" id="rc-mod"><p class="kv">Ilang beses sinakyan ang bawat ruta, mula sa mga pumayag na magbahagi ("Ibahagi ang bilang ng sakay" sa Mga biyahe ko). Walang pangalan, phone, lugar o oras dito; bilang lang bawat ruta kada araw. <span id="rc-sum"></span></p>
+   <label class="switch"><input type="checkbox" id="rc-year"><span>Buong taon (30 araw kung hindi)</span></label><div id="rc-list"></div></div>
   <h2 class="sh">Listahan ng stations</h2><div class="card"><p>I-load ang listahan mula sa OpenStreetMap file ng site (data/stations/&lt;city&gt;.json). Ligtas ulitin: hindi nadodoble ang nasa listahan na.</p><div class="row"><select class="in" id="impcity"><option value="paranaque">Parañaque</option></select><button class="btn" id="imp" type="button">I-load ang stations</button></div><p class="ok" id="impres"></p></div>
  </div>
 </main>
@@ -131,6 +134,6 @@
 })();
 </script>
 <script src="/assets/mod-promos.js?v=247e894464"></script>
-<script src="/assets/mod-routes.js?v=175a7a660b"></script>
+<script src="/assets/mod-routes.js?v=a3551a5cdf"></script>
 </body>
 </html>

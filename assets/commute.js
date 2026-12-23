@@ -562,7 +562,8 @@ function plan(A,B,o){
  if(cheap.sig!==fast.sig&&!alts.includes(cheap))alts.push(cheap);
  if(few&&few.sig!==fast.sig&&!alts.includes(few))alts.push(few);
  const lwF=pref==='fast'?lessWalk(list,fast):null;if(lwF&&!alts.includes(lwF))alts.push(lwF);
- if(pref==='fast')return [fast,...alts].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lwF?'walk':null].filter(Boolean)}));
+ // the trip that walks least goes first, ahead of the fastest: a long walk is hot by day and risky at night in Metro Manila
+ if(pref==='fast')return [...(lwF?[lwF]:[]),fast,...alts.filter(j=>j!==lwF)].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lwF?'walk':null].filter(Boolean)}));
  // The person chose to put another kind of trip first: that trip opens first and the others follow in the same order
  const fewest=list.slice().sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
  const lw=list.filter(u=>u.min<=fast.min*1.5+15).sort((a,b)=>walkKm(a)-walkKm(b)||a.min-b.min)[0]||fast;
@@ -792,14 +793,14 @@ async function streets(res,o,A0,B0){
   }
  }));
 }
-// the same tags as plan(), worked out again after the times change; the fastest goes first
+// the same tags as plan(), worked out again after the times change; the fastest goes first, after the least-walking trip when there is one
 function retag(L){
  if(!L.length)return[];
  const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j)+walkP(j);
  const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
  const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0],lw=lessWalk(L,fast);
- return [fast,...L.filter(j=>j!==fast).sort((a,b)=>eff(a)-eff(b))].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lw?'walk':null].filter(Boolean)}));
+ return [...(lw?[lw]:[]),fast,...L.filter(j=>j!==fast&&j!==lw).sort((a,b)=>eff(a)-eff(b))].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lw?'walk':null].filter(Boolean)}));
 }
 
 // ---------- Render ----------

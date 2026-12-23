@@ -413,7 +413,7 @@ def write(path, text):
 
 def main():
     today = datetime.date.today().isoformat()
-    urls = [('/', today), ('/krudo/', today), ('/guides/', today), ('/pangako/', '2026-12-17')]
+    urls = [('/', today), ('/krudo/', today), ('/guides/', today), ('/pangako/', '2026-12-23')]
     keep = {g['slug'] for g in GUIDES}
     gdir = os.path.join(ROOT, 'guides')
     for g in GUIDES:

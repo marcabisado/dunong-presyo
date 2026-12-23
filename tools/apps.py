@@ -284,6 +284,8 @@ ol.cm-legs{list-style:none;margin:0;padding:0}
 .cm-log-list li{display:flex;align-items:center;gap:4px;margin:6px 0}
 .cm-log-e{flex:1;min-width:0;display:grid;gap:1px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
 .cm-log-w{font-size:13px;color:var(--soft)}.cm-log-ab{font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.cm-log-r{font-size:14px}
+.cm-log-ask{margin:8px 0 10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--acd);background:var(--band)}.cm-log-ask p{margin:4px 0 0;font-size:14px}
+.cm-log-sw{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;font-size:14px}.cm-log-sw input{width:22px;height:22px;margin-top:2px;flex:none}
 .cm-log-act{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.cm-log-note{margin:10px 0 0;font-size:13.5px;color:var(--soft)}
 .cm-chk{margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1.5px dashed var(--line);font-size:14px;font-weight:700}
 .cm-checking [data-ct-start],.cm-checking [data-ct-log],.cm-checking [data-share]{opacity:.45;cursor:progress}
