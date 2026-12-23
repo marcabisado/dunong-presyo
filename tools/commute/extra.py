@@ -43,9 +43,9 @@ MANUAL=[
  ('Alabang Town Center–Market Market P2P','HM Transport','p2p',1.25,120,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Market Market Transport Hub',14.54807,121.05587)]),
  # Sakay.ph route explorer and Google Maps (Dec 23, 2026): on weekdays the Vista Mall Taguig P2P (Genesis) runs to One Ayala, not
  # to Trasierra as the OpenStreetMap route has it; Sakay lists the Trasierra run for Saturdays only. The OSM pair is in DROP.
- # Fares are left to the estimate: Sakay's P55 could not be checked against the operator.
- ('Vista Mall Taguig–One Ayala P2P','Genesis','p2p', 1.3, None, [('Vista Mall Taguig', 14.5318, 121.07219), ('One Ayala', 14.55029, 121.02816)]),
- ('Vista Mall Taguig–Trasierra Makati P2P (Saturdays)','Genesis','p2p', 1.3, None, [('Vista Mall Taguig', 14.5318, 121.07219), ('Trasierra', 14.55205, 121.0183)]),
+ # Fares: Sakay's P55, which could not be checked against the operator, so it shows as an estimate (FARE_EST).
+ ('Vista Mall Taguig–One Ayala P2P','Genesis','p2p', 1.3, 55, [('Vista Mall Taguig', 14.5318, 121.07219), ('One Ayala', 14.55029, 121.02816)]),
+ ('Vista Mall Taguig–Trasierra Makati P2P (Saturdays)','Genesis','p2p', 1.3, 55, [('Vista Mall Taguig', 14.5318, 121.07219), ('Trasierra', 14.55205, 121.0183)]),
  # UBE Express's own booking site (ubeexpresstickets.com, timetable checked Dec 10, 2026): NAIA–PITX P172, NAIA–Nuvali P345.
  ('NAIA Terminal 3–PITX (UBE Express)', 'UBE Express', 'p2p', 1.3, 172, [('NAIA Terminal 3', 14.51997, 121.01483), ('PITX', 14.51081, 120.99166)]),
  ('NAIA Terminal 3–Nuvali (UBE Express)', 'UBE Express', 'p2p', 1.25, 345, [('NAIA Terminal 3', 14.51997, 121.01483), ('Nuvali Transport Terminal', 14.23647, 121.0555)]),
@@ -123,7 +123,11 @@ DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighw
  # replaced by the hand-entered Vista Mall Taguig routes above
  'Taguig City–Makati CBD P2P (inbound)','Taguig City–Makati CBD P2P (outbound)']
 # --- Fixed fares for OpenStreetMap routes that carry none. UBE Santa Rosa: P345 on UBE Express's booking site (Dec 2026).
-FARE_OSM={'UBE Express Laguna Route (outbound)': 345, 'UBE Express Laguna Route (inbound)': 345}
+FARE_OSM={'UBE Express Laguna Route (outbound)': 345, 'UBE Express Laguna Route (inbound)': 345, 'Taguig City–Ortigas Center P2P (inbound)': 70, 'Taguig City–Ortigas Center P2P (outbound)': 70, 'Bacoor (SoMo)–Makati CBD P2P (inbound)': 110, 'Bacoor (SoMo)–Makati CBD P2P (outbound)': 110, 'Calamba City–BGC P2P (inbound)': 180, 'Calamba City–BGC P2P (outbound)': 180}
+# --- Fares shown as estimates: read from Sakay.ph's route explorer on Dec 23, 2026, which gives no date and was behind the
+# operator on the two fares we could compare (RRCG P110 against P127, UBE P300 against P345). Still far closer than the
+# planner's distance-based guess (P19 for Vista Mall Taguig to One Ayala). P55 for the Saturday Trasierra run is from phbus.com.
+FARE_EST=['Vista Mall Taguig–One Ayala P2P', 'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)', 'Taguig City–Ortigas Center P2P (inbound)', 'Taguig City–Ortigas Center P2P (outbound)', 'Bacoor (SoMo)–Makati CBD P2P (inbound)', 'Bacoor (SoMo)–Makati CBD P2P (outbound)', 'Calamba City–BGC P2P (inbound)', 'Calamba City–BGC P2P (outbound)']
 
 # --- OSM routes mapped in one direction only, whose buses plainly run both ways (the planner also rides these in reverse).
 # PITX–Olongapo City is mapped only toward PITX, so nobody could ride it from Manila to Guagua and Lubao.
@@ -164,5 +168,5 @@ for i,st in enumerate(OS):
     if any(min(t[0][0],t[-1][0])-0.01<=p[0]<=max(t[0][0],t[-1][0])+0.01 and any(segd(p,a,b)<0.3 for a,b in zip(t,t[1:])) for t in traces if len(t)>1): xw.append(i)
 print(len(xw),'expressway stops')
 # the expressway hops (xseg, xseg_osm) come from tools/commute/xseg.py: run it again after this script
-json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'fast':FAST,'sched':SCHED,'fare_osm':FARE_OSM},open(out,'w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'fast':FAST,'sched':SCHED,'fare_osm':FARE_OSM,'fare_est':FARE_EST},open(out,'w'),ensure_ascii=False,separators=(',',':'))
 print(len(S),'stops',len(R),'routes',[r[0] for r in R])
