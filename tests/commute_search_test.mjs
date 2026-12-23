@@ -43,7 +43,7 @@ const HAS = { 'Ministop Aurora': /ministop.*aurora/i, 'Jollibee Cubao': /jollibe
 // two names typed together: the place that fits one name and is closest to a place that fits the other
 const NEAR = { 'FEU Morayta': /^Far Eastern University, Manila$/, 'East Avenue PSA': /^PSA (Headquarters|CRS Building), Quezon City$/, 'PSA East Ave': /^PSA (Headquarters|CRS Building), Quezon City$/,
   'PSA sa East Avenue': /^PSA (Headquarters|CRS Building), Quezon City$/, 'PSA': /^PSA (Headquarters|CRS Building), Quezon City$/, 'Cubao Jollibee': /^Jollibee.*, Quezon City$/,
-  'Jollibee malapit sa PGH': /^Jollibee, .*, Manila$/, 'FEU Morayta campus': /^Far Eastern University, Manila$/, 'NBI UN Avenue': /^nbi.*un ave/i, 'St': /^St\. /, 'asdfgh qwerty': null };
+  'Jollibee malapit sa PGH': /^Jollibee, .*, Manila$/, 'FEU Morayta campus': /^Far Eastern University, Manila$/, 'NBI UN Avenue': /^nbi.*un ave/i, 'St': /^St\. /, 'Salinas 2, Bacoor': /^Salinas II, Bacoor City$/, 'asdfgh qwerty': null };
 // ---------- a stand-in page ----------
 const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : any(), set: () => true, apply: () => any(), construct: () => any() });
 const els = {};

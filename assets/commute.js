@@ -322,7 +322,8 @@ function kindTier(n){
 const MNL={lat:14.6,lng:121.0};
 function sInfo(o,name,tier){o.s=null;o.n=name;o.k=tier;o.w=tier+(inMM(o[1])?0:hav(o[1],MNL)<130?6:12);return o}
 // "East Ave" is "East Avenue": where the words typed are looked for anywhere in a place's name and city, the long spellings of road words are read as the short ones
-const ROADW={avenue:'ave',street:'st',boulevard:'blvd',road:'rd',extension:'ext',highway:'hway',hiway:'hway',hwy:'hway'},roadw=x=>x.replace(/\b(avenue|street|boulevard|road|extension|highway|hiway|hwy)\b/g,m=>ROADW[m]);
+const ROADW={avenue:'ave',street:'st',boulevard:'blvd',road:'rd',extension:'ext',highway:'hway',hiway:'hway',hwy:'hway'},ROMAN={i:'1',ii:'2',iii:'3',iv:'4',v:'5',vi:'6',vii:'7',viii:'8',ix:'9',x:'10'},
+ roadw=x=>x.replace(/\b(avenue|street|boulevard|road|extension|highway|hiway|hwy)\b/g,m=>ROADW[m]).replace(/\b(i{1,3}|iv|vi{0,3}|ix|x)\b/g,m=>ROMAN[m]);   // "Salinas 2" is barangay "Salinas II"
 const sText=o=>o.s||(o.s=[fold(o.n.replace(/\s*\(.*$/,''))||fold(o.n),fold(o.n),roadw(fold(o[0]))]);
 // how closely a place's name fits what was typed (lower is closer), or -1
 function fit(o,q,qs,ws){

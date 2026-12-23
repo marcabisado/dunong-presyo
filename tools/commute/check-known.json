@@ -152,5 +152,19 @@
   "rule": "detour",
   "why": "No Porac–Angeles, Floridablanca–Angeles or Magalang–Mabalacat jeep in our data (not in OpenStreetMap or any published route list we could find), so every trip found goes around through San Fernando. Showed up once provincial jeeps got faster (Dec 2026); before, the trip went around too.",
   "example": "goes 15.3 km out of the way for a 23.7 km trip"
+ },
+ {
+  "from": "Baliwag City, Bulacan",
+  "to": "Santa Maria, Bulacan",
+  "rule": "detour",
+  "why": "No direct Baliwag–Santa Maria ride in our data, and none on Google Maps either: on Dec 23, 2026 Google went through Caloocan (Victory Liner to Caloocan, then bus 22 Monumento–Angat back up, 2 h 24 min at best). Ours goes by jeep through Angat, or by bus to Meycauayan and bus 22 up NLEX, in about 2 h.",
+  "example": "goes 12.0 km out of the way for a 16.4 km trip"
+ },
+ {
+  "from": "UST (España)",
+  "to": "Taguig City Hall",
+  "rule": "direction",
+  "why": "The BGC Bus AX (Ayala Avenue Express) is labelled as heading to Makati on a stretch that is already in Makati. A label problem on that route, seen on a third option that the expressway speeds (Dec 23, 2026) brought into the list.",
+  "example": "leg 4 (AX BGC Bus AX: Ayala Avenue Express) says heading to Makati"
  }
 ]
