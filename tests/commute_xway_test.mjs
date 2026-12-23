@@ -1,4 +1,5 @@
-/* Commute Mo expressway shapes: a bus on SLEX or NLEX is drawn along the expressway, and a ride on the service road beside it is not.
+/* Commute Mo ride shapes: a bus on SLEX or NLEX is drawn along the expressway (not the service road beside it), a provincial bus
+   along the national highway, and a jeep in a city outside the street map along its streets.
    Runs assets/commute.js in Node with the real data (no browser, no packages).
 
      node tests/commute_xway_test.mjs
@@ -13,11 +14,11 @@ const file = p => path.join(ROOT, p);
 const any = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : any(), apply: () => any(), construct: () => any() });
 const document = { getElementById: () => any(), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, dispatchEvent() {}, createElement: () => any(), documentElement: { lang: 'tl', dataset: {} }, body: any() };
 const store = { getItem: () => null, setItem() {}, removeItem() {} };
-let fetched = 0;
+let fetched = 0, rides = 0, streets = 0;
 const ctx = { document, console, URL, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, AbortController, TextDecoder, Blob, performance, localStorage: store, sessionStorage: store,
   navigator: { userAgent: 'node', onLine: true }, location: { search: '', pathname: '/commute/', origin: 'http://test', href: 'http://test/commute/' }, history: any(), CustomEvent: class {}, Event: class {},
   matchMedia: () => ({ matches: false, addEventListener() {} }), requestAnimationFrame: f => setTimeout(f, 0), COMMUTE_NOLOAD: true,
-  fetch: async u => { const f = file(String(u).split('?')[0]); if (String(u).includes('expressways')) fetched++; if (!fs.existsSync(f)) return { ok: false }; return { ok: true, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) }; } };
+  fetch: async u => { const f = file(String(u).split('?')[0]); if (String(u).includes('expressways')) fetched++; if (String(u).includes('/rides/')) rides++; if (String(u).includes('/roads/')) streets++; if (!fs.existsSync(f)) return { ok: false }; return { ok: true, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) }; } };
 ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(file('assets/commute.js'), 'utf8'), ctx, { filename: 'commute.js' });
@@ -43,8 +44,22 @@ for (const [name, pts] of [['SLEX', SLEX], ['NLEX', NLEX]]) {
 // outside Luzon nothing is fetched or traced on an expressway
 { const n = fetched, t = await R.trace([[10.30, 123.89], [10.33, 123.91]], [1, 1]); if (t.n || fetched !== n) bad.push('a ride in Cebu tried the Luzon expressway map'); }
 if (fetched !== 1) bad.push(`the expressway map was fetched ${fetched} times, not once`);
+// The ride map (data/commute/rides/): a provincial bus up the mountain road to Baguio, a bus in Samar, a jeep in Cebu City.
+// The road is longer than the straight lines (it winds), every gap is drawn, and the street map is not touched.
+{ const before = streets;
+  for (const [name, pts, least] of [['Baguio', [[16.26434, 120.49324], [16.2795, 120.48909], [16.29233, 120.47935], [16.30814, 120.47141]], 1.02],
+      ['Samar', [[11.52221, 125.02716], [11.53661, 125.02055], [11.55085, 125.01717]], 1],
+      ['Cebu City', [[10.29821, 123.88778], [10.2962, 123.89069], [10.29432, 123.89314], [10.29557, 123.89691]], 1]]) {
+    const t = await R.trace(pts, null), straight = len(pts), got = len(t.pts);
+    if (t.n !== pts.length - 1) bad.push(`${name}: ${t.n} of ${pts.length - 1} gaps were drawn on the ride map`);
+    if (got < straight * least || got > straight * 2) bad.push(`${name}: the traced line is ${got.toFixed(2)} km for ${straight.toFixed(2)} km of straight lines`);
+  }
+  if (!rides) bad.push('the ride map was never fetched');
+  if (streets !== before + 1 && streets !== before) bad.push(`rides outside the street map fetched ${streets - before} street files`); }
+// walking never uses the ride map (it has no footpaths): a walk in Cebu City finds no street map and gets no path
+{ const n = rides, r = await R.route({ lat: 10.29821, lng: 123.88778 }, { lat: 10.2962, lng: 123.89069 }, 'walk'); if (r || rides !== n) bad.push('a walk was routed on the ride map'); }
 const size = fs.statSync(file('data/commute/expressways.json')).size;
 if (size > 120000) bad.push(`data/commute/expressways.json is ${size} bytes (keep it under 120 KB)`);
 
-console.log(bad.length ? bad.join('\n') : `OK: SLEX and NLEX rides follow the expressway, the service road and the wrong direction do not (${Math.round(size / 1000)} KB map, fetched once)`);
+console.log(bad.length ? bad.join('\n') : `OK: SLEX and NLEX rides follow the expressway, the service road and the wrong direction do not (${Math.round(size / 1000)} KB map, fetched once); Baguio, Samar and Cebu City rides follow the ride map (${rides} files)`);
 process.exit(bad.length ? 1 : 0);

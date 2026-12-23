@@ -71,7 +71,7 @@ function makeTrip(i) {
     const w = both(() => words(l));
     const names = ride ? ids.map((s) => stops[s].name || '') : null;
     /* points on an expressway: their gaps are traced on the expressway map, not on the streets beside it (see traceTrip) */
-    const xq = (s) => stops[s].xn || stops[s].xw || stops[s].xs ? 1 : 0, xp = ride && ids.some(xq) ? ids.map(xq) : null;
+    const xp = ride ? C.rideX(Rt, ids) : null;
     const step = { mode: l.mode, sm: l.sm, km: l.km, min: l.min, fare: l.fare, pts, cum: cumOf(pts), w,
       on: both(() => name(l.from)), off: both(() => name(l.to)), names, rail: !!(Rt && Rt.line) };
     if (xp) step.xp = xp;
