@@ -36,10 +36,19 @@ for r in E:
 # (name, operator ref, mode, f, fixed fare or None, [(stop name, lat, lng), ...])
 MANUAL=[
  # Google Maps: "Alabang Town Center - Greenbelt 5", RRCG P2P, ₱110, non-stop
- ('Alabang Town Center–Greenbelt 5 P2P','RRCG','p2p',1.25,110,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Greenbelt 5',14.55317,121.0216)]),
+ # Fare: RRCG's own notice of Dec 17, 2026 (via pamasahe.com, which links RRCG's Facebook post): P127 regular, P102 discounted.
+ ('Alabang Town Center–Greenbelt 5 P2P','RRCG','p2p',1.25,127,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Greenbelt 5',14.55317,121.0216)]),
  # Google Maps (Dec 23, 2026): "Alabang Town Center - Market Market Mall", non-stop, 30 min. HM Transport; ₱120 (Sakay.ph route
  # explorer). Six trips a day each way: see SCHED below.
  ('Alabang Town Center–Market Market P2P','HM Transport','p2p',1.25,120,[('Alabang Town Center P2P Bus Station',14.42413,121.03179),('Market Market Transport Hub',14.54807,121.05587)]),
+ # Sakay.ph route explorer and Google Maps (Dec 23, 2026): on weekdays the Vista Mall Taguig P2P (Genesis) runs to One Ayala, not
+ # to Trasierra as the OpenStreetMap route has it; Sakay lists the Trasierra run for Saturdays only. The OSM pair is in DROP.
+ # Fares are left to the estimate: Sakay's P55 could not be checked against the operator.
+ ('Vista Mall Taguig–One Ayala P2P','Genesis','p2p', 1.3, None, [('Vista Mall Taguig', 14.5318, 121.07219), ('One Ayala', 14.55029, 121.02816)]),
+ ('Vista Mall Taguig–Trasierra Makati P2P (Saturdays)','Genesis','p2p', 1.3, None, [('Vista Mall Taguig', 14.5318, 121.07219), ('Trasierra', 14.55205, 121.0183)]),
+ # UBE Express's own booking site (ubeexpresstickets.com, timetable checked Dec 10, 2026): NAIA–PITX P172, NAIA–Nuvali P345.
+ ('NAIA Terminal 3–PITX (UBE Express)', 'UBE Express', 'p2p', 1.3, 172, [('NAIA Terminal 3', 14.51997, 121.01483), ('PITX', 14.51081, 120.99166)]),
+ ('NAIA Terminal 3–Nuvali (UBE Express)', 'UBE Express', 'p2p', 1.25, 345, [('NAIA Terminal 3', 14.51997, 121.01483), ('Nuvali Transport Terminal', 14.23647, 121.0555)]),
  # Google Maps: "Calamba - One Ayala", Saint Rose Transit, non-stop from One Ayala
  ('Calamba–One Ayala','Saint Rose','prov',1.25,None,[('One Ayala',14.55029,121.02816),('SM City Calamba',14.20311,121.15782)]),
  # Google Maps: "Cubao - Hagonoy", First North Luzon Transit, Cubao to Malolos non-stop. Its Cubao stop is the Five Star terminal on EDSA.
@@ -76,7 +85,7 @@ for name,ref,mode,f,fare,st in MANUAL:
     R.append([name,ref,mode,None,0,f,ids[::-1],fare,'manual'])
 # --- P2P buses that run on the Skyway or SLEX for most of the way. The planner times them at expressway speeds (p2pX in
 # assets/commute.js) instead of city P2P speeds. Google Maps: ATC to Market Market 30 min at 7:30 PM, ATC to Greenhills 37 min.
-FAST=['Alabang Town Center–Greenbelt 5 P2P','Alabang Town Center–Greenhills P2P','Alabang Town Center–Market Market P2P']
+FAST=['Alabang Town Center–Greenbelt 5 P2P','Alabang Town Center–Greenhills P2P','Alabang Town Center–Market Market P2P','NAIA Terminal 3–Nuvali (UBE Express)']
 # --- Timetables: route -> boarding stop -> days of the week it runs (0 = Sunday) and departures as minutes after midnight.
 # Alabang Town Center–Market Market: Sakay.ph route explorer (explore.sakay.ph/routes/P2P:R_5LV6571 and P2P:R_KI4PV27, read
 # Dec 23, 2026), which lists the same times for Monday to Friday and for Saturday and nothing for Sunday, so we show no Sunday
@@ -85,11 +94,36 @@ FAST=['Alabang Town Center–Greenbelt 5 P2P','Alabang Town Center–Greenhills 
 def hm(*ts): return [int(t.split(':')[0])*60+int(t.split(':')[1]) for t in ts]
 SCHED={'Alabang Town Center–Market Market P2P':{
  'Alabang Town Center P2P Bus Station':{'d':[1,2,3,4,5,6],'t':hm('6:00','8:30','11:00','13:30','16:00','18:30')},
- 'Market Market Transport Hub':{'d':[1,2,3,4,5,6],'t':hm('7:15','9:45','12:15','14:45','17:15','19:45')}}}
+ 'Market Market Transport Hub':{'d':[1,2,3,4,5,6],'t':hm('7:15','9:45','12:15','14:45','17:15','19:45')}},
+ # The rest, read Dec 23, 2026. An OpenStreetMap route is listed under its own name and first stop.
+ # Genesis (Sakay.ph route explorer; not checked against the operator, whose posts are on Facebook): Vista Mall Taguig–One Ayala
+ # and SoMo–One Ayala on weekdays, Vista Mall Taguig–Trasierra on Saturdays, Vista Mall Taguig–Starmall Shaw one trip each way.
+ # Sakay gives the SoMo bus as running to One Ayala; the OSM route ends at Trasierra, about 1 km away, and is kept as mapped.
+ # HM Transport (Sakay.ph): Calamba–Market Market, daily.
+ # UBE Express (its own booking site, timetable checked Dec 10, 2026): NAIA–Robinsons Santa Rosa, NAIA–PITX, NAIA–Nuvali, daily.
+ 'Vista Mall Taguig–One Ayala P2P':{'Vista Mall Taguig':{'d':[1,2,3,4,5],'t':[330,360,390,480,540,1065,1125]},'One Ayala':{'d':[1,2,3,4,5],'t':[990,1050,1140,1200]}},
+ 'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)':{'Vista Mall Taguig':{'d':[6],'t':[390,450,570,660,780,870]},'Trasierra':{'d':[6],'t':[480,540,660,750,900,960]}},
+ 'Taguig City–Ortigas Center P2P (inbound)':{'Vista Mall Taguig':{'d':[1,2,3,4,5],'t':[390]}},
+ 'Taguig City–Ortigas Center P2P (outbound)':{'Starmall Shaw':{'d':[1,2,3,4,5],'t':[1080]}},
+ 'Bacoor (SoMo)–Makati CBD P2P (inbound)':{'SoMo':{'d':[1,2,3,4,5],'t':[330,360,420,480,1065,1125]}},
+ 'Bacoor (SoMo)–Makati CBD P2P (outbound)':{'Trasierra':{'d':[1,2,3,4,5],'t':[990,1050,1080,1140,1200]}},
+ 'Calamba City–BGC P2P (inbound)':{'SM City Calamba':{'d':[0,1,2,3,4,5,6],'t':[240,300,360,390,450,540,600,660,720,780,840,900,960,1020,1080,1140,1200]}},
+ 'Calamba City–BGC P2P (outbound)':{'BGC':{'d':[0,1,2,3,4,5,6],'t':[360,420,480,540,600,660,720,780,840,900,960,1020,1050,1080,1110,1140,1200,1260]}},
+ 'UBE Express Laguna Route (outbound)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[210,270,330,405,450,510,570,630,720,810,870,930,990,1050,1140,1230]}},
+ 'UBE Express Laguna Route (inbound)':{'Robinsons Santa Rosa Market':{'d':[0,1,2,3,4,5,6],'t':[300,360,420,525,570,660,720,780,840,930,990,1050,1110,1170,1260,1320]}},
+ 'NAIA Terminal 3–PITX (UBE Express)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[285,405,555,690,780,915,1065,1185]},'PITX':{'d':[0,1,2,3,4,5,6],'t':[345,480,645,840,990,1110]}},
+ 'NAIA Terminal 3–Nuvali (UBE Express)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[240,480,840]},'Nuvali Transport Terminal':{'d':[0,1,2,3,4,5,6],'t':[360,600,960]}}}
 # --- OSM routes to leave out. These two Genesis/Bataan Transit buses (ref 818) come out of osm.py as jeeps, and their stops
 # run back and forth, so the planner rode them from Pasay toward Mariveles.
 DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighway, Roxas Boulevard, and EDSA',
- 'Genesis and Bataan Transit: Mariveles → PITX']
+ 'Genesis and Bataan Transit: Mariveles → PITX',
+ # UBE Express no longer runs these (its booking site, Dec 2026: Cubao, Robinsons Manila, Pasay, Imus and Alabang "not at the
+ # moment"; thepoortraveler.net gives the dates: Alabang from Feb 1, Robinsons Manila from Mar 1, Imus from Mar 23, 2026)
+ 'UBE Express Robinsons Loop (southbound)','UBE Express Robinsons Loop (northbound)','UBE Express Alabang Route (outbound)','UBE Express Alabang Route (inbound)','UBE Express Imus Route (inbound)',
+ # replaced by the hand-entered Vista Mall Taguig routes above
+ 'Taguig City–Makati CBD P2P (inbound)','Taguig City–Makati CBD P2P (outbound)']
+# --- Fixed fares for OpenStreetMap routes that carry none. UBE Santa Rosa: P345 on UBE Express's booking site (Dec 2026).
+FARE_OSM={'UBE Express Laguna Route (outbound)': 345, 'UBE Express Laguna Route (inbound)': 345}
 
 # --- OSM routes mapped in one direction only, whose buses plainly run both ways (the planner also rides these in reverse).
 # PITX–Olongapo City is mapped only toward PITX, so nobody could ride it from Manila to Guagua and Lubao.
@@ -130,5 +164,5 @@ for i,st in enumerate(OS):
     if any(min(t[0][0],t[-1][0])-0.01<=p[0]<=max(t[0][0],t[-1][0])+0.01 and any(segd(p,a,b)<0.3 for a,b in zip(t,t[1:])) for t in traces if len(t)>1): xw.append(i)
 print(len(xw),'expressway stops')
 # the expressway hops (xseg, xseg_osm) come from tools/commute/xseg.py: run it again after this script
-json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'fast':FAST,'sched':SCHED},open(out,'w'),ensure_ascii=False,separators=(',',':'))
+json.dump({'src':'BGC Bus from OpenStreetMap contributors (ODbL); other routes typed in from Google Maps transit directions, Dec 2026','stops':S,'routes':R,'xway':xw,'drop':DROP,'rev':REVERSE,'fast':FAST,'sched':SCHED,'fare_osm':FARE_OSM},open(out,'w'),ensure_ascii=False,separators=(',',':'))
 print(len(S),'stops',len(R),'routes',[r[0] for r in R])
