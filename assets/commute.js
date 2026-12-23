@@ -355,20 +355,22 @@ function match(q,to){
  return r;
 }
 // the best matches from both lists: a close, well-known place in Metro Manila first
-let lastQ='',lastM=[],loose=false,lastLoose=false,lastF=0;
+let lastQ='',lastM=[],loose=false,lastLoose=false,lastF=0,lastS=0;
 const ranked=(x,lim)=>{
  const q=fold(x);if(!q)return[];const r=[],have=new Set(),to=nick(x),k=x+'|'+places.length+'|'+XP.rows.length;
  if(k!==lastQ){parts.clear();loose=false;lastM=match(q,to);lastLoose=loose;lastQ=k}
- for(const [,o,f] of lastM){if(r.length>=lim)break;if(have.has(o[0])||o!==to&&NICKS.has(fold(o[0])))continue;if(!r.length)lastF=f;have.add(o[0]);r.push(o)}
+ for(const [sc,o,f] of lastM){if(r.length>=lim)break;if(have.has(o[0])||o!==to&&NICKS.has(fold(o[0])))continue;if(!r.length){lastF=f;lastS=sc}have.add(o[0]);r.push(o)}
  return r;
 };
 // a short name, then a full name exactly as listed, then the best match
-// unsure: the last find() had to guess. The words were read as two names, a word was left out, or the words are only scattered
-// over a place's name and city (fit 22 and up). A short name, a full name, or a name that starts with what was typed is not a guess.
-let unsure=false;
-const find=t=>{unsure=false;t=t.trim().toLowerCase();if(!t)return null;
+// unsure: the last find() had to guess. 1: the words were read as two names, a word was left out, or the words are only scattered
+// over a place's name and city (fit 22 and up). 2: the name fits, but another place more than 1 km away carries the very same name and
+// ranks just as high ("Jollibee", "Mercury Drug"), so which one is meant is a guess. A short name, a full name, or a one-of-a-kind name is not a guess.
+let unsure=0;
+const find=t=>{unsure=0;t=t.trim().toLowerCase();if(!t)return null;
  const o=nick(t)||places.find(o=>o[0].toLowerCase()===t);if(o)return o;const x=XP.by.get([...XP.by.keys()].find(k=>k.toLowerCase()===t));
- if(x)return x;const r=ranked(t,1)[0]||null;unsure=!!r&&(lastLoose||lastF>=22);return r};
+ if(x)return x;const r=ranked(t,1)[0]||null;if(!r)return r;
+ unsure=lastLoose||lastF>=22?1:lastM.some(([sc,o])=>o!==r&&sc<=lastS&&sText(o)[0]===sText(r)[0]&&hav(o[1],r[1])>1)?2:0;return r};
 // suggestions: the usual list until two letters are typed, then the best matches from both lists.
 // The browser only shows options that contain what was typed, so a short name is written out ("MOA (SM Mall of Asia)") and
 // a name spelled another way (ñ, SM City) gets a label with what was typed.
@@ -1199,10 +1201,10 @@ $('out').querySelectorAll('[data-share]').forEach(b=>{b.addEventListener('pointe
 // ---------- Map: tap to pin the start and destination, and see the route ----------
 // Street map from OpenStreetMap's tiles (credit on the map). Leaflet is in /assets/leaflet/.
 const pins={from:null,to:null};
-const pick=id=>{unsure=false;const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
+const pick=id=>{unsure=0;const v=$(id).value,p=pins[id];if(p&&v===p.label)return[p.label,p];const m=v.match(/^@(-?\d+\.\d+),(-?\d+\.\d+)$/);if(m){M.pin(id,+m[1],+m[2]);return[pins[id].label,pins[id]]}return find(v)};
 const HEX={walk:'#8a8f99',jeep:'#c0392b',tri:'#d26a00',bus:'#1d5aa6',uv:'#0f7f7f',p2p:'#5b4bb7',prov:'#8a5a14',l1:'#2a8a45',l2:'#7b3fa0',m3:'#b88a00',ferry:'#0a6fa8'};
 const M=(()=>{
- const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},zoom(){},me(){},show(){},unask(){},ask(k,typed,r,yes){yes()},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
+ const el=document.getElementById('c-map');const noop={set(){},fit(){},route(){},zoom(){},me(){},show(){},unask(){},ask(k,typed,r,alts,many,yes){yes(r)},pin(k,lat,lng){const label='📍 '+lat.toFixed(4)+', '+lng.toFixed(4);pins[k]={name:label.slice(3),label,lat,lng};$(k).value=label}};
  if(!el||!window.L)return noop;
  const L=window.L;let next='from';
  const map=L.map(el,{center:[14.58,121.02],zoom:11,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
@@ -1247,20 +1249,36 @@ const M=(()=>{
   meC=L.circle([lat,lng],{radius:acc,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(map);
   meD=L.marker([lat,lng],{icon:L.divIcon({className:'cm-pin-w',html:'<span class="cm-me"></span>',iconSize:[16,16],iconAnchor:[8,8]}),interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
   if(fit)map.fitBounds(meC.getBounds(),{maxZoom:17})};
- // A guessed place: the map goes to its pin and a card above the map asks whether this is the place meant. Dragging the pin
- // or tapping the map answers it too (the pin is then the person's own).
- const card=document.createElement('div');card.className='cm-ask';card.hidden=true;card.setAttribute('role','group');card.setAttribute('aria-live','polite');el.parentNode.insertBefore(card,el);
- let asking=null;
+ // A guessed place: a card under the two boxes asks whether this is the place meant. The card has its own small map, zoomed in
+ // on the pin, so the page does not have to jump down to the big map. Dragging the pin or tapping the small map answers it too
+ // (the pin is then the person's own), and up to three other close matches can be picked with one tap.
+ const card=document.createElement('div');card.className='cm-ask';card.hidden=true;card.setAttribute('role','group');card.setAttribute('aria-live','polite');
+ const ft=$('from').closest('.cm-ft');ft.parentNode.insertBefore(card,ft.nextSibling);
+ const mel=document.createElement('div');mel.className='cm-ask-map';
+ let asking=null,mini=null,mpin=null,mk0=null;
  const unask=()=>{card.hidden=true;asking=null};
- function ask(k,typed,r,yes,no){
+ function small(k,ll){
+  if(!mini){mini=L.map(mel,{center:ll,zoom:17,minZoom:6,maxZoom:18,scrollWheelZoom:false,dragging:!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)});
+   mini.attributionControl.setPrefix('');window.CmBasemap(mini);
+   mini.on('click',e=>{const q=mk0;drop(q,e.latlng);if(both())go()})}
+  if(mpin)mpin.remove();mk0=k;
+  mpin=L.marker(ll,{icon:icon(k),draggable:true,keyboard:false}).addTo(mini);
+  mpin.on('dragend',()=>{const q=mk0;drop(q,mpin.getLatLng());if(both())go()});
+  mini.invalidateSize();mini.setView(ll,17,{animate:false});
+ }
+ function ask(k,typed,r,alts,many,yes,no){
   const key=k+'|'+typed+'|'+r[0];if(asking===key)return;   // already on screen: the card is not drawn again under a finger about to tap it
-  const p=r[1];put(k,[p.lat,p.lng]);mode(k);map.invalidateSize();map.setView([p.lat,p.lng],17);asking=key;
+  const p=r[1],ll=[p.lat,p.lng];put(k,ll);mode(k);map.setView(ll,16);asking=key;
   card.innerHTML=`<p class="cm-ask-q"><b class="cm-pin ${k}">${k==='from'?'A':'B'}</b> <span>${t('Ito ba ang','Is this')} “${esc(typed)}”?</span></p><p class="cm-ask-n">${esc(r[0])}</p>`+
-   `<p class="tiny">${t('Tingnan ang pin sa mapa. Kung mali ang puwesto, i-drag ang pin o i-tap ang tamang lugar sa mapa.','Check the pin on the map. If the spot is wrong, drag the pin or tap the right place on the map.')}</p>`+
-   `<div class="cm-ask-b"><button type="button" class="y">${t('Oo, tama','Yes, correct')}</button><button type="button" class="n">${t('Hindi, iba ang hanap ko','No, I meant another place')}</button></div>`;
-  card.querySelector('.y').onclick=()=>{unask();yes()};
+   (many?`<p class="tiny">${t('Maraming lugar na ganito ang pangalan. Para sa ibang branch, idagdag ang kalye o lugar, hal.','Many places have this name. For another branch, add the street or area, e.g.')} “${esc(typed)} Cubao”.</p>`:'')+
+   `<div class="cm-ask-slot"></div><p class="tiny">${t('Kung mali ang puwesto, i-drag ang pin o i-tap ang tamang lugar sa mapa.','If the spot is wrong, drag the pin or tap the right place on the map.')}</p>`+
+   `<div class="cm-ask-b"><button type="button" class="y">${t('Oo, tama','Yes, correct')}</button><button type="button" class="n">${t('Hindi, iba ang hanap ko','No, I meant another place')}</button></div>`+
+   (alts.length?`<div class="cm-ask-alt"><p class="tiny">${t('O baka ito:','Or maybe this:')}</p>${alts.map((o,i)=>`<button type="button" data-alt="${i}">${esc(o[0])}</button>`).join('')}</div>`:'');
+  card.querySelector('.cm-ask-slot').replaceWith(mel);
+  card.querySelector('.y').onclick=()=>{unask();yes(r)};
   card.querySelector('.n').onclick=()=>{unask();if(mk[k]){mk[k].remove();delete mk[k]}no()};
-  card.hidden=false;card.scrollIntoView({behavior:'smooth',block:'start'});
+  card.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{const o=alts[+b.dataset.alt];unask();put(k,[o[1].lat,o[1].lng]);yes(o)});
+  card.hidden=false;small(k,ll);card.scrollIntoView({behavior:'smooth',block:'nearest'});
  }
  // a place that needs no asking: its pin goes on the map, which moves to it (to both pins once there are two)
  function show(k,p){
@@ -1368,11 +1386,11 @@ async function useFix(f,say,quiet){
 $('loc')&&$('loc').addEventListener('click',()=>locate(false));
 // A place the app had to guess (see unsure) is shown on the map and confirmed before it is used: [what was typed, the place]
 const guess={from:null,to:null};let GEN=0;
-const look=id=>{const v=$(id).value.trim(),r=pick(id);guess[id]=r&&unsure?[v,r]:null;return r};
+const look=id=>{const v=$(id).value.trim(),r=pick(id);guess[id]=r&&unsure?[v,r,unsure===2]:null;return r};
 function confirmPin(id){
- const [typed,r]=guess[id],other=id==='from'?'to':'from';
- M.ask(id,typed,r,()=>{$(id).value=r[0];guess[id]=null;if($(other).value.trim())go();else{$(other).focus();$(other).scrollIntoView({behavior:'smooth',block:'center'})}},
-  ()=>{guess[id]=null;$(id).focus();$(id).select();$(id).scrollIntoView({behavior:'smooth',block:'center'})});
+ const [typed,r,many]=guess[id],other=id==='from'?'to':'from',alts=ranked(typed,8).filter(o=>o!==r&&o[0]!==r[0]).slice(0,3);
+ M.ask(id,typed,r,alts,many,o=>{$(id).value=o[0];guess[id]=null;if($(other).value.trim())go();else{$(other).focus();$(other).scrollIntoView({behavior:'smooth',block:'nearest'})}},
+  ()=>{guess[id]=null;$(id).focus();$(id).select();$(id).scrollIntoView({behavior:'smooth',block:'nearest'})});
 }
 // leaving a box with a place typed: the pin goes on the map straight away, and a guessed place is asked about
 for(const id of['from','to'])$(id).addEventListener('change',async()=>{
