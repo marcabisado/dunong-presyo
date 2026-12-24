@@ -96,6 +96,8 @@ FAST=['Alabang Town Center–Greenbelt 5 P2P','Alabang Town Center–Greenhills 
 # trips. Google Maps showed the last bus from Market Market at 7:30 PM where Sakay says 7:45 PM; the planner therefore has
 # people at the terminal 15 minutes before the listed time (LEAD in assets/commute.js).
 def hm(*ts): return [int(t.split(':')[0])*60+int(t.split(':')[1]) for t in ts]
+WD,ALL=[1,2,3,4,5],[0,1,2,3,4,5,6]
+NUV=hm('5:00','5:30','6:00','6:30','7:00','7:30','8:00','8:30','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00')
 SCHED={'Alabang Town Center–Market Market P2P':{
  'Alabang Town Center P2P Bus Station':{'d':[1,2,3,4,5,6],'t':hm('6:00','8:30','11:00','13:30','16:00','18:30')},
  'Market Market Transport Hub':{'d':[1,2,3,4,5,6],'t':hm('7:15','9:45','12:15','14:45','17:15','19:45')}},
@@ -105,7 +107,7 @@ SCHED={'Alabang Town Center–Market Market P2P':{
  # Sakay gives the SoMo bus as running to One Ayala; the OSM route ends at Trasierra, about 1 km away, and is kept as mapped.
  # HM Transport (Sakay.ph): Calamba–Market Market, daily.
  # UBE Express (its own booking site, timetable checked Dec 10, 2026): NAIA–Robinsons Santa Rosa, NAIA–PITX, NAIA–Nuvali, daily.
- 'One Ayala–Sierra Valley Cainta P2P':{'One Ayala':{'d':[1,2,3,4,5],'t':hm('8:00','9:00','17:30','18:30','19:30','20:00')},'Sierra Valley Cainta':{'d':[1,2,3,4,5],'t':hm('5:30','6:00','6:30','7:00','16:00','16:30')}},
+ 'One Ayala–Sierra Valley Cainta P2P':{'One Ayala':[{'d':[1,2,3,4],'t':hm('8:00','9:00','17:30','18:30','19:30','20:00')},{'d':[5],'t':hm('8:00','9:00','17:30','18:30','19:30')}],'Sierra Valley Cainta':{'d':[1,2,3,4,5],'t':hm('5:30','6:00','6:30','7:00','16:00','16:30')}},
  'Vista Mall Taguig–One Ayala P2P':{'Vista Mall Taguig':{'d':[1,2,3,4,5],'t':[330,360,390,480,540,1065,1125]},'One Ayala':{'d':[1,2,3,4,5],'t':[990,1050,1140,1200]}},
  'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)':{'Vista Mall Taguig':{'d':[6],'t':[390,450,570,660,780,870]},'Trasierra':{'d':[6],'t':[480,540,660,750,900,960]}},
  'Taguig City–Ortigas Center P2P (inbound)':{'Vista Mall Taguig':{'d':[1,2,3,4,5],'t':[390]}},
@@ -117,7 +119,37 @@ SCHED={'Alabang Town Center–Market Market P2P':{
  'UBE Express Laguna Route (outbound)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[210,270,330,405,450,510,570,630,720,810,870,930,990,1050,1140,1230]}},
  'UBE Express Laguna Route (inbound)':{'Robinsons Santa Rosa Market':{'d':[0,1,2,3,4,5,6],'t':[300,360,420,525,570,660,720,780,840,930,990,1050,1110,1170,1260,1320]}},
  'NAIA Terminal 3–PITX (UBE Express)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[285,405,555,690,780,915,1065,1185]},'PITX':{'d':[0,1,2,3,4,5,6],'t':[345,480,645,840,990,1110]}},
- 'NAIA Terminal 3–Nuvali (UBE Express)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[240,480,840]},'Nuvali Transport Terminal':{'d':[0,1,2,3,4,5,6],'t':[360,600,960]}}}
+ 'NAIA Terminal 3–Nuvali (UBE Express)':{'NAIA Terminal 3':{'d':[0,1,2,3,4,5,6],'t':[240,480,840]},'Nuvali Transport Terminal':{'d':[0,1,2,3,4,5,6],'t':[360,600,960]}},
+ # Read Dec 24, 2026 on Sakay.ph's route explorer (explore.sakay.ph/p2p), not checked against the operators. A list holds one entry
+ # for each group of days. An entry with 'h' (first and last trip) and no 't' is a bus whose separate departures are not published or
+ # could not be told apart on the page: the app keeps it within those hours and says so. With 'd' alone, only the days are known.
+ 'Bacoor (NoMo)–Makati CBD P2P (inbound)':{'NoMo':{'d':WD,'t':hm('6:00','7:00')}},
+ 'Bacoor (NoMo)–Makati CBD P2P (outbound)':{'Trasierra':{'d':WD,'t':hm('17:00','18:00')}},
+ # Clark–NAIA (Genesis): the southbound page gives ranges only; the P240 evening bus leaves 8 PM Tue/Fri/Sun, 6:30 PM Wed/Thu/Sat
+ 'Clark–NAIA P2P (northbound)':{'NAIA Terminal 3':{'d':ALL,'t':hm('0:00','2:00','4:00','5:30','7:00','8:00','9:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:30','20:30','21:30','22:30')}},
+ 'Clark–NAIA P2P (southbound)':{'Clark International Airport':[{'d':[0,2,5],'h':hm('0:00','20:00')},{'d':[1,3,4,6],'h':hm('0:00','18:30')}]},
+ 'Plaridel–North EDSA P2P (inbound)':{'Plaridel':{'d':ALL,'t':hm('4:00','5:15','6:30','7:45','9:00','10:15','11:30','12:45','14:00','15:15','16:30','17:45','19:00','20:15')}},
+ 'Plaridel–North EDSA P2P (outbound)':{'North EDSA':{'d':ALL,'h':hm('5:15','21:00')}},
+ 'Noveleta–Makati CBD P2P (inbound)':{'Puregold Noveleta':{'d':WD,'t':hm('5:15','5:45','6:00','6:45','7:45','8:45','9:45','10:45','17:45','18:15')}},
+ 'Noveleta–Makati CBD P2P (outbound)':{'One Ayala':{'d':WD,'h':hm('6:45','21:15')}},
+ # Imus: not in the explorer; days from Spot.ph (Apr 2026), hours at One Ayala from Sakay's terminal guide (Feb 2026)
+ 'Imus–Makati P2P (outbound)':{'One Ayala':{'d':WD,'h':hm('7:00','22:00')}},
+ 'Imus–Makati P2P (inbound)':{'The District Imus':{'d':WD}},
+ # San Agustin's Las Piñas bus: Sakay times it from Robinsons Las Piñas and One Ayala, OSM maps it from Pilar and Greenbelt 1
+ 'Greenbelt 1–Las Piñas P2P (outbound)':{'Makati City/Greenbelt 1':{'d':WD,'h':hm('6:30','19:40')}},
+ 'Greenbelt 1–Las Piñas P2P (inbound)':{'Las Piñas City/Pilar':{'d':WD,'h':hm('5:10','18:00')}},
+ # Nuvali–Makati (N. Dela Rosa): one bus, two OSM routes. The Saturday bus to Makati ends at Glorietta 2, not Circuit
+ 'Nuvali–One Ayala P2P (inbound)':{'Nuvali':[{'d':WD,'t':NUV},{'d':[6],'t':hm('6:00','7:00','8:00','8:30','9:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00')}]},
+ 'Nuvali–Circuit Makati P2P (inbound)':{'Nuvali':{'d':WD,'t':NUV}},
+ 'Nuvali–One Ayala P2P (outbound)':{'One Ayala':[{'d':WD,'h':hm('7:00','19:40')},{'d':[6],'h':hm('7:30','19:20')}]},
+ 'Nuvali–Circuit Makati P2P (outbound)':{'Circuit Makati':[{'d':WD,'h':hm('6:20','19:40')},{'d':[6],'t':hm('7:30','8:30','9:30','10:30','11:30','12:30','13:20','14:20','15:20','15:45','16:20','17:20','18:20','19:20')}]},
+ # Alabang–SoMo (Genesis), Saturdays. The page gives both groups of times the same heading; the first starts at SoMo, so we read the
+ # second (an hour later each time) as the trips back
+ 'Alabang–Bacoor P2P':{'SoMo':{'d':[6],'t':hm('8:00','10:00','15:00','17:00')},'Alabang':{'d':[6],'t':hm('9:00','11:00','16:00','18:00')}},
+ 'PITX–Baguio City P2P (outbound)':{'PITX':[{'d':[0,1,2,3,4],'t':hm('4:00','5:00','6:00','6:30','7:00','8:00','10:00','12:00','22:00','23:30')},{'d':[5,6],'t':hm('5:00','6:00','7:00','8:00','9:00','10:00','11:00','12:00')}]},
+ 'PITX–Baguio City P2P (inbound)':{'Baguio':[{'d':WD,'t':hm('8:00','10:00','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30')},{'d':[0,6],'t':hm('8:00','10:00','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00')}]},
+ # weekdays every 30 minutes; on weekends another bus runs to Greenbelt 1, whose times we have not read
+ 'Alabang Town Center–Greenbelt 5 P2P':{'Alabang Town Center P2P Bus Station':[{'d':WD,'t':list(range(330,1291,30))},{'d':[0,6]}],'Greenbelt 5':[{'d':WD,'t':list(range(390,1321,30))},{'d':[0,6]}]}}
 # --- OSM routes to leave out. These two Genesis/Bataan Transit buses (ref 818) come out of osm.py as jeeps, and their stops
 # run back and forth, so the planner rode them from Pasay toward Mariveles.
 DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighway, Roxas Boulevard, and EDSA',
@@ -130,11 +162,16 @@ DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighw
  # replaced by the hand-entered One Ayala–Sierra Valley Cainta
  'Cainta–Makati P2P (outbound)']
 # --- Fixed fares for OpenStreetMap routes that carry none. UBE Santa Rosa: P345 on UBE Express's booking site (Dec 2026).
-FARE_OSM={'UBE Express Laguna Route (outbound)': 345, 'UBE Express Laguna Route (inbound)': 345, 'Taguig City–Ortigas Center P2P (inbound)': 70, 'Taguig City–Ortigas Center P2P (outbound)': 70, 'Bacoor (SoMo)–Makati CBD P2P (inbound)': 110, 'Bacoor (SoMo)–Makati CBD P2P (outbound)': 110, 'Calamba City–BGC P2P (inbound)': 180, 'Calamba City–BGC P2P (outbound)': 180}
+# Sakay.ph fares, Dec 24, 2026. They look older than the 15% P2P increase of 2026 (its P110 for Alabang–Greenbelt 5 is P127 now), so the
+# app says a fare in FARE_EST can be up to 15% higher.
+P2P_FARES=[('Bacoor (NoMo)–Makati CBD P2P',150),('Plaridel–North EDSA P2P',90),('Noveleta–Makati CBD P2P',120),('Greenbelt 1–Las Piñas P2P',115),('Nuvali–One Ayala P2P',200),('Nuvali–Circuit Makati P2P',200),('PITX–Baguio City P2P',500)]
+FARE_OSM={'UBE Express Laguna Route (outbound)': 345, 'UBE Express Laguna Route (inbound)': 345, 'Taguig City–Ortigas Center P2P (inbound)': 70, 'Taguig City–Ortigas Center P2P (outbound)': 70, 'Bacoor (SoMo)–Makati CBD P2P (inbound)': 110, 'Bacoor (SoMo)–Makati CBD P2P (outbound)': 110, 'Calamba City–BGC P2P (inbound)': 180, 'Calamba City–BGC P2P (outbound)': 180,
+ **{n+' ('+w+')':f for n,f in P2P_FARES for w in ('inbound','outbound')},'Clark–NAIA P2P (northbound)':350,'Clark–NAIA P2P (southbound)':350,'Alabang–Bacoor P2P':40}
 # --- Fares shown as estimates: read from Sakay.ph's route explorer on Dec 23, 2026, which gives no date and was behind the
 # operator on the two fares we could compare (RRCG P110 against P127, UBE P300 against P345). Still far closer than the
 # planner's distance-based guess (P19 for Vista Mall Taguig to One Ayala). P55 for the Saturday Trasierra run is from phbus.com.
-FARE_EST=['One Ayala–Sierra Valley Cainta P2P', 'Vista Mall Taguig–One Ayala P2P', 'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)', 'Taguig City–Ortigas Center P2P (inbound)', 'Taguig City–Ortigas Center P2P (outbound)', 'Bacoor (SoMo)–Makati CBD P2P (inbound)', 'Bacoor (SoMo)–Makati CBD P2P (outbound)', 'Calamba City–BGC P2P (inbound)', 'Calamba City–BGC P2P (outbound)']
+FARE_EST=['One Ayala–Sierra Valley Cainta P2P', 'Vista Mall Taguig–One Ayala P2P', 'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)', 'Taguig City–Ortigas Center P2P (inbound)', 'Taguig City–Ortigas Center P2P (outbound)', 'Bacoor (SoMo)–Makati CBD P2P (inbound)', 'Bacoor (SoMo)–Makati CBD P2P (outbound)', 'Calamba City–BGC P2P (inbound)', 'Calamba City–BGC P2P (outbound)',
+ *[n+' ('+w+')' for n,_ in P2P_FARES for w in ('inbound','outbound')],'Clark–NAIA P2P (northbound)','Clark–NAIA P2P (southbound)','Alabang–Bacoor P2P']
 
 # --- OSM routes mapped in one direction only, whose buses plainly run both ways (the planner also rides these in reverse).
 # PITX–Olongapo City is mapped only toward PITX, so nobody could ride it from Manila to Guagua and Lubao.

@@ -94,9 +94,15 @@ const LEAD=15;
 const dayNames=d=>{const n=[['Linggo','Sunday'],['Lunes','Monday'],['Martes','Tuesday'],['Miyerkoles','Wednesday'],['Huwebes','Thursday'],['Biyernes','Friday'],['Sabado','Saturday']].map(x=>t(x[0],x[1]));
  if(d.length===7)return t('araw-araw','every day');
  const run=d.every((x,i)=>!i||x===d[i-1]+1);return run&&d.length>2?n[d[0]]+t(' hanggang ',' to ')+n[d.at(-1)]:d.map(x=>n[x]).join(', ')};
+// (sch can be a list, one entry for each group of days. An entry with no t has no published departures: h is its first and last trip, when known)
+const schOn=(sch,m)=>[].concat(sch).find(x=>x.d.includes(wallDate(m).getUTCDay()))||null;
+// a fixed P2P fare we could not confirm may be older than the 15% increase of 2026
+const estT=R=>R.charge?t('Tantiya ang pamasahe sa P2P; puwedeng hanggang 15% na mas mataas','P2P fare estimated; it can be up to 15% higher'):t('Tantiya ang pamasahe sa P2P','P2P fare estimated');
 function nextDep(sch,m){
- const day=wallDate(m).getUTCDay(),now=((m%1440)+1440)%1440;if(!sch.d.includes(day))return null;
- const x=sch.t.find(x=>x>=now+LEAD);return x==null?null:m-now+x;
+ // today's next one, or one that leaves up to 3 hours into the next day (NAIA to Clark at midnight)
+ const now=((m%1440)+1440)%1440;for(const k of [0,1440]){const S=schOn(sch,m+k);if(!S||!S.t)continue;
+  const x=S.t.find(x=>x+k>=now+LEAD);if(x!=null&&(!k||x<=180))return m-now+k+x}
+ return null;
 }
 // Is this train running when you board at stop index b of route R at wall time m?
 function trainRuns(R,b,m){
@@ -1015,7 +1021,9 @@ function retime(j,start,o){
  for(const l of j.legs){l.at=m;l.live=null;l.dep=l.shut=null;if(l.mode!=='walk'){const lv=o.fixed||trafficAt(m),est=mins(l.sm,l.km,lv,l.xkm),lt=o.fixed?null:liveMin(l,m,est);l.min=(lt?lt.min:est)+(lateNight(m)&&!RAIL.test(l.sm)?WAIT[l.sm]:0);l.late=!RAIL.test(l.sm)&&lateNight(m);
   // (off: the minutes the bus takes from its first stop to where you board, when that is along the way)
   // a bus with a timetable: the wait is the time to its next departure, not the usual guess; with no departure left it is shut
-  const S=routes[l.route]&&routes[l.route].sch;if(S){const R=routes[l.route],off=l.b?R.cum[l.b]/SPEED.mod[l.sm]*60:0,d0=nextDep(S,m-off),dep=d0==null?null:d0+off;l.late=false;if(dep==null)l.shut=true;else{l.dep=dep;l.min=dep-m+Math.max(1,(lt?lt.min:est)-WAIT[l.sm]-XWAIT[lv])}}
+  const S=routes[l.route]&&routes[l.route].sch;if(S){const R=routes[l.route],off=l.b?R.cum[l.b]/SPEED.mod[l.sm]*60:0,D=schOn(S,m-off),x=(((m-off)%1440)+1440)%1440,d0=nextDep(S,m-off),dep=d0==null?null:d0+off;l.late=false;
+   if(D&&!D.t){if(D.h&&(x<D.h[0]||x>D.h[1]))l.shut=true}   // only its hours are known: the usual guess for the wait
+   else if(dep==null)l.shut=true;else{l.dep=dep;l.min=dep-m+Math.max(1,(lt?lt.min:est)-WAIT[l.sm]-XWAIT[lv])}}
   if(lt){l.live=lt.r;j.live=j.live||{km:0,slow:0};j.live.km+=l.km*lt.f;j.live.slow+=l.km*lt.f/lt.r}}m+=l.min}
  j.dep=start;j.arr=m;j.min=m-start;j.tr=o.fixed||trafficAt(start);
  if(j.live){j.live.r=j.live.km/j.live.slow;j.tr=window.CommuteTraffic.level(j.live.r)}
@@ -1043,17 +1051,31 @@ function fitTime(j,o){if(o.when!=='arr'){retime(j,o.at,o);return}
  if(j.legs.some(l=>l.route!=null&&routes[l.route].sch)){let d=Math.floor((o.at-j.min)/5)*5;
   for(let n=0;n<12;n++){retime(j,d,o);if(j.legs.some(l=>l.shut)||j.arr<=o.at)break;
    // too late: be at the stop in time for the bus before this one; with no earlier bus that day, this trip cannot make it
-   const l=j.legs.find(l=>l.dep!=null),S=routes[l.route].sch,x=((l.dep%1440)+1440)%1440,prev=S.t.filter(y=>y<x).pop();
+   const l=j.legs.find(l=>l.dep!=null);if(!l){d-=Math.ceil((j.arr-o.at)/5)*5;continue}
+   const S=schOn(routes[l.route].sch,l.dep),x=((l.dep%1440)+1440)%1440,prev=S.t.filter(y=>y<x).pop();
    if(prev==null){l.shut=true;break}
    d-=Math.ceil((l.at-(l.dep-x+prev-LEAD))/5)*5}
   const l=j.legs.find(l=>l.dep!=null);if(l&&!j.legs.some(l=>l.shut)){const slack=Math.floor((l.dep-LEAD-l.at)/5)*5;if(slack>0)retime(j,d+slack,o)}
   return}
  let d=o.at-j.min;for(let n=0;n<4;n++){retime(j,d,o);d-=j.arr-o.at}
  retime(j,Math.floor(d/5)*5,o)}
+// no trip of this timetable within 6 hours after the departure (or before the arrival)
+function noTrip(S,at,arr){
+ const a=arr?at-360:at,z=a+360;
+ for(const m of [a,z]){const D=schOn(S,m),d0=m-((m%1440)+1440)%1440;if(!D)continue;
+  if(D.t?D.t.some(x=>d0+x>=a&&d0+x<=z):!D.h||d0+D.h[0]<=z&&d0+D.h[1]>=a)return false}
+ return true;
+}
+// does a route of this name pass within 2 km of the start, and after that of the destination?
+const goesWay=(n,A,B)=>routes.some(R=>{if(R.name!==n)return false;const i=R.s.findIndex(x=>hav(stops[x],A)<=2);return i>=0&&R.s.some((x,k)=>k>i&&hav(stops[x],B)<=2)});
 function timePlan(A,B,o){
  const fit=j=>fitTime(j,o);
- const closed=new Set();let res=[];
- for(let n=0;n<4;n++){
+ // leave out from the start the timetabled buses with no trip left (or none at all that day), in either direction
+ const closed=new Set(),run=new Set(),seen=new Set();let res=[];
+ if(o.at!=null)for(const R of routes)if(R.sch&&!R.line){seen.add(R.name);if(!noTrip(R.sch,o.at,o.when==='arr'))run.add(R.name)}
+ for(const n of seen)if(!run.has(n))closed.add(n);
+ closed.pre=new Set(closed);   // not found while planning this trip: the page names them only when they go its way (goesWay)
+ for(let n=0;n<6;n++){
   res=plan(A,B,{...o,closed});res.forEach(r=>fit(r.j));
   const shut=new Set();for(const r of res)for(const l of r.j.legs){const x=shutLeg(l);if(x)shut.add(x)}
   if(!shut.size)break;shut.forEach(x=>closed.add(x));
@@ -1213,8 +1235,10 @@ function legHTML(l){
   const two0=x=>{const k=x.lastIndexOf(', ');return k>0&&!/\/|^isang |^a stop /.test(x.slice(k+2))?`${esc(x.slice(0,k))} <small>${esc(x.slice(k+2))}</small>`:esc(x)};
   const two=(i,x)=>{if(i<0)return two0(x);const [m,s]=whereP(i),S=stops[i];return s?`${esc(m)} <small>${esc(s)}</small>`:S.hub||S.lm?esc(m):two0(m)};
   detail=`<span class="cm-bo"><b>${t('Sakay:','Board:')}</b> ${two(l.from,on)}</span><i class="cm-sep"> · </i>${off?`<span class="cm-bo"><b>${t('Baba:','Get off:')}</b> ${two(l.to,off)}</span><i class="cm-sep"> · </i>`:''}<span class="cm-km">${l.km.toFixed(1)} km · ${fmtMin(l.min)}</span>`;
-  const schT=(R.sch&&l.dep!=null?'<span class="cm-tag">'+t(`Alis: mga ${fmtClock(l.dep)} (hintay mga ${fmtMin(l.dep-l.at)}). Dumating sa terminal ${LEAD} minuto bago umalis. Mga alis: ${R.sch.t.map(x=>fmtClock(x+Math.round(l.b?R.cum[l.b]/SPEED.mod[l.sm]*60:0))).join(', ')}, ${dayNames(R.sch.d)}. Puwedeng magbago; tingnan sa terminal.`,`Leaves about ${fmtClock(l.dep)} (about ${fmtMin(l.dep-l.at)} wait). Be at the terminal ${LEAD} minutes before it leaves. Departures: ${R.sch.t.map(x=>fmtClock(x+Math.round(l.b?R.cum[l.b]/SPEED.mod[l.sm]*60:0))).join(', ')}, ${dayNames(R.sch.d)}. Times can change; check at the terminal.`)+'</span> ':'');
-  tag=R.src==='manual'?'<div>'+schT+'<span class="cm-tag">'+t('Idinagdag namin mula sa Google Maps (Dis. 2026). Tingnan ang signboard.','Added by us from Google Maps (Dec 2026). Check the signboard.')+'</span>'+(R.est?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':R.src==='osm'?'<div>'+schT+'<span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&(!R.charge||R.est)?' <span class="cm-tag">'+t('Tantiya ang pamasahe sa P2P','P2P fare estimated')+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
+  const D=R.sch?schOn(R.sch,l.dep!=null?l.dep:l.at!=null?l.at:nowWall()):null,schT=(D&&D.t&&l.dep!=null?'<span class="cm-tag">'+t(`Alis: mga ${fmtClock(l.dep)} (hintay mga ${fmtMin(l.dep-l.at)}). Dumating sa terminal ${LEAD} minuto bago umalis. Mga alis: ${D.t.map(x=>fmtClock(x+Math.round(l.b?R.cum[l.b]/SPEED.mod[l.sm]*60:0))).join(', ')}, ${dayNames(D.d)}. Puwedeng magbago; tingnan sa terminal.`,`Leaves about ${fmtClock(l.dep)} (about ${fmtMin(l.dep-l.at)} wait). Be at the terminal ${LEAD} minutes before it leaves. Departures: ${D.t.map(x=>fmtClock(x+Math.round(l.b?R.cum[l.b]/SPEED.mod[l.sm]*60:0))).join(', ')}, ${dayNames(D.d)}. Times can change; check at the terminal.`)+'</span> ':
+   D&&!D.t&&D.h?'<span class="cm-tag">'+t(`Bumibiyahe mga ${fmtClock(D.h[0])} hanggang ${fmtClock(D.h[1])}, ${dayNames(D.d)}. Wala kaming eksaktong oras ng alis; hula lang ang hintay. Magtanong muna sa terminal.`,`Runs about ${fmtClock(D.h[0])} to ${fmtClock(D.h[1])}, ${dayNames(D.d)}. We have no exact departure times, so the wait is a guess. Ask at the terminal first.`)+'</span> ':
+   l.mode==='p2p'&&!(R.sch&&l.dep!=null)?'<span class="cm-tag">'+t('Wala kaming nahanap na oras ng alis ng P2P na ito; hula lang ang hintay. Magtanong muna sa terminal.','We found no departure times for this P2P, so the wait is a guess. Ask at the terminal first.')+'</span> ':'');
+  tag=R.src==='manual'?'<div>'+schT+'<span class="cm-tag">'+t('Idinagdag namin mula sa Google Maps (Dis. 2026). Tingnan ang signboard.','Added by us from Google Maps (Dec 2026). Check the signboard.')+'</span>'+(R.est?' <span class="cm-tag">'+estT(R)+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':R.src==='osm'?'<div>'+schT+'<span class="cm-tag ok">'+t('Kasalukuyang ruta (OpenStreetMap, Dis. 2026)','Current route (OpenStreetMap, Dec 2026)')+'</span>'+(l.mode==='p2p'&&(!R.charge||R.est)?' <span class="cm-tag">'+estT(R)+'</span>':'')+(l.mode==='p2p'?' <span class="cm-tag">'+t('Sa terminal at itinakdang hintuan lang sumasakay','Boards only at terminals and set stops')+'</span>':l.mode==='prov'?' <span class="cm-tag">'+t('Sa Metro Manila, sa terminal lang sumasakay; sa probinsya, puwedeng pumara sa daan','In Metro Manila it boards only at terminals; in the provinces you can flag it down on the road')+'</span>':'')+'</div>':'<div><span class="cm-tag">'+t('Nasa 2015 route list lang. Tingnan ang signboard.','Only in the 2015 route list. Check the signboard.')+'</span></div>';
   if(R.src==='parasol')tag='<div><span class="cm-tag">'+t('Mula sa SafeTravelPH (sinundan gamit ang GPS, 2026). Tingnan ang signboard.','From SafeTravelPH (traced by GPS, 2026). Check the signboard.')+'</span></div>';
   else if(R.src==='lgu')tag='<div><span class="cm-tag">'+t('Mula sa listahan ng ruta ng LTFRB o ng LGU. Tantiya namin ang dinadaanan; tingnan ang signboard.','From an LTFRB or LGU route list. The path is our estimate; check the signboard.')+'</span></div>';
   else if(R.src==='rider')tag='<div><span class="cm-tag">'+t('Mula sa isang commuter (Dis. 2026). Tantiya namin ang dinadaanan; tingnan ang signboard.','From a commuter (Dec 2026). The path is our estimate; check the signboard.')+'</span></div>';
@@ -1225,7 +1249,9 @@ function legHTML(l){
   const many=l.nfq>=5?`<div><span class="cm-tag ok">${t('Madalas ang dumadaan: maraming ruta ang puwede mong sakyan dito','Rides come often: many routes you can take pass here')}</span></div>`:'';
   const alsoH=many+(also.length?`<div class="cm-also"><span>${t('Puwede rin:','Also:')}</span> ${withRef.slice(0,6).map(x=>`<span class="cm-chip" title="${esc(x.name)}">${esc(x.ref)}</span>`).join('')}${withRef.length>6||noRef?`<span class="cm-more">${withRef.length?'+ ':''}${withRef.length>6?withRef.length-6+noRef:noRef} ${withRef.length?t('pa','more'):t('iba pang '+KIND,'other '+KIND)}</span>`:''}</div>`:'');
   if(l.mode==='jeep'&&!R.jt)tag+='<div><span class="cm-tag">'+t('Hindi nakalista kung tradisyonal o modern. Pamasahe ng tradisyonal ang ginamit; '+peso(fareR({...R,jt:'mod'},l.km,O))+' kung modern.','Not listed as traditional or modern. Traditional fare used; '+peso(fareR({...R,jt:'mod'},l.km,O))+' if it is a modern jeep.')+'</span></div>'
-  tag=alsoH+`<details class="cm-rd"><summary>${t('Detalye ng ruta','Route details')}</summary><p class="cm-rn">${t('Ruta','Route')}: <q>${esc(rname(R))}</q></p>${also.length?`<p class="cm-rn">${t('Iba pang sakay','Other rides')}: ${also.map(x=>esc((x.ref?x.ref+' ':'')+x.name)).join(', ')}</p>`:''}${tag}</details>`;}
+  // the departure, or that we have none, is said outside the details, where everybody sees it
+  const depT=schT&&(D&&D.t&&l.dep!=null?`<div><span class="cm-tag ok">${t('Alis mga','Leaves about')} ${fmtClock(l.dep)} · ${t('hintay mga','wait about')} ${fmtMin(l.dep-l.at)}</span></div>`:`<div><span class="cm-tag">${t('Walang eksaktong oras ng alis. Magtanong muna sa terminal','No exact departure times. Ask at the terminal first')}</span></div>`);
+  tag=depT+alsoH+`<details class="cm-rd"><summary>${t('Detalye ng ruta','Route details')}</summary><p class="cm-rn">${t('Ruta','Route')}: <q>${esc(rname(R))}</q></p>${also.length?`<p class="cm-rn">${t('Iba pang sakay','Other rides')}: ${also.map(x=>esc((x.ref?x.ref+' ':'')+x.name)).join(', ')}</p>`:''}${tag}</details>`;}
  else{const R=routes[l.route];what=esc(R.name);detail=`<span class="cm-bo"><b>${t('Sakay:','Board:')}</b> ${esc(where(l.from))}</span><i class="cm-sep"> · </i><span class="cm-bo"><b>${t('Baba:','Get off:')}</b> ${esc(where(l.to))}</span><i class="cm-sep"> · </i><span class="cm-km">${l.n} ${t('istasyon',l.n>1?'stops':'stop')} · ${l.km.toFixed(1)} km · ${fmtMin(l.min)}</span>`;
   if(l.mode==='l1'||l.mode==='l2'){const sj=FARE[l.mode](l.km,{...O,ticket:'sjt'});if(sj!==l.fare)tag='<div><span class="cm-tag ok">'+t(`Beep ${peso(l.fare)} · single journey ticket ${peso(sj)}`,`Beep card ${peso(l.fare)} · single journey ticket ${peso(sj)}`)+'</span></div>'}
   if(l.mode==='l1'||l.mode==='l2'||l.mode==='m3')tag=advLeg(l)+tag
@@ -1304,7 +1330,7 @@ async function share(kind,i,btn){
 // Train lines left out because they are closed at that hour, and a late-night warning
 function notes(){
  const out=[];
- const noBus=[...CLOSED].filter(k=>!LINES[k]),shutL=[...CLOSED].filter(k=>LINES[k]);
+ const noBus=[...new Set([...CLOSED].filter(k=>!LINES[k]&&(!(CLOSED.pre&&CLOSED.pre.has(k))||A&&B&&goesWay(k,A,B))).map(k=>k.replace(/ \((in|out|north|south)bound\)$/,'')))],shutL=[...CLOSED].filter(k=>LINES[k]);
  if(noBus.length)out.push(t(`Wala nang biyahe ang ${noBus.join(', ')} sa araw o oras na iyan, kaya hindi ito isinama.`,`${noBus.join(', ')} has no more trips on that day or at that hour, so it is left out.`));
  if(shutL.length){const H=shutL.map(k=>LINES[k].name).join(', ');const tr=shutL.some(k=>k!=='PRF'),fe=CLOSED.has('PRF');out.push(t(`Sarado na ang ${H} sa oras na iyan, kaya hindi ito isinama.`+(tr?' Karaniwang tumatakbo ang tren mula mga 4:30 o 5 AM hanggang 9 o 11 PM.':'')+(fe?' Lunes hanggang Sabado lang ang Pasig River Ferry, mula 7 AM hanggang mga 5:30 PM.':''),`${H} ${shutL.length>1?'are':'is'} closed at that hour, so it is left out.`+(tr?' Trains usually run from about 4:30 or 5 AM to 9 to 11 PM.':'')+(fe?' The Pasig River Ferry runs Monday to Saturday only, from 7 AM to about 5:30 PM.':'')))}
  if(RES.some(r=>r.j.legs.some(l=>l.late)))out.push(t('Mula 11 PM hanggang 4 AM, kaunti ang jeep at bus kaya mas matagal ang hintay. Dinoble namin ang oras ng paghihintay.','From 11 PM to 4 AM fewer jeeps and buses run, so waits are longer. We doubled the waiting time.'));
@@ -1616,7 +1642,7 @@ document.querySelectorAll('[data-cm-avoid]').forEach(c=>c.addEventListener('chan
 // the × in the From and To fields: empties the field and puts the cursor there, ready to type (CSS hides it while the field is empty)
 document.querySelectorAll('.cm-clr').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.clr,el=$(k);el.value='';pins[k]=null;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus()}));
 $('swap').addEventListener('click',()=>{const t=$('from').value;$('from').value=$('to').value;$('to').value=t;const q=pins.from;pins.from=pins.to;pins.to=q;go()});
-window.CommuteMo={nextDep,guessed:()=>unsure,plan,refine,ROADS,rideX,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
+window.CommuteMo={nextDep,schOn,guessed:()=>unsure,plan,refine,ROADS,rideX,timePlan,retime,trafficAt,trainRuns,find,nicks:NICKS,fold,stops,routes,build,mins,FARE,nearTown,more:XP,loadPacks,addPack,addTowns,get PACKS(){return PACKS},set PACKS(v){PACKS=v},
  // for commute-saved.js: put a place (a name, or @lat,lng for a pin) in a box, plan, and read what the boxes hold now
  go:()=>go(),setEnd(k,q){$(k).value=q},
  current(){const o={};for(const k of['from','to']){const r=$(k).value.trim()&&pick(k);if(r){const e=endParam(k);o[k]={q:e.startsWith('@')?e:r[0],name:r[1].name||r[0]}}}return o}};

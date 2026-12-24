@@ -107,6 +107,18 @@ for (const [q, want] of Object.entries({ 'FEU Morayta': true, 'East Avenue PSA':
   const cases = [[w(23, 19, 20), w(23, 19, 45)], [w(23, 19, 31), null], [w(23, 6, 0), w(23, 7, 15)], [w(23, 7, 1), w(23, 9, 45)], [w(26, 12, 0), w(26, 12, 15)], [w(27, 10, 0), null]];
   for (const [at, want] of cases) if (C.nextDep(S, at) !== want) bad.push(`timetable: at ${new Date(at * 60000).toISOString()} the next bus is ${C.nextDep(S, at)}, not ${want}`); }
 
+// P2P buses with a timetable for each group of days, and those with only their hours: planned trips never use one that is not running
+{ const x = data('extra-routes.json').sched, w = (d, h, m) => Date.UTC(2026, 11, d, h, m) / 60000, S = x['One Ayala–Sierra Valley Cainta P2P']['One Ayala'];   // Dec 17, 2026 is a Thursday
+  for (const [at, want] of [[w(17, 19, 40), w(17, 20, 0)], [w(18, 19, 40), null], [w(18, 19, 10), w(18, 19, 30)], [w(19, 8, 0), null]]) if (C.nextDep(S, at) !== want) bad.push(`Cainta P2P timetable: ${C.nextDep(S, at)} is not ${want}`);
+  if (C.nextDep(x['Clark–NAIA P2P (northbound)']['NAIA Terminal 3'], w(17, 23, 0)) !== w(18, 0, 0)) bad.push('the midnight bus to Clark is missed at 11 PM');
+  const P = (lat, lng) => ({ lat, lng }), T = { ayala: P(14.5503, 121.0282), nuvali: P(14.2365, 121.0555), cainta: P(14.5821, 121.1323), imus: P(14.3712, 120.9396), nomo: P(14.4111, 120.9786), clark: P(15.1881, 120.5482), t3: P(14.52, 121.0148) };
+  let used = 0; for (const [a, b] of [['ayala', 'nuvali'], ['nuvali', 'ayala'], ['ayala', 'cainta'], ['imus', 'ayala'], ['t3', 'clark']]) for (const at of [w(17, 9, 0), w(17, 14, 40), w(17, 18, 0), w(17, 22, 30), w(19, 10, 0), w(20, 10, 0)]) for (const when of at === w(17, 14, 40) ? ['dep', 'arr'] : ['dep']) {
+    const r = C.timePlan(T[a], T[b], { disc: false, at, when, tr: C.trafficAt(at) }).res; if (!r.length) bad.push(`no trip ${a} to ${b} at ${new Date(at * 60000).toISOString()} (${when})`);
+    for (const { j } of r) for (const l of j.legs) { const R = l.route != null && C.routes[l.route]; if (!R || !R.sch || R.mode !== 'p2p') continue; used++;
+      const D = C.schOn(R.sch, l.dep != null ? l.dep : l.at); if (!D) bad.push(`${R.name} is offered on a day it does not run (${a} to ${b})`);
+      else if (D.t ? l.dep == null || l.dep < l.at : D.h && ((l.at % 1440) < D.h[0])) bad.push(`${R.name} is offered outside its hours (${a} to ${b})`); } }
+  if (used < 10) bad.push(`only ${used} timetabled P2P rides were planned`); console.log('timetabled P2P rides checked:', used); }
+
 // towns that were pinned in the wrong place, some in another province (tools/commute/towns_osm.py), and towns that were missing: within 3 km of the real town centre
 for (const [n, la, lo] of [['Rodriguez, Rizal', 14.7294, 121.1424], ['Samal, Bataan', 14.768, 120.543], ['Zamboanga City, Zamboanga del Sur', 6.910, 122.074], ['Davao City, Davao del Sur', 7.073, 125.613],
   ['Sto. Tomas City, Batangas', 14.108, 121.141], ['Camiling, Tarlac', 15.687, 120.413], ['Koronadal City, South Cotabato', 6.503, 124.847], ['Bamban, Tarlac', 15.274, 120.567], ['Legazpi City, Albay', 13.139, 123.735], ['El Nido, Palawan', 11.180, 119.392], ['Pagadian City, Zamboanga del Sur', 7.827, 123.436], ['General Santos City, South Cotabato', 6.113, 125.172], ['Dinalungan, Aurora', 16.140, 121.958]]) {
