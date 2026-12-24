@@ -23,6 +23,7 @@ const WANT = {
   'Tagaytay': 'Tagaytay City, Cavite', 'Baguio': 'Baguio City, Benguet', 'Bacoor': 'Bacoor City, Cavite', 'Dasma': 'Dasmariñas City, Cavite', 'Clark': 'SM City Clark, Pampanga',
   'Bicutan': 'SM City Bicutan, Parañaque', 'Sucat': 'SM City Sucat, Parañaque', 'Crossing': 'Shaw Boulevard (MRT-3 station)', 'PITX': 'PITX (bus terminal)',
   'Blumentritt': 'Blumentritt (LRT-1 station)', 'Valenzuela': 'Valenzuela City Hall', 'Zapote': 'Bacoor City/Zapote (bus terminal)', 'Naga': 'Naga City, Camarines Sur',
+  'Parola, Cainta': 'Parola, Cainta', 'Parola Cainta': 'Parola, Cainta', 'Parola Grace Christian Fellowship': 'Parola Grace Christian Fellowship, Cainta',
   'Muñoz': 'Muñoz Market, Quezon City', 'GenSan': 'General Santos City, South Cotabato', 'Legazpi City': 'Legazpi City, Albay', 'El Nido': 'El Nido, Palawan', 'Coron': 'Coron, Palawan',
   'Montalban': 'Rodriguez, Rizal', 'Montalban, Rizal': 'Rodriguez, Rizal', 'Santo Tomas, Batangas': 'Sto. Tomas City, Batangas',
   // these were right before and must stay right

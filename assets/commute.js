@@ -334,7 +334,7 @@ const sText=o=>o.s||(o.s=[fold(o.n.replace(/\s*\(.*$/,''))||fold(o.n),fold(o.n),
 // how closely a place's name fits what was typed (lower is closer), or -1
 function fit(o,q,qs,ws){
  const [b,n,l]=sText(o),bs=sq(b);
- if(bs===qs||b===q+' city')return 0;
+ if(bs===qs||b===q+' city'||ws.length>1&&l===ws.join(' '))return 0;   // the last: the whole label without its comma ("Parola Cainta")
  if(b.startsWith(q+' '))return 6;
  if(bs.startsWith(qs))return 10;
  if((' '+n+' ').includes(' '+q+' '))return 14;

@@ -44,6 +44,10 @@ MANUAL=[
  # Sakay.ph route explorer and Google Maps (Dec 23, 2026): on weekdays the Vista Mall Taguig P2P (Genesis) runs to One Ayala, not
  # to Trasierra as the OpenStreetMap route has it; Sakay lists the Trasierra run for Saturdays only. The OSM pair is in DROP.
  # Fares: Sakay's P55, which could not be checked against the operator, so it shows as an estimate (FARE_EST).
+ # Sakay.ph route explorer (explore.sakay.ph/routes/P2P:R_Y37JH3M, read Dec 24, 2026): RRCG's Cainta bus runs between One Ayala and
+ # Sierra Valley, weekdays only, P90. The OpenStreetMap route (One Ayala to Robinsons Cainta, no timetable, no fare) is in DROP: it was
+ # offered at any hour for P38. Sakay's page also lets riders off at Robinsons Galleria on the way out; that stop is not entered.
+ ('One Ayala–Sierra Valley Cainta P2P','RRCG','p2p', 1.3, 90, [('One Ayala', 14.55029, 121.02816), ('Sierra Valley Cainta', 14.58208, 121.13229)]),
  ('Vista Mall Taguig–One Ayala P2P','Genesis','p2p', 1.3, 55, [('Vista Mall Taguig', 14.5318, 121.07219), ('One Ayala', 14.55029, 121.02816)]),
  ('Vista Mall Taguig–Trasierra Makati P2P (Saturdays)','Genesis','p2p', 1.3, 55, [('Vista Mall Taguig', 14.5318, 121.07219), ('Trasierra', 14.55205, 121.0183)]),
  # UBE Express's own booking site (ubeexpresstickets.com, timetable checked Dec 10, 2026): NAIA–PITX P172, NAIA–Nuvali P345.
@@ -101,6 +105,7 @@ SCHED={'Alabang Town Center–Market Market P2P':{
  # Sakay gives the SoMo bus as running to One Ayala; the OSM route ends at Trasierra, about 1 km away, and is kept as mapped.
  # HM Transport (Sakay.ph): Calamba–Market Market, daily.
  # UBE Express (its own booking site, timetable checked Dec 10, 2026): NAIA–Robinsons Santa Rosa, NAIA–PITX, NAIA–Nuvali, daily.
+ 'One Ayala–Sierra Valley Cainta P2P':{'One Ayala':{'d':[1,2,3,4,5],'t':hm('8:00','9:00','17:30','18:30','19:30','20:00')},'Sierra Valley Cainta':{'d':[1,2,3,4,5],'t':hm('5:30','6:00','6:30','7:00','16:00','16:30')}},
  'Vista Mall Taguig–One Ayala P2P':{'Vista Mall Taguig':{'d':[1,2,3,4,5],'t':[330,360,390,480,540,1065,1125]},'One Ayala':{'d':[1,2,3,4,5],'t':[990,1050,1140,1200]}},
  'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)':{'Vista Mall Taguig':{'d':[6],'t':[390,450,570,660,780,870]},'Trasierra':{'d':[6],'t':[480,540,660,750,900,960]}},
  'Taguig City–Ortigas Center P2P (inbound)':{'Vista Mall Taguig':{'d':[1,2,3,4,5],'t':[390]}},
@@ -121,13 +126,15 @@ DROP=['Genesis: Mariveles → Pasay via Skyway, Osmeña Highway/South Superhighw
  # moment"; thepoortraveler.net gives the dates: Alabang from Feb 1, Robinsons Manila from Mar 1, Imus from Mar 23, 2026)
  'UBE Express Robinsons Loop (southbound)','UBE Express Robinsons Loop (northbound)','UBE Express Alabang Route (outbound)','UBE Express Alabang Route (inbound)','UBE Express Imus Route (inbound)',
  # replaced by the hand-entered Vista Mall Taguig routes above
- 'Taguig City–Makati CBD P2P (inbound)','Taguig City–Makati CBD P2P (outbound)']
+ 'Taguig City–Makati CBD P2P (inbound)','Taguig City–Makati CBD P2P (outbound)',
+ # replaced by the hand-entered One Ayala–Sierra Valley Cainta
+ 'Cainta–Makati P2P (outbound)']
 # --- Fixed fares for OpenStreetMap routes that carry none. UBE Santa Rosa: P345 on UBE Express's booking site (Dec 2026).
 FARE_OSM={'UBE Express Laguna Route (outbound)': 345, 'UBE Express Laguna Route (inbound)': 345, 'Taguig City–Ortigas Center P2P (inbound)': 70, 'Taguig City–Ortigas Center P2P (outbound)': 70, 'Bacoor (SoMo)–Makati CBD P2P (inbound)': 110, 'Bacoor (SoMo)–Makati CBD P2P (outbound)': 110, 'Calamba City–BGC P2P (inbound)': 180, 'Calamba City–BGC P2P (outbound)': 180}
 # --- Fares shown as estimates: read from Sakay.ph's route explorer on Dec 23, 2026, which gives no date and was behind the
 # operator on the two fares we could compare (RRCG P110 against P127, UBE P300 against P345). Still far closer than the
 # planner's distance-based guess (P19 for Vista Mall Taguig to One Ayala). P55 for the Saturday Trasierra run is from phbus.com.
-FARE_EST=['Vista Mall Taguig–One Ayala P2P', 'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)', 'Taguig City–Ortigas Center P2P (inbound)', 'Taguig City–Ortigas Center P2P (outbound)', 'Bacoor (SoMo)–Makati CBD P2P (inbound)', 'Bacoor (SoMo)–Makati CBD P2P (outbound)', 'Calamba City–BGC P2P (inbound)', 'Calamba City–BGC P2P (outbound)']
+FARE_EST=['One Ayala–Sierra Valley Cainta P2P', 'Vista Mall Taguig–One Ayala P2P', 'Vista Mall Taguig–Trasierra Makati P2P (Saturdays)', 'Taguig City–Ortigas Center P2P (inbound)', 'Taguig City–Ortigas Center P2P (outbound)', 'Bacoor (SoMo)–Makati CBD P2P (inbound)', 'Bacoor (SoMo)–Makati CBD P2P (outbound)', 'Calamba City–BGC P2P (inbound)', 'Calamba City–BGC P2P (outbound)']
 
 # --- OSM routes mapped in one direction only, whose buses plainly run both ways (the planner also rides these in reverse).
 # PITX–Olongapo City is mapped only toward PITX, so nobody could ride it from Manila to Guagua and Lubao.
