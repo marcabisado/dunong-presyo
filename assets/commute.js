@@ -306,7 +306,7 @@ const NICK={
  'Dasmariñas City, Cavite':'Dasma','San Jose del Monte City, Bulacan':'SJDM,San Jose del Monte','General Trias City, Cavite':'Gen Trias','SM City Clark, Pampanga':'Clark',
  'Robinsons Galleria, Quezon City':'Galleria,Rob Galleria','Market! Market!, Taguig':'Market Market','St. Luke\'s Medical Center Global City, Taguig':'St Lukes BGC','Santa Mesa, Manila':'Sta Mesa',
  'Bacoor City/Zapote (bus terminal)':'Zapote','Power Plant Mall, Makati':'Rockwell,Power Plant,Powerplant','Naga City, Camarines Sur':'Naga','Blumentritt (LRT-1 station)':'Blumentritt','Valenzuela City Hall':'Valenzuela',
- 'Malolos City, Bulacan':'Bulacan','San Fernando City, Pampanga':'Pampanga','Calamba City, Laguna':'Laguna','Rodriguez, Rizal':'Montalban,Montalban Rizal','Sto. Tomas City, Batangas':'Santo Tomas Batangas'};
+ 'Malolos City, Bulacan':'Bulacan','San Fernando City, Pampanga':'Pampanga','Calamba City, Laguna':'Laguna','Rodriguez, Rizal':'Montalban,Montalban Rizal','Sto. Tomas City, Batangas':'Santo Tomas Batangas','Muñoz Market, Quezon City':'Muñoz','General Santos City, South Cotabato':'GenSan,Gen San'};
 // plain small letters: no accents or signs, and "SM City Marikina" is the same as "SM Marikina"
 const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/^ ?sm city( |$)/,'sm ').trim(),sq=x=>x.replace(/ /g,'');
 const NICKS=new Map();for(const [to,ns] of Object.entries(NICK))for(const n of ns.split(','))NICKS.set(fold(n),[n,to]);
