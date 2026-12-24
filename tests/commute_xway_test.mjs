@@ -56,10 +56,18 @@ if (fetched !== 1) bad.push(`the expressway map was fetched ${fetched} times, no
   }
   if (!rides) bad.push('the ride map was never fetched');
   if (streets !== before + 1 && streets !== before) bad.push(`rides outside the street map fetched ${streets - before} street files`); }
+// stretches over 3 km between two points (data/commute/longgaps.json): Tarlac to Baguio, 103 km as the crow flies, follows the road;
+// a sea crossing (Batangas to Calapan) keeps its straight line, and so does a pair that is no route
+{ const t = await R.trace([[15.4802, 120.5979], [16.4089, 120.6006]], null), got = len(t.pts);
+  if (t.n !== 1 || t.pts.length < 100 || got < 110 || got > 160) bad.push(`Tarlac to Baguio: ${t.n} gaps drawn, ${t.pts.length} points, ${got.toFixed(0)} km`);
+  for (let k = 1; k < t.pts.length - 1; k++) if (km(t.pts[k - 1], t.pts[k]) > 8) { bad.push('Tarlac to Baguio: the line jumps ' + km(t.pts[k - 1], t.pts[k]).toFixed(0) + ' km'); break; }
+  const sea = await R.trace([[13.7538, 121.0423], [13.4297, 121.1964]], null); if (sea.n) bad.push('the sea crossing to Calapan was drawn on a road');
+  const G = JSON.parse(fs.readFileSync(file('data/commute/longgaps.json'), 'utf8')).g, kb = fs.statSync(file('data/commute/longgaps.json')).size / 1000;
+  if (Object.keys(G).length < 350) bad.push('longgaps.json holds only ' + Object.keys(G).length + ' stretches'); if (kb > 150) bad.push(`longgaps.json is ${Math.round(kb)} KB (keep it under 150)`); }
 // walking never uses the ride map (it has no footpaths): a walk in Cebu City finds no street map and gets no path
 { const n = rides, r = await R.route({ lat: 10.29821, lng: 123.88778 }, { lat: 10.2962, lng: 123.89069 }, 'walk'); if (r || rides !== n) bad.push('a walk was routed on the ride map'); }
 const size = fs.statSync(file('data/commute/expressways.json')).size;
 if (size > 120000) bad.push(`data/commute/expressways.json is ${size} bytes (keep it under 120 KB)`);
 
-console.log(bad.length ? bad.join('\n') : `OK: SLEX and NLEX rides follow the expressway, the service road and the wrong direction do not (${Math.round(size / 1000)} KB map, fetched once); Baguio, Samar and Cebu City rides follow the ride map (${rides} files)`);
+console.log(bad.length ? bad.join('\n') : `OK: SLEX and NLEX rides follow the expressway, the service road and the wrong direction do not (${Math.round(size / 1000)} KB map, fetched once); Tarlac to Baguio follows its long stretch; Baguio, Samar and Cebu City rides follow the ride map (${rides} files)`);
 process.exit(bad.length ? 1 : 0);

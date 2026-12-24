@@ -884,7 +884,8 @@ const ROADS=(()=>{
  //  - Streets next, for a gap up to TR_MAX km inside the street map, unless both its points are on an expressway (it would be
  //    drawn on the service road beside it).
  //  - The ride map for the rest, up to RIDE_MAX km: provincial buses on national highways, and jeeps in cities outside the street map.
- //  - A gap keeps its straight line when none fits: it is too long, a point is not on a road we have, or the road is much
+ //  - A gap over RIDE_MAX km: its road from longgaps.json, first of all.
+ //  - A gap keeps its straight line when none fits: it crosses the sea, a point is not on a road we have, or the road is much
  //    longer than the gap (a one-way street we would have to go around).
  // Returns {pts, at, n}: the new line, where each of the old points sits in it, and how many gaps were traced.
  // Used only when a step is shown close up (M.zoom) and in trip mode, so nobody downloads street tiles just to read a trip.
@@ -893,6 +894,10 @@ const ROADS=(()=>{
  // The ride map takes the gaps the street map does not: longer ones up to RIDE_MAX km, and any with a point outside the street map.
  // A highway may be up to RIDE_K times its gap (mountain roads wind); only roads near a route are in the ride map, so a far detour cannot be drawn.
  const RIDE_MAX=3,RIDE_K=2;
+ // Gaps over RIDE_MAX km (non-stop stretches of provincial buses) are too long to search on a phone: their roads are worked out ahead of
+ // time by tools/commute/longgaps.py, about 420 of them in one 79 KB file, fetched once and only when such a gap is drawn.
+ let lgP=null;const e5=p=>Math.round(p[0]*1e5)+','+Math.round(p[1]*1e5);
+ const longGap=async(a,b)=>{const d=await(lgP||(lgP=fetch('/data/commute/longgaps.json').then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>{lgP=null;return null}))),l=d&&d.g[e5(a)+'>'+e5(b)];return l?dec(l).map(p=>[p[0]/1e5,p[1]/1e5]):null};
  // How near the expressway a point must be. X_ON, for a marked point and for both points of a long unmarked gap: route points taken
  // from OpenStreetMap sit within 8 m of it, the service road beside it is 20 m or more away, and the 2015 jeepney stops (at the curb,
  // 30 to 40 m off, service road or not) stay out, so those rides keep their straight lines. X_RAMP, for the unmarked point next to
@@ -904,7 +909,8 @@ const ROADS=(()=>{
   const r5=q=>q.map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]);
   for(let k=1;k<pts.length;k++){
    const a=pts[k-1],b=pts[k],d=dm(a,b),xa=!!(x&&x[k-1]),xb=!!(x&&x[k]),far=d>TR_MAX*1000;let seg=null;
-   if(d>30&&(xa||xb||far)&&xin(a)&&xin(b)){let r=null;const sure=xa||xb;
+   if(d>RIDE_MAX*1000){const g=await longGap(a,b);if(g)seg=g}
+   if(!seg&&d>30&&(xa||xb||far)&&xin(a)&&xin(b)){let r=null;const sure=xa||xb;
     try{r=await xroute(a,b,rad(x&&x[k-1],sure),rad(x&&x[k],sure),d*(sure?1.5:1.35)+(sure?400:250))}catch(e){}
     if(r&&r.pts.length>1&&r.m<=d*(sure?1.5:1.35)+(sure?300:200))seg=r5(r.pts)}
    if(!seg&&d>30&&!(xa&&xb)&&d<=RIDE_MAX*1000){let r=null,k=1.6;const A={lat:a[0],lng:a[1]},B={lat:b[0],lng:b[1]};
