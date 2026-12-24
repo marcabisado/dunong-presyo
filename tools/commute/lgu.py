@@ -37,6 +37,7 @@ P = {
     'Calumpit': (14.91396, 120.76475),            # Calumpit Municipal Hall
     'Floridablanca Municipal Hall': (14.97553, 120.52675),  # where the jeeps to Porac load (from a commuter)
     'Porac town proper': (15.06994, 120.5437),              # Porac end of the jeep to Floridablanca (from a commuter)
+    'Dinalupihan town proper': (14.8674, 120.461),          # OpenStreetMap town center (data/commute/towns.json)
     'Floridablanca': (14.9746, 120.5277),          # Floridablanca town proper (as in extra.py)
     'Guagua': (14.96228, 120.6324),               # Guagua Public Market
     'Guiguinto': (14.8315, 120.86308),            # Tabang, Guiguinto (MacArthur Highway at the Plaridel road)
@@ -92,6 +93,8 @@ ROUTES = [
     ('Arayat–San Fernando via Santa Ana and Mexico', None, 'r3-2022', ['Arayat', 'Santa Ana', 'Mexico', 'San Fernando']),
     # Along the Angeles–Porac–Floridablanca–Dinalupihan Road (National Route 217). Both ends are from a commuter who knows the route.
     ('Floridablanca–Porac', None, 'rider', ['Floridablanca Municipal Hall', 'Porac town proper']),
+    # Drawn on the highway itself, which passes about 2 km from Floridablanca town proper; we don't know if this jeep goes into town.
+    ('Porac–Dinalupihan', None, 'rider', ['Porac town proper', 'Dinalupihan town proper']),
     # Cavite
     ('Robinsons Place General Trias–SM City Dasmariñas (e-jeep)', 'mod', 'gt-2026', ['Robinsons GenTri', 'SM City Dasmariñas']),
 ]
