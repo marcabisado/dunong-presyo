@@ -118,12 +118,15 @@ const near=(p,km)=>{const out=[],r=Math.ceil(km/0.55),a=Math.floor(p.lat/0.005),
 const gridAdd=i=>{const s=stops[i],c=cell(s.lat,s.lng);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(i)};
 // extra minutes for rides whose path we estimated (Lugar.ph plans, LTFRB/LGU route lists) or traced by GPS
 const SRC_PEN={lugar:2,parasol:1,lgu:2};
+const kmOf=L=>new Map((L||[]).map(([r,f,h])=>[r,[f,h]]));   // route number -> hk (see addRoute)
 function addRoute(name,mode,ids,line,f,x={}){
- const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+hav(stops[ids[i-1]],stops[ids[i]])*f;
+ // hk: [factor for the other hops, [[hop, km], ...]] (tools/commute/realkm.py): hops over 3 km have the length of their real road
+ const hk=x.hk&&new Map(x.hk[1]);if(hk)f=x.hk[0];
+ const cum=[0];for(let i=1;i<ids.length;i++)cum[i]=cum[i-1]+(hk&&hk.get(i-1)||hav(stops[ids[i-1]],stops[ids[i]])*f);
  const r=routes.length;routes.push({name,mode,s:ids,cum,line,pen:0,...x});
  // xs: [hop, percent on an expressway] (tools/commute/xseg.py) -> xc: expressway km up to each stop, like cum
  if(x.xs&&x.xs.length){const part=new Map(x.xs),xc=[0];for(let i=1;i<ids.length;i++)xc[i]=xc[i-1]+(cum[i]-cum[i-1])*(part.get(i-1)||0)/100;routes[r].xc=xc}
- delete routes[r].xs;
+ delete routes[r].xs;delete routes[r].hk;
  // a jeep, city bus or UV whose stops are mostly outside Metro Manila runs at provincial road speeds (smR)
  if(!line&&(mode==='jeep'||mode==='bus'||mode==='uv'))routes[r].rural=ids.filter(i=>!inMM(stops[i])).length>=ids.length*0.75;
  ids.forEach((s,i)=>byStop[s].push([r,i]));
@@ -216,12 +219,12 @@ function build(data,osm,lm,ex,bs){
  for(const [name,ids] of data.routes)addRoute(name,'jeep',ids,null,1.08,{src:'2015',pen:4});
  // tools/commute/extra.py lists broken OSM routes to drop and one-way ones to also ride in reverse
  const drop=new Set(ex&&ex.drop||[]),rev=new Set(ex&&ex.rev||[]),fastP=new Set(ex&&ex.fast||[]),sched=ex&&ex.sched||{},fareO=ex&&ex.fare_osm||{},fareE=new Set(ex&&ex.fare_est||[]);   // fareE: fixed fares we could not confirm, shown as estimates   // fastP: expressway P2P buses; sched: timetables (see nextDep)
- const hops=L=>{const m=new Map();for(const [r,k,pc] of L||[]){if(!m.has(r))m.set(r,[]);m.get(r).push([k,pc])}return m},xo=hops(ex&&ex.xseg_osm),xe=hops(ex&&ex.xseg);
+ const hops=L=>{const m=new Map();for(const [r,k,pc] of L||[]){if(!m.has(r))m.set(r,[]);m.get(r).push([k,pc])}return m},xo=hops(ex&&ex.xseg_osm),xe=hops(ex&&ex.xseg),ko=kmOf(ex&&ex.km_osm),ke=kmOf(ex&&ex.km);
  osm.routes.forEach(([name,ref,mode,jt,free,f,ids,charge],ri)=>{if(drop.has(name))return;
   // a timetable or a fixed fare that tools/commute/extra.py gives an OpenStreetMap route (by its name, and its first stop)
-  const xs=xo.get(ri),sch=sched[name]&&sched[name][osm.stops[ids[0]][2]]||null,x={ref,jt,free,charge:charge||fareO[name]||null,est:fareE.has(name),src:'osm',sch,pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p',xs},g=ids.map(i=>i+o0);
-  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x,back:1,xs:xs&&xs.map(([k,pc])=>[ids.length-2-k,pc])})});
- if(ex)ex.routes.forEach(([name,ref,mode,jt,free,f,ids,charge,src],ri)=>addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,est:fareE.has(name),xs:xe.get(ri),xp:fastP.has(name),sch:sched[name]&&sched[name][ex.stops[ids[0]][2]]||null,pen:(mode==='prov'||mode==='p2p'?3:0)+(SRC_PEN[src]||0),lh:mode==='prov'||mode==='p2p'}));
+  const xs=xo.get(ri),sch=sched[name]&&sched[name][osm.stops[ids[0]][2]]||null,x={ref,jt,free,charge:charge||fareO[name]||null,est:fareE.has(name),src:'osm',sch,pen:mode==='prov'||mode==='p2p'?3:0,lh:mode==='prov'||mode==='p2p',xs,hk:ko.get(ri)},g=ids.map(i=>i+o0);
+  addRoute(name,mode,g,null,f,x);if(rev.has(name))addRoute(name,mode,g.slice().reverse(),null,f,{...x,back:1,xs:xs&&xs.map(([k,pc])=>[ids.length-2-k,pc]),hk:x.hk&&[x.hk[0],x.hk[1].map(([k,d])=>[ids.length-2-k,d])]})});
+ if(ex)ex.routes.forEach(([name,ref,mode,jt,free,f,ids,charge,src],ri)=>addRoute(name,mode,ids.map(i=>i+e0),null,f,{ref,jt,free,charge,src,est:fareE.has(name),xs:xe.get(ri),hk:ke.get(ri),xp:fastP.has(name),sch:sched[name]&&sched[name][ex.stops[ids[0]][2]]||null,pen:(mode==='prov'||mode==='p2p'?3:0)+(SRC_PEN[src]||0),lh:mode==='prov'||mode==='p2p'}));
  for(const [k,L] of Object.entries(LINES)){addRoute(L.name,L.mode,L.ids,k,L.f);addRoute(L.name,L.mode,[...L.ids].reverse(),k,L.f)}
  // a point with no name between two expressway points of its route is on the expressway too (nobody boards there)
  for(const R of routes){if(R.line)continue;for(let i=1;i<R.s.length-1;i++){const S=stops[R.s[i]];if(!S.name&&!S.term&&!S.xs&&!S.hub&&stops[R.s[i-1]].xn&&stops[R.s[i+1]].xn)S.xn2=1}}
@@ -253,8 +256,9 @@ function addPack(P){
  const X=new Set(P.xway||[]);
  P.stops.forEach(([lat,lng,name,term],i)=>{stops.push({name:name||'',lat,lng,term:!!term,xn:!term&&XN.test(name||''),...(X.has(i)?{xw:1}:{})});byStop.push([]);gridAdd(stops.length-1)});
  const xp=new Map();for(const [r,k,pc] of P.xseg||[]){if(!xp.has(r))xp.set(r,[]);xp.get(r).push([k,pc])}
+ const kp=kmOf(P.km);
  P.routes.forEach(([name,ref,mode,jt,free,f,ids,charge,src],ri)=>{const lh=mode==='prov'||mode==='p2p';
-  addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,xs:xp.get(ri),pen:(lh?3:0)+(SRC_PEN[src]||0),lh})});
+  addRoute(name,mode,ids.map(i=>i+s0),null,f,{ref,jt,free,charge,src,xs:xp.get(ri),hk:kp.get(ri),pen:(lh?3:0)+(SRC_PEN[src]||0),lh})});
  // walking links (400 m) to and from the new stops
  for(let i=s0;i<stops.length;i++){foot[i]=[];for(const [t,d] of near(stops[i],0.4))if(t!==i){foot[i].push([t,d*1.3]);if(t<s0)foot[t].push([i,d*1.3])}}
 }
@@ -963,12 +967,15 @@ async function refine(res,o,A0,B0){
  {const ok=res.filter(r=>!roundabout(r.j,A0,B0));if(ok.length)res=ok}
  return o.pref&&o.pref!=='fast'?tagFast(res):retag(res.map(r=>r.j));
 }
+// A change between two bays of one terminal is a walk inside the building. The street map has no paths in there, so it went around the
+// block: 2.3 km from a provincial bus at PITX to the Carousel, 150 m away. Such a walk keeps the straight-line guess. [lat, lng, km]
+const INDOOR=[[14.5105,120.9917,0.2]],indoor=p=>INDOOR.some(([lat,lng,r])=>hav(p,{lat,lng})<=r);
 // the street paths of the walks and tricycle rides in these trips (km0 keeps the straight-line guess of a walk)
 async function streets(res,o,A0,B0){
  const jobs=new Map();
  for(const r of res)for(const l of r.j.legs){
   if((l.mode!=='walk'&&l.mode!=='tri')||l.path)continue;
-  const a=l.from===-1?A0:l.from===-2?B0:stops[l.from],b=l.to===-1?A0:l.to===-2?B0:stops[l.to];if(!a||!b)continue;
+  const a=l.from===-1?A0:l.from===-2?B0:stops[l.from],b=l.to===-1?A0:l.to===-2?B0:stops[l.to];if(!a||!b||l.mode==='walk'&&indoor(a)&&indoor(b))continue;
   const k=l.mode+':'+a.lat+','+a.lng+'>'+b.lat+','+b.lng;if(!jobs.has(k))jobs.set(k,{a,b,mode:l.mode,legs:[]});jobs.get(k).legs.push(l);
  }
  await Promise.all([...jobs.values()].map(async J=>{

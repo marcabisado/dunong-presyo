@@ -112,6 +112,13 @@ for (const [n, la, lo] of [['Rodriguez, Rizal', 14.7294, 121.1424], ['Samal, Bat
   const f = C.find(n), d = f && Math.hypot((f[1].lat - la) * 111.2, (f[1].lng - lo) * 111.2 * Math.cos(la * Math.PI / 180));
   if (!f || f[0] !== n || d > 3) bad.push(`${n} is ${f ? d.toFixed(1) + ' km from its town centre (' + f[0] + ')' : 'not found'}`); }
 
+// routes whose pieces were out of order (tools/commute/fixorder.py): no bus arrives at its last town and then jumps back to one it passed
+for (const [n, town] of [['PITX–Ormoc City (outbound)', 'Ormoc City, Leyte'], ['PITX–Tacloban City (outbound)', 'Tacloban City, Leyte']]) {
+  const r = C.routes.find(r => r.name === n), e = r && C.stops[r.s.at(-1)], t = C.find(town);
+  if (!r || C.hav(e, t[1]) > 5) bad.push(`${n} ends ${r ? C.hav(e, t[1]).toFixed(0) + ' km from ' + town : 'nowhere'}`); }
+// long hops have the length of their road (tools/commute/realkm.py): Balanga to Baguio is about 236 km
+{ const r = C.routes.find(r => r.name === 'Balanga–Baguio via Tarlac'), L = r && Math.abs(r.cum.at(-1)); if (!r || L < 225 || L > 250) bad.push('Balanga–Baguio is ' + (r ? L.toFixed(0) : 'missing') + ' km, not about 236'); }
+
 // "Pinakamabilis" is on the trip with the shortest time shown, whatever the planner puts first (Pandacan to Paco: a quicker 1 km jeep ride sits second)
 { const shown = m => Math.round(m / 5) * 5 || 5; let moved = 0;
   for (const [a, b] of [['Pandacan', 'Paco'], ['Cubao', 'Makati'], ['BGC', 'Makati'], ['Fairview', 'Cubao'], ['Alabang', 'Monumento'], ['Pasig', 'Quiapo']])
