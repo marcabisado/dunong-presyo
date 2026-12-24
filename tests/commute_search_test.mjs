@@ -23,6 +23,7 @@ const WANT = {
   'Tagaytay': 'Tagaytay City, Cavite', 'Baguio': 'Baguio City, Benguet', 'Bacoor': 'Bacoor City, Cavite', 'Dasma': 'Dasmariñas City, Cavite', 'Clark': 'SM City Clark, Pampanga',
   'Bicutan': 'SM City Bicutan, Parañaque', 'Sucat': 'SM City Sucat, Parañaque', 'Crossing': 'Shaw Boulevard (MRT-3 station)', 'PITX': 'PITX (bus terminal)',
   'Blumentritt': 'Blumentritt (LRT-1 station)', 'Valenzuela': 'Valenzuela City Hall', 'Zapote': 'Bacoor City/Zapote (bus terminal)', 'Naga': 'Naga City, Camarines Sur',
+  'Montalban': 'Rodriguez, Rizal', 'Montalban, Rizal': 'Rodriguez, Rizal', 'Santo Tomas, Batangas': 'Sto. Tomas City, Batangas',
   // these were right before and must stay right
   'SM North': 'SM North EDSA', 'Trinoma': 'Trinoma', 'Intramuros': 'Intramuros', 'Boni': 'Boni (MRT-3 station)', 'Recto': 'Recto (LRT-2 station)',
   // small letters, no accent, no space
@@ -36,7 +37,7 @@ const WANT = {
   'Antipolo Cathedral': 'Antipolo Cathedral', 'Makati City Hall': 'Makati City Hall, Makati', 'SM Megamall': 'Ortigas (SM Megamall)', 'SM Manila': 'SM City Manila, Manila',
 };
 // found when the person presses Enter; the browser hides the suggestion because the letters are not in it
-const NOT_SHOWN = ['smnorth', 'MOA (SM Mall of Asia)'];
+const NOT_SHOWN = ['smnorth', 'MOA (SM Mall of Asia)', 'Montalban, Rizal', 'Santo Tomas, Batangas'];
 // what is typed -> words the first suggestions must include (stores and streets from the 300,000 extra places)
 const HAS = { 'Ministop Aurora': /ministop.*aurora/i, 'Jollibee Cubao': /jollibee.*cubao/i, 'Kalentong Market': /^Kalentong Market/ };
 
@@ -103,6 +104,12 @@ for (const [q, want] of Object.entries({ 'FEU Morayta': true, 'East Avenue PSA':
 { const S = data('extra-routes.json').sched['Alabang Town Center–Market Market P2P']['Market Market Transport Hub'], w = (d, h, m) => Date.UTC(2026, 11, d, h, m) / 60000;
   const cases = [[w(23, 19, 20), w(23, 19, 45)], [w(23, 19, 31), null], [w(23, 6, 0), w(23, 7, 15)], [w(23, 7, 1), w(23, 9, 45)], [w(26, 12, 0), w(26, 12, 15)], [w(27, 10, 0), null]];
   for (const [at, want] of cases) if (C.nextDep(S, at) !== want) bad.push(`timetable: at ${new Date(at * 60000).toISOString()} the next bus is ${C.nextDep(S, at)}, not ${want}`); }
+
+// towns that were pinned in the wrong place, some in another province (tools/commute/towns_fix.py): within 3 km of the real town centre
+for (const [n, la, lo] of [['Rodriguez, Rizal', 14.7294, 121.1424], ['Samal, Bataan', 14.768, 120.543], ['Zamboanga City, Zamboanga del Sur', 6.910, 122.074], ['Davao City, Davao del Sur', 7.073, 125.613],
+  ['Sto. Tomas City, Batangas', 14.108, 121.141], ['Camiling, Tarlac', 15.687, 120.413], ['Koronadal City, South Cotabato', 6.503, 124.847], ['Bamban, Tarlac', 15.274, 120.567]]) {
+  const f = C.find(n), d = f && Math.hypot((f[1].lat - la) * 111.2, (f[1].lng - lo) * 111.2 * Math.cos(la * Math.PI / 180));
+  if (!f || f[0] !== n || d > 3) bad.push(`${n} is ${f ? d.toFixed(1) + ' km from its town centre (' + f[0] + ')' : 'not found'}`); }
 
 // "Pinakamabilis" is on the trip with the shortest time shown, whatever the planner puts first (Pandacan to Paco: a quicker 1 km jeep ride sits second)
 { const shown = m => Math.round(m / 5) * 5 || 5; let moved = 0;
