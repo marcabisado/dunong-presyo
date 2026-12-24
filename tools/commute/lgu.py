@@ -4,8 +4,10 @@
 # (data/commute/roads/, OpenStreetMap via Overture), on national and provincial roads where we can, so the path is our
 # estimate. Commute Mo labels these rides that way ("check the signboard").
 #
-# Writes into data/commute/extra-routes.json (routes with source 'lgu'; older 'lgu' routes are replaced), so run it
-# again after tools/commute/extra.py.
+# A route a commuter told us about goes here too, with the source 'rider' (its own label in the app).
+#
+# Writes into data/commute/extra-routes.json (routes with source 'lgu' or 'rider'; older ones are replaced), so run it
+# again after tools/commute/extra.py. Then run xseg.py and realkm.py, whose lists go by route number.
 # Usage: python3 -I tools/commute/lgu.py [data/commute/extra-routes.json]
 import heapq, json, math, os, sys
 
@@ -18,6 +20,7 @@ SRC = {
     'b3-2020': 'LTFRB Region III route list for Bulacan, June 2020 (Bulacan Provincial Government, bulacan.gov.ph; Manila Bulletin, Jun 23, 2020)',
     'r3-2022': 'LTFRB Region III Libreng Sakay routes, 2022 (Philippine News Agency, pna.gov.ph/articles/1172953)',
     'r3-2023': 'LTFRB Region III modern jeepney routes, 2023 (SunStar Pampanga; Philippine News Agency, pna.gov.ph/articles/1188946)',
+    'rider': 'Told to us by a commuter (Dec 24, 2026)',
     'gt-2026': 'General Trias e-jeepney launch, Apr 2026 (Radar PH)',
 }
 
@@ -32,6 +35,8 @@ P = {
     'Bulakan': (14.7953, 120.87699),              # Bulakan–Balagtas Jeepney Terminal
     'Bustos': (14.95166, 120.91729),              # Bustos Public Market
     'Calumpit': (14.91396, 120.76475),            # Calumpit Municipal Hall
+    'Floridablanca Municipal Hall': (14.97553, 120.52675),  # where the jeeps to Porac load (from a commuter)
+    'Porac town proper': (15.06994, 120.5437),              # Porac end of the jeep to Floridablanca (from a commuter)
     'Floridablanca': (14.9746, 120.5277),          # Floridablanca town proper (as in extra.py)
     'Guagua': (14.96228, 120.6324),               # Guagua Public Market
     'Guiguinto': (14.8315, 120.86308),            # Tabang, Guiguinto (MacArthur Highway at the Plaridel road)
@@ -85,6 +90,8 @@ ROUTES = [
     ('Guagua–SM City Pampanga via Bacolor', 'mod', 'r3-2023', ['Guagua', 'Bacolor', 'San Fernando', 'SM City Pampanga']),
     ('Mexico–Porac via Megadike', None, 'r3-2022', ['Mexico', 'San Fernando', 'Porac']),
     ('Arayat–San Fernando via Santa Ana and Mexico', None, 'r3-2022', ['Arayat', 'Santa Ana', 'Mexico', 'San Fernando']),
+    # Along the Angeles–Porac–Floridablanca–Dinalupihan Road (National Route 217). Both ends are from a commuter who knows the route.
+    ('Floridablanca–Porac', None, 'rider', ['Floridablanca Municipal Hall', 'Porac town proper']),
     # Cavite
     ('Robinsons Place General Trias–SM City Dasmariñas (e-jeep)', 'mod', 'gt-2026', ['Robinsons GenTri', 'SM City Dasmariñas']),
 ]
@@ -192,7 +199,7 @@ def sample(line, step):
 def main():
     ex = json.load(open(OUT))
     S = ex['stops']
-    keep = [r for r in ex['routes'] if (r[8] if len(r) > 8 else '') != 'lgu']  # drop what an earlier run added
+    keep = [r for r in ex['routes'] if (r[8] if len(r) > 8 else '') not in ('lgu', 'rider')]  # drop what an earlier run added
     G = Graph(); report = []
 
     def draw(keys):
@@ -218,7 +225,7 @@ def main():
     for name, jt, src, keys in ROUTES:
         km, ids = draw(keys)
         for seq in (ids, ids[::-1]):
-            keep.append([name, '', 'jeep', jt, 0, 1.0, seq, None, 'lgu', src])
+            keep.append([name, '', 'jeep', jt, 0, 1.0, seq, None, 'rider' if src == 'rider' else 'lgu', src])
         report.append(f'{km:6.1f} km (straight {hav(P[keys[0]], P[keys[-1]]):5.1f})  {len(ids):3d} stops  {name}')
     # keep only stops some route uses (xway holds osm-routes.json stop numbers, so it is left alone)
     used = sorted({i for r in keep for i in r[6]})

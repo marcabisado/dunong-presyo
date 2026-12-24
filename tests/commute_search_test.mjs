@@ -116,6 +116,10 @@ for (const [n, la, lo] of [['Rodriguez, Rizal', 14.7294, 121.1424], ['Samal, Bat
 for (const [n, town] of [['PITX–Ormoc City (outbound)', 'Ormoc City, Leyte'], ['PITX–Tacloban City (outbound)', 'Tacloban City, Leyte']]) {
   const r = C.routes.find(r => r.name === n), e = r && C.stops[r.s.at(-1)], t = C.find(town);
   if (!r || C.hav(e, t[1]) > 5) bad.push(`${n} ends ${r ? C.hav(e, t[1]).toFixed(0) + ' km from ' + town : 'nowhere'}`); }
+// the direct jeep between Floridablanca and Porac (told by a commuter): first choice both ways
+for (const [a, b] of [['Floridablanca, Pampanga', 'Porac, Pampanga'], ['Porac, Pampanga', 'Floridablanca, Pampanga']]) {
+  const r = C.plan(C.find(a)[1], C.find(b)[1], { disc: false, tr: 'mod' })[0], rides = r ? r.j.legs.filter(l => l.route != null).map(l => C.routes[l.route].name) : [];
+  if (rides.join() !== 'Floridablanca–Porac') bad.push(`${a} to ${b} rides ${rides.join(' > ') || 'nothing'}, not the direct jeep`); }
 // long hops have the length of their road (tools/commute/realkm.py): Balanga to Baguio is about 236 km
 { const r = C.routes.find(r => r.name === 'Balanga–Baguio via Tarlac'), L = r && Math.abs(r.cum.at(-1)); if (!r || L < 225 || L > 250) bad.push('Balanga–Baguio is ' + (r ? L.toFixed(0) : 'missing') + ' km, not about 236'); }
 
