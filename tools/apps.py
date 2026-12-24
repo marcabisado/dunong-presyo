@@ -204,7 +204,7 @@ CM_CSS = '''.cm-am .dbar,.cm-am .dfol,.cm-am .dfam,.cm-am .foot,.cm-am .hero sma
 .cm-trip[open]>summary::after{transform:rotate(180deg)}
 .cm-sum{display:grid;gap:6px;padding-right:22px}.cm-sum-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cm-sum-t:empty{display:none}
 .cm-alt{font-weight:600;font-size:14px;color:var(--soft)}
-.cm-badge{font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--band);color:var(--acd)}.cm-badge.fast{background:var(--acd);color:var(--bg)}.cm-badge.cheap{background:var(--greenbg);color:var(--green)}
+.cm-badge{font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--band);color:var(--acd)}.cm-badge.fast,.cm-badge.best{background:var(--acd);color:var(--bg)}.cm-badge.cheap{background:var(--greenbg);color:var(--green)}
 .cm-sum-n{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}.cm-sum-n b{font-size:22px;font-weight:800}.cm-sum-n span{color:var(--soft)}
 .cm-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.cm-chips .cm-mode{margin:0}.cm-arr{color:var(--soft);font-weight:700}
 .cm-body{padding:0 14px 12px;border-top:1px solid var(--line)}.cm-sub{margin:10px 0 4px;color:var(--soft);font-size:15px}

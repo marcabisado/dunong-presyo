@@ -104,5 +104,15 @@ for (const [q, want] of Object.entries({ 'FEU Morayta': true, 'East Avenue PSA':
   const cases = [[w(23, 19, 20), w(23, 19, 45)], [w(23, 19, 31), null], [w(23, 6, 0), w(23, 7, 15)], [w(23, 7, 1), w(23, 9, 45)], [w(26, 12, 0), w(26, 12, 15)], [w(27, 10, 0), null]];
   for (const [at, want] of cases) if (C.nextDep(S, at) !== want) bad.push(`timetable: at ${new Date(at * 60000).toISOString()} the next bus is ${C.nextDep(S, at)}, not ${want}`); }
 
+// "Pinakamabilis" is on the trip with the shortest time shown, whatever the planner puts first (Pandacan to Paco: a quicker 1 km jeep ride sits second)
+{ const shown = m => Math.round(m / 5) * 5 || 5; let moved = 0;
+  for (const [a, b] of [['Pandacan', 'Paco'], ['Cubao', 'Makati'], ['BGC', 'Makati'], ['Fairview', 'Cubao'], ['Alabang', 'Monumento'], ['Pasig', 'Quiapo']])
+    for (const pref of ['fast', 'cheap', 'few', 'walk']) {
+      const A = C.find(a), B = C.find(b), L = C.plan(A[1], B[1], { disc: false, tr: 'mod', pref }), f = L.filter(r => r.tags.includes('fast')), q = Math.min(...L.map(r => r.j.min));
+      if (f.length !== 1 || shown(f[0].j.min) !== shown(q) || f[0] !== L.find(r => shown(r.j.min) === shown(q))) bad.push(`${a} to ${b} (${pref}): "Pinakamabilis" is on ${f.map(r => Math.round(r.j.min))} min, the quickest is ${Math.round(q)} min`);
+      if (L.some((r, i) => r.tags.includes('best') && (i || pref !== 'fast' || r.tags.includes('fast')))) bad.push(`${a} to ${b} (${pref}): "Mungkahi" is on the wrong trip`);
+      if (pref === 'fast' && f[0] !== L[0]) moved++; }
+  if (!moved) bad.push('none of the sample trips has its quickest trip below the first one, so the label rule was not tested'); }
+
 console.log(bad.length ? bad.join('\n') : `OK: ${Object.keys(WANT).length} typed names open the right place, ${Object.keys(NEAR).length} two-name searches open a place nearby, ${same} full names open themselves, ${C.nicks.size} short names checked`);
 process.exit(bad.length ? 1 : 0);

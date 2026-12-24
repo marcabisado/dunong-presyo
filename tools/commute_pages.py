@@ -104,15 +104,17 @@ def build(T, esc, rules_html, checked, checked_en):
         a, b = short(t['from']), short(t['to'])
         f = t['trips'][0]
         cheap = min(t['trips'], key=lambda x: x['fare'])
+        # the trip shown in full is the planner's pick; it is called the fastest only when the app calls it that (tagFast in assets/commute.js)
+        quick = 'fast' in f['tags']
         tm = mins(f['min'])
         ttable, tot = traffic(f)
         def via(o):
             r = [ride(l, (CHIP[l['mode']],) * 2) for l in o['legs'] if l['name']]
             return T(*(esc(' › '.join(x[i] for x in r)) for i in (0, 1))) if r else ''
         others = ''.join('<li><b>%s · %s</b> · %s%s%s</li>' % (T(*mins(o['min'])), peso(o['fare']) if o['fare'] else T('libre', 'free'), esc(chips(o)),
-                         (' · ' + T('pinakamura', 'cheapest')) if 'cheap' in o['tags'] else '', ('<br><small>%s</small>' % via(o)) if via(o) else '') for o in t['trips'][1:])
+                         ((' · ' + T('pinakamabilis', 'fastest')) if 'fast' in o['tags'] else '') + ((' · ' + T('pinakamura', 'cheapest')) if 'cheap' in o['tags'] else ''), ('<br><small>%s</small>' % via(o)) if via(o) else '') for o in t['trips'][1:])
         main = (
-            '<section class="card tool"><h2 class="sh">' + T('Pinakamabilis na paraan', 'Fastest way') + '</h2>'
+            '<section class="card tool"><h2 class="sh">' + (T('Pinakamabilis na paraan', 'Fastest way') if quick else T('Mungkahing paraan', 'Suggested way')) + '</h2>'
             '<p class="out"><span class="big"><b>' + T(*tm) + ' · ' + (peso(f['fare']) if f['fare'] else T('libre', 'free')) + '</b></span><br>' + esc(chips(f)) + '</p>'
             '<ol class="bsteps">' + ''.join('<li>%s</li>' % step(l) for l in f['legs']) + '<li>' + T('Nasa <b>%s</b> ka na.' % esc(t['to']), 'You have arrived at <b>%s</b>.' % esc(t['to'])) + '</li></ol>'
             '<h3>' + T('Oras ng biyahe ayon sa trapiko', 'Travel time by traffic') + '</h3>' + ttable +
@@ -120,13 +122,13 @@ def build(T, esc, rules_html, checked, checked_en):
             + (('<section class="card tool"><h2 class="sh">' + T('Iba pang paraan', 'Other ways to go') + '</h2><ul class="cm-links">' + others + '</ul>'
                 '<p class="tiny">' + T('Buksan sa Commute Mo para makita ang bawat sakay ng mga ito sa mapa.', 'Open in Commute Mo to see every ride of these on the map.', 'span') + '</p></section>') if others else '')
             + '<section class="card tool"><h2 class="sh">' + T('Pamasahe', 'Fare') + '</h2><p>'
-            + T('Regular: <b>%s</b> sa pinakamabilis, <b>%s</b> sa pinakamura. Estudyante, senior o PWD: mula <b>%s</b>. Beep card ang pamasahe sa tren.' % (peso(f['fare']), peso(cheap['fare']), peso(t['discFare'] if t['discFare'] is not None else cheap['fare'])),
-                'Regular: <b>%s</b> for the fastest, <b>%s</b> for the cheapest. Students, seniors and PWDs: from <b>%s</b>. Train fares are for a beep card.' % (peso(f['fare']), peso(cheap['fare']), peso(t['discFare'] if t['discFare'] is not None else cheap['fare'])))
+            + T(('Regular: <b>%s</b> sa ' + ('pinakamabilis' if quick else 'mungkahing paraan') + ', <b>%s</b> sa pinakamura. Estudyante, senior o PWD: mula <b>%s</b>. Beep card ang pamasahe sa tren.') % (peso(f['fare']), peso(cheap['fare']), peso(t['discFare'] if t['discFare'] is not None else cheap['fare'])),
+                ('Regular: <b>%s</b> for the ' + ('fastest' if quick else 'suggested way') + ', <b>%s</b> for the cheapest. Students, seniors and PWDs: from <b>%s</b>. Train fares are for a beep card.') % (peso(f['fare']), peso(cheap['fare']), peso(t['discFare'] if t['discFare'] is not None else cheap['fare'])))
             + '</p><p><a href="/commute/pamasahe/">' + T('Tingnan ang lahat ng pamasahe ›', 'See all fares ›') + '</a></p></section>'
             + note + '<h2 class="sh">' + T('Iba pang ruta', 'More trips') + '</h2>' + related(t['slug'])
             + '<p><a href="/commute/ruta/">' + T('Lahat ng sikat na ruta ›', 'All popular trips ›') + '</a> · <a href="/commute/">Commute Mo ›</a></p>')
-        lead_tl = 'Pinakamabilis: %s at %s sa %s. Pinakamura: %s. Sa mabigat na trapiko, mga %s.' % (tm[0], peso(f['fare']), chips(f), peso(cheap['fare']), mins(tot['heavy'])[0])
-        lead_en = 'Fastest: %s and %s by %s. Cheapest: %s. In heavy traffic, about %s.' % (tm[1], peso(f['fare']), chips(f), peso(cheap['fare']), mins(tot['heavy'])[1])
+        lead_tl = (('Pinakamabilis' if quick else 'Mungkahi') + ': %s at %s sa %s. Pinakamura: %s. Sa mabigat na trapiko, mga %s.') % (tm[0], peso(f['fare']), chips(f), peso(cheap['fare']), mins(tot['heavy'])[0])
+        lead_en = (('Fastest' if quick else 'Suggested') + ': %s and %s by %s. Cheapest: %s. In heavy traffic, about %s.') % (tm[1], peso(f['fare']), chips(f), peso(cheap['fare']), mins(tot['heavy'])[1])
         pages.append(dict(
             slug='commute/ruta/' + t['slug'], icon='🚌', topic='commute', en=True,
             title=('%s papuntang %s: commute, pamasahe at oras ng biyahe' % (a, b), '%s to %s commute: route, fare and travel time' % (a, b)),
@@ -148,8 +150,8 @@ def build(T, esc, rules_html, checked, checked_en):
         desc=('Ruta, pamasahe at oras ng biyahe para sa mga sikat na commute sa Metro Manila, Bulacan, Pampanga, Cavite at Laguna.',
               'Routes, fares and travel times for popular commutes in Metro Manila, Bulacan, Pampanga, Cavite and Laguna.'),
         h1=('Mga sikat na ruta', 'Popular commutes'),
-        lead=('Pinakamabilis na oras at pinakamurang pamasahe para sa mga karaniwang biyahe. Para sa ibang lugar, gamitin ang Commute Mo.',
-              'Fastest time and cheapest fare for common trips. For anywhere else, use Commute Mo.'),
+        lead=('Oras ng biyahe at pinakamurang pamasahe para sa mga karaniwang biyahe. Para sa ibang lugar, gamitin ang Commute Mo.',
+              'Travel time and cheapest fare for common trips. For anywhere else, use Commute Mo.'),
         main='<h2 class="sh">Metro Manila</h2>' + lst(mm) + '<h2 class="sh">' + T('Papunta at mula sa probinsya', 'To and from the provinces') + '</h2>' + lst(pv)
              + '<p class="row"><a class="btn" href="/commute/">' + T('Buksan ang Commute Mo', 'Open Commute Mo') + '</a></p>' + note,
         sources=srcs, css=CSS,

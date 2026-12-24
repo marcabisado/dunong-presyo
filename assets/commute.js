@@ -514,6 +514,13 @@ const rankP=j=>j.legs.reduce((s,l)=>s+(l.rp||0),0);
 // (Bicutan to Kapampangan Street, Manila: bus then 1.2 km on foot, or 7 minutes more with a Pedro Gil jeep and 300 m on foot).
 const LW_MIN=0.8,LW_SAVE=0.4,walkKmJ=j=>j.legs.reduce((s,l)=>s+(l.mode==='walk'?l.km:0),0),longWalk=j=>j.legs.some(l=>l.mode==='walk'&&l.km>LW_MIN);
 const lessWalk=(L,fast)=>longWalk(fast)?L.filter(u=>u!==fast&&u.sig!==fast.sig&&u.min<=fast.min*1.3+10&&walkKmJ(u)<=walkKmJ(fast)-LW_SAVE).sort((a,b)=>walkKmJ(a)-walkKmJ(b)||a.min-b.min)[0]||null:null;
+// "Pinakamabilis" goes on the trip with the shortest time shown, which is not always the one the planner puts first: choosing adds minutes
+// nobody sees for tricycles, long walks, rides under 1.5 km and rarely seen routes. Times are shown to 5 minutes (shown5), and of trips
+// that read the same the one listed first gets the label. A slower first trip says "Mungkahi" (sug), unless it is there as "Kaunting lakad".
+const shown5=m=>Math.round(m/5)*5||5;
+const tagFast=(L,sug)=>{if(!L.length)return L;const m=Math.min(...L.map(r=>shown5(r.j.min))),f=L.find(r=>shown5(r.j.min)===m);
+ for(const r of L){r.tags=r.tags.filter(k=>k!=='fast'&&k!=='best');if(r===f)r.tags.unshift('fast')}
+ if(sug&&f!==L[0]&&!L[0].tags.includes('walk'))L[0].tags.unshift('best');return L};
 function raptor(A,B,o,crit,ban){
  const N=stops.length,w=W[crit],bp=R=>ban&&ban.has(rkey(R))?30:0;
  const sp=(R,km)=>isShort(R,km)?SHORT_PEN:0,wq=crit!=='cheap'?(R,km,n,x)=>mins(smR(R),km,o.tr,x)+5+R.pen+bp(R)+sp(R,km):(R,km,n,x)=>fareR(R,km,o,n)+mins(smR(R),km,o.tr,x)*.25+4+R.pen+bp(R)+sp(R,km);
@@ -645,7 +652,7 @@ function plan(A,B,o){
  if(few&&few.sig!==fast.sig&&!alts.includes(few))alts.push(few);
  const lwF=pref==='fast'?lessWalk(list,fast):null;if(lwF&&!alts.includes(lwF))alts.push(lwF);
  // the trip that walks least goes first, ahead of the fastest: a long walk is hot by day and risky at night in Metro Manila
- if(pref==='fast')return [...(lwF?[lwF]:[]),fast,...alts.filter(j=>j!==lwF)].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lwF?'walk':null].filter(Boolean)}));
+ if(pref==='fast')return tagFast([...(lwF?[lwF]:[]),fast,...alts.filter(j=>j!==lwF)].map(j=>({j,tags:[j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lwF?'walk':null].filter(Boolean)})),1);
  // The person chose to put another kind of trip first: that trip opens first and the others follow in the same order
  const fewest=list.slice().sort((a,b)=>a.rides-b.rides||a.min-b.min)[0];
  const lw=list.filter(u=>u.min<=fast.min*1.5+15).sort((a,b)=>walkKm(a)-walkKm(b)||a.min-b.min)[0]||fast;
@@ -653,7 +660,7 @@ function plan(A,B,o){
  const top=pref==='cheap'?cheap:pref==='few'?fewest:lw;
  const rest=list.filter(c=>c.sig!==top.sig).sort((a,b)=>key(a)-key(b)).slice(0,5);
  if(fast.sig!==top.sig&&!rest.some(c=>c.sig===fast.sig))rest.push(fast);
- return [top,...rest].map(j=>({j,tags:[j.sig===fast.sig?'fast':null,j.sig===cheap.sig?'cheap':null,j.sig===fewest.sig&&fewest.rides<fast.rides?'few':null,pref==='walk'&&j.sig===lw.sig&&walkKm(lw)<walkKm(fast)-0.05?'walk':null].filter(Boolean)}));
+ return tagFast([top,...rest].map(j=>({j,tags:[j.sig===cheap.sig?'cheap':null,j.sig===fewest.sig&&fewest.rides<fast.rides?'few':null,pref==='walk'&&j.sig===lw.sig&&walkKm(lw)<walkKm(fast)-0.05?'walk':null].filter(Boolean)})));
 }
 
 // ---------- Streets: walking and tricycle paths along real roads ----------
@@ -948,7 +955,7 @@ async function refine(res,o,A0,B0){
  // other "Unahin" choices keep plan()'s order and tags
  // street paths can turn a short transfer into a long walk (e.g. across SLEX): drop trips that became roundabout
  {const ok=res.filter(r=>!roundabout(r.j,A0,B0));if(ok.length)res=ok}
- return o.pref&&o.pref!=='fast'?res:retag(res.map(r=>r.j));
+ return o.pref&&o.pref!=='fast'?tagFast(res):retag(res.map(r=>r.j));
 }
 // the street paths of the walks and tricycle rides in these trips (km0 keeps the straight-line guess of a walk)
 async function streets(res,o,A0,B0){
@@ -972,20 +979,20 @@ async function streets(res,o,A0,B0){
   }
  }));
 }
-// the same tags as plan(), worked out again after the times change; the fastest goes first, after the least-walking trip when there is one
+// the same order and tags as plan(), worked out again after the times change; the planner's pick goes first, after the least-walking trip when there is one
 function retag(L){
  if(!L.length)return[];
  const eff=j=>j.min+triN(j)*TRI_PEN+shortN(j)*SHORT_PEN+rankP(j)+walkP(j);
  const fast=L.reduce((a,b)=>eff(b)<eff(a)-0.5||(Math.abs(eff(b)-eff(a))<=0.5&&b.rides<a.rides)?b:a);
  const cheap=L.reduce((a,b)=>b.fare+b.min*.25<a.fare+a.min*.25?b:a);
  const few=L.filter(u=>u.min<=fast.min*1.35+10).sort((a,b)=>a.rides-b.rides||a.min-b.min)[0],lw=lessWalk(L,fast);
- return [...(lw?[lw]:[]),fast,...L.filter(j=>j!==fast&&j!==lw).sort((a,b)=>eff(a)-eff(b))].map(j=>({j,tags:[j===fast?'fast':null,j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lw?'walk':null].filter(Boolean)}));
+ return tagFast([...(lw?[lw]:[]),fast,...L.filter(j=>j!==fast&&j!==lw).sort((a,b)=>eff(a)-eff(b))].map(j=>({j,tags:[j===cheap||(j===fast&&cheap.sig===fast.sig)?'cheap':null,j===few&&few.sig!==fast.sig?'few':null,j===lw?'walk':null].filter(Boolean)})),1);
 }
 
 // ---------- Render ----------
-const LBL=()=>({fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides'),walk:t('Kaunting lakad','Least walking')});
+const LBL=()=>({best:t('Mungkahi','Suggested'),fast:t('Pinakamabilis','Fastest'),cheap:t('Pinakamura','Cheapest'),few:t('Kaunting sakay','Fewest rides'),walk:t('Kaunting lakad','Least walking')});
 const MODE={walk:['Lakad','var(--walk)'],jeep:['Jeep','var(--jeep)'],tri:['Tricycle','var(--tri)'],bus:['Bus','var(--bus)'],p2p:['P2P','var(--p2p)'],prov:['Provincial bus','var(--prov)'],uv:['UV Express','var(--uv)'],l1:['LRT-1','var(--l1)'],l2:['LRT-2','var(--l2)'],m3:['MRT-3','var(--m3)'],ferry:['Ferry','var(--ferry)']};
-const fmtMin=m=>{m=Math.round(m/5)*5||5;return m<60?m+' min':Math.floor(m/60)+' '+t('oras','hr')+(m%60?' '+m%60+' min':'')};
+const fmtMin=m=>{m=shown5(m);return m<60?m+' min':Math.floor(m/60)+' '+t('oras','hr')+(m%60?' '+m%60+' min':'')};
 let RES=[],cur=0,A=null,B=null,O={tr:'mod'},CLOSED=new Set();
 // ---------- Depart at / arrive by ----------
 // Each ride is timed with the traffic at the hour it starts, so a trip that leaves at 9 AM eases out of the rush as it goes.
@@ -1010,7 +1017,7 @@ function liveMin(l,m,est){const T=window.CommuteTraffic;
 function liveRefresh(o,tok){const T=window.CommuteTraffic;if(!T||o.fixed||!RES.length||Math.abs(o.at-nowWall())>60)return null;
  return T.load(RES.flatMap(r=>r.j.legs.filter(l=>l.mode!=='walk'&&!RAIL.test(l.sm)&&l.sm!=='cr'&&l.sm!=='ferry').map(legPts))).then(n=>{
   if(!n||tok!==REF||!RES.length)return;const keep=RES[cur]&&RES[cur].j;RES.forEach(r=>fitTime(r.j,o));RES=alive(RES);
-  if((!o.pref||o.pref==='fast')&&LATE!==tok)RES=retag(RES.map(r=>r.j));show(keep)}).catch(()=>{})}
+  if((!o.pref||o.pref==='fast')&&LATE!==tok)RES=retag(RES.map(r=>r.j));else tagFast(RES,!o.pref||o.pref==='fast');show(keep)}).catch(()=>{})}
 // timing a trip again can find that a timetabled bus has no departure left: such trips go when others remain
 const alive=res=>{const ok=res.filter(r=>!r.j.legs.some(l=>l.shut));return ok.length?ok:res};
 const shutLeg=l=>{const R=l.route!=null?routes[l.route]:null;return R&&R.line&&HOURS[R.line]&&!trainRuns(R,l.b,l.at)?R.line:l.shut?R.name:null};
